@@ -55,7 +55,7 @@ test.each(channels)("channel identity for $channel", ({ channel, appId, feed }) 
   if (channel === "prod") {
     expect(config.productName).toBe("黑豆 · BlackBean")
     expect(config.nsis?.shortcutName).toBe(config.productName)
-    expect(config.executableName).toBe("OpenCode")
+    expect(config.executableName).toBe("BlackBean")
   }
 
   // Every published channel updates from its own feed on the update service.

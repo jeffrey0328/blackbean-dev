@@ -10,7 +10,7 @@ const desktop = join(import.meta.dir, "..")
 
 const root = join(desktop, "..", "..")
 
-const repo = "jeffrey0328/opencode-custom"
+const repo = "jeffrey0328/blackbean-dev"
 
 const notesFile = requireNotes()
 
@@ -86,7 +86,7 @@ async function publish() {
 
 async function verify(version: string) {
   const feed = await siteFeed()
-  const installer = `opencode-${version}.exe`
+  const installer = `blackbean-${version}.exe`
 
   const manifest = await fetch(`${feed}latest.yml`)
 

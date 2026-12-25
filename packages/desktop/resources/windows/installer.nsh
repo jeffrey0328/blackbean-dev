@@ -31,6 +31,27 @@
   nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant "*S-1-15-2-2:(OI)(CI)(RX)"'
   Pop $0
   !insertmacro leaveSharedInstall
+  !insertmacro retargetShortcuts
+!macroend
+
+!macro retargetShortcut LINK
+  ${If} ${FileExists} "${LINK}"
+    CreateShortCut "${LINK}" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0
+    WinShell::SetLnkAUMI "${LINK}" "${APP_ID}"
+  ${EndIf}
+!macroend
+
+; Releases before BlackBean 1.0.0 named the program OpenCode.exe. An update keeps the existing shortcuts, which
+; would still start that removed file. A taskbar pin may also still carry the old OpenCode name.
+!macro retargetShortcuts
+  ${If} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    !insertmacro retargetShortcut "$DESKTOP\${SHORTCUT_NAME}.lnk"
+    !insertmacro retargetShortcut "$SMPROGRAMS\${SHORTCUT_NAME}.lnk"
+    !insertmacro retargetShortcut "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk"
+    ${If} "${APP_ID}" == "ai.opencode.desktop"
+      !insertmacro retargetShortcut "$QUICKLAUNCH\User Pinned\TaskBar\OpenCode.lnk"
+    ${EndIf}
+  ${EndIf}
 !macroend
 
 ; Removes this channel's files from the shared directory, and the directory with the files every

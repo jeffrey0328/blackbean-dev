@@ -67,7 +67,7 @@ const getBase = (appId: string): Configuration => {
   const desktopName = `${appId}.desktop`
 
   return {
-    artifactName: "opencode-desktop-${os}-${arch}.${ext}",
+    artifactName: "blackbean-desktop-${os}-${arch}.${ext}",
     directories: {
       output: "dist",
       buildResources: "resources",
@@ -285,8 +285,8 @@ export function getConfig() {
         ...base,
         appId,
         productName,
-        // Existing taskbar pins and the updater still launch OpenCode.exe.
-        executableName: "OpenCode",
+        // resources/windows/installer.nsh points shortcuts made for OpenCode.exe at this name.
+        executableName: "BlackBean",
         nsis: { ...base.nsis, shortcutName: productName },
         protocols: { name: productName, schemes: ["opencode"] },
         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
