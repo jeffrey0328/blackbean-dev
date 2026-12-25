@@ -11,7 +11,7 @@ import { parseChecksums, shellQuote, stagingPath, swapScript, treeProblems } fro
 // Machine-local endpoints live in script/local.md; see local.example.md.
 const config = await readConfig()
 
-const repo = "jeffrey0328/opencode-custom"
+const repo = "jeffrey0328/blackbean-dev"
 
 if (!process.env.LOCALAPPDATA) throw new Error("Local desktop updates require a Windows x64 user profile.")
 
@@ -25,7 +25,9 @@ const lock = await open(lockPath, "wx")
 
 try {
   const siteManifest = await fetchManifest(config.feed)
-  const siteVersion = versionOf(siteManifest)
+  // An `opencode-` installer on the site is from before the BlackBean releases, whose versions restarted at 1.0.0.
+  // Its higher version neither blocks this release nor gets copied to this repository.
+  const siteVersion = /^path: opencode-/m.test(siteManifest ?? "") ? undefined : versionOf(siteManifest)
   const repaired = await repairIfNeeded(config, siteVersion, siteManifest)
 
   if (!repaired) {
@@ -43,7 +45,7 @@ try {
       await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
 
       // The site keeps only the newest package; GitHub releases below keep the history.
-      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -name 'opencode-*.exe' ! -name ${release.installerName} -delete`}`
+      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 \( -name 'blackbean-*.exe' -o -name 'opencode-*.exe' \) ! -name ${release.installerName} -delete`}`
 
       // The relay web bundle (archive + version manifest) lands under web/, latest only, and the
       // relay's nginx static copy is replaced in place as the offline fallback.

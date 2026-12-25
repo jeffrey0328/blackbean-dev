@@ -29,7 +29,7 @@ export async function serveLocalUpdates(directory: string, signal: AbortSignal) 
     if (
       request.method !== "GET" ||
       !path.startsWith(prefix) ||
-      (file !== "latest.yml" && !/^opencode-local-\d+\.\d+\.\d+-local\.\d+\.exe$/.test(file))
+      (file !== "latest.yml" && !/^blackbean-local-\d+\.\d+\.\d+-local\.\d+\.exe$/.test(file))
     ) {
       response.writeHead(404).end()
 

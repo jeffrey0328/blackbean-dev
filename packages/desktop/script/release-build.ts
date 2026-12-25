@@ -32,7 +32,7 @@ export async function buildRelease(source: { feed: string } | { previousBuild: n
         ? desktop.version
         : `${base[1]}.${Number(base[2]) + 1}-local.${Math.max(Date.now(), previousBuild + 1)}`
 
-    const installer = previousBuild === undefined ? `opencode-${version}.exe` : `opencode-local-${version}.exe`
+    const installer = previousBuild === undefined ? `blackbean-${version}.exe` : `blackbean-local-${version}.exe`
     const cliDist = join(output, "cli")
 
     // Desktop always waits on service.json. A prod-channel CLI writes service-prod.json instead,
@@ -123,7 +123,7 @@ async function buildWebBundle(version: string, output: string, env: Record<strin
 }
 
 async function assertUnpackedOpens(unpacked: string, version: string) {
-  const exe = join(unpacked, "OpenCode.exe")
+  const exe = join(unpacked, "BlackBean.exe")
   const cli = join(unpacked, "resources", "opencode-cli.exe")
   const stamped = (await Bun.file(join(unpacked, "resources", "opencode-cli.version")).text()).trim()
 

@@ -1,6 +1,6 @@
 {
   "name": "@opencode/pty",
-  "version": "2.13.1",
+  "version": "1.0.0",
   "description": "Persistent PTY service for OpenCode",
   "type": "module",
   "license": "MIT",

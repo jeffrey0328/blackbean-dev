@@ -41,7 +41,7 @@ test("the local update feed serves published packages, then closes with its owne
   try {
     const url = await serveLocalUpdates(directory, controller.signal)
     const manifest = new URL("latest.yml", url)
-    const installer = "opencode-local-2.4.5-local.1.exe"
+    const installer = "blackbean-local-2.4.5-local.1.exe"
 
     expect((await read(manifest)).status).toBe(404)
     await writeFile(join(directory, installer), "installer")

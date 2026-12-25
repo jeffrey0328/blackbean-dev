@@ -128,6 +128,41 @@ windows(
   120_000,
 )
 
+// An update keeps existing shortcuts, so one made for the old program name has to start the new one.
+windows(
+  "points an existing shortcut at the installed program without creating missing ones",
+  async () => {
+    const installer = await harness()
+    const link = path.join(installer.dir, "old.lnk")
+
+    const shortcut = (script: string) =>
+      installer.run(
+        ["pwsh", "-NoProfile", "-NonInteractive", "-Command", `$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); ${script}`],
+        { LINK: link },
+      )
+
+    try {
+      expect((await shortcut(`$s.TargetPath = '${path.join(installer.dir, "app", "Old.exe")}'; $s.Save()`)).code).toBe(0)
+
+      const exe = await installer.compile(
+        "shortcut",
+        `  StrCpy $INSTDIR "$EXEDIR\\app"
+  !insertmacro retargetShortcut "$EXEDIR\\old.lnk"
+  !insertmacro retargetShortcut "$EXEDIR\\missing.lnk"`,
+      )
+
+      expect((await installer.run([exe])).code).toBe(0)
+      expect((await shortcut("$s.TargetPath")).stdout.toLowerCase()).toBe(
+        path.join(installer.dir, "app", "OpenCode.exe").toLowerCase(),
+      )
+      expect(await Bun.file(path.join(installer.dir, "missing.lnk")).exists()).toBe(false)
+    } finally {
+      await installer.cleanup()
+    }
+  },
+  120_000,
+)
+
 // The running app unpacks an update beside the install directory before the restart. The install takes it
 // only when it belongs to this payload and the old version is gone, and never leaves a staged copy behind.
 const stagedCases = [

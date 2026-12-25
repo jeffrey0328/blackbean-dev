@@ -47,7 +47,7 @@ Windows local-channel builds (feature releases are plain `2.4.5`; `publish:local
 Feature releases go through `bun run ship` (which runs `bun run publish:site`) with `--notes-file <path>`, a
 hand-written Markdown file that becomes the GitHub release notes. The release version is exactly the `version` in this
 package's `package.json`, digits only (`2.4.6`), and must be higher than the version the site serves. The installer is
-named `opencode-<version>.exe`. It builds the same release, uploads it to the self-hosted
+named `blackbean-<version>.exe`. It builds the same release, uploads it to the self-hosted
 site (keeping only the newest installer there) and creates a GitHub release `v<version>` for the same version, so the
 site stays small while GitHub keeps every history package. It reads both sides back before cleaning staging: the site
 manifest must name the version and the GitHub release must carry the installer (GitHub holds history only; it does
@@ -82,7 +82,7 @@ and `SENTRY_*` environment removed), so it never touches the developer's app, pr
 ```bash
 # A returning user's launches of two packaged builds (pack each with OPENCODE_CHANNEL=beta or prod), or two installed
 # channels.
-strobe bench perf/startup.bench.ts --target desktop --base exe:<old>/OpenCode.exe --head exe:<new>/OpenCode.exe
+strobe bench perf/startup.bench.ts --target desktop --base exe:<old>/BlackBean.exe --head exe:<new>/BlackBean.exe
 strobe bench perf/startup.bench.ts --target desktop --base app:opencode --head app:opencode-beta
 
 # The first launch after an install.
