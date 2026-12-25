@@ -1,0 +1,551 @@
+[data-slot="mobile-drawer-content"]:has([data-slot="model-selector-drawer"]) {
+  inset-inline: 12px;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  max-height: min(60dvh, calc(100dvh - 110px));
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--phone-primary);
+  color: var(--phone-fg);
+  font-size: var(--phone-font-size);
+
+  [data-slot="mobile-drawer-handle"] {
+    display: none;
+  }
+}
+
+[data-slot="mobile-drawer-overlay"]:has(+ [data-slot="mobile-drawer-content"] [data-slot="model-selector-drawer"]) {
+  background: rgb(0 0 0 / 18%);
+}
+
+.phone-model-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px;
+  padding-inline: 10px;
+  border-radius: 22px;
+  background: var(--phone-surface-2);
+  color: var(--phone-muted);
+  input {
+    min-width: 0;
+    flex: 1;
+    height: 44px;
+    color: var(--phone-fg);
+    background: none;
+    outline: none;
+  }
+  &:focus-within {
+    box-shadow: inset 0 0 0 1px var(--phone-accent);
+  }
+}
+
+.phone-model-rows {
+  min-height: 0;
+  button {
+    width: 100%;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: start;
+    padding: 6px 12px;
+    border-radius: 12px;
+    font-weight: 600;
+  }
+  small {
+    display: block;
+    font-weight: 400;
+    color: var(--phone-muted);
+    font-size: 0.8em;
+  }
+  [aria-pressed="true"] {
+    background: var(--phone-surface-2);
+  }
+}
+
+[data-slot="model-selector-drawer"] {
+  /* Keep the gutter inside each scroll boundary so outlines are not clipped. */
+  [data-slot="model-selector-actions"] {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+}
+
+.model-dialog {
+  [data-component="search-list"] [data-slot="search-list-search"] {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 6px;
+
+    /* Full width across the list's padding, and a hairline on any display. */
+    &::after {
+      height: 1px;
+      margin-inline: -6px;
+      background: var(--v2-border-border-base);
+      content: "";
+      transform: scaleY(0.5);
+    }
+  }
+
+  [data-component="search-list"] [data-slot="search-list-search"] [data-component="text-input-v2"],
+  [data-component="search-list"]
+    [data-slot="search-list-search"]
+    [data-component="text-input-v2"]:where(:hover, :focus-within):not([data-disabled], [data-invalid]) {
+    height: 28px;
+    padding-inline-end: 2px;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* The 24px buttons sit 2px from every edge of the 28px row. */
+  [data-component="search-list"] [data-slot="text-input-v2-trailing"] {
+    margin-inline-end: 0;
+
+    [data-component="icon-button-v2"] [data-slot="icon-svg"] {
+      color: var(--v2-icon-icon-muted);
+    }
+  }
+
+  /* Like a model row: 8px inset, a 16px icon slot and a 6px gap, so the query starts where the model names do. */
+  [data-component="search-list"] [data-slot="search-list-search"] [data-slot="text-input-v2-value"] {
+    gap: 6px;
+  }
+
+  [data-component="search-list"] [data-slot="search-list-search"] [data-slot="text-input-v2-leading-icon"] {
+    width: 24px;
+    padding-inline-start: 8px;
+  }
+
+  /* The stuck header's gradient replaces it; the list measures sections for it, and here they have no box. */
+  [data-component="search-list"] [data-slot="search-list-fade"] {
+    display: none;
+  }
+
+  /* Arrow keys keep the active row clear of the stuck header. */
+  [data-component="search-list"] [data-slot="search-list-scroll"] {
+    scroll-padding-top: 36px;
+  }
+
+  [data-component="search-list"] [data-slot="search-list-results"] {
+    gap: 2px;
+    padding: 0 6px 6px;
+  }
+
+  [data-model-picker-view]:not([data-model-picker-view="models"]) {
+    [data-component="search-list"] [data-slot="search-list-scroll"] {
+      scroll-padding-top: 0;
+    }
+
+    [data-component="search-list"] [data-slot="search-list-results"] {
+      padding-block-start: 6px;
+    }
+  }
+
+  /*
+   * Without a box, a section no longer bounds its header, so every header sticks for the whole list and the next one
+   * slides over it, as on the home page, instead of pushing it away.
+   */
+  [data-component="search-list"] [data-slot="search-list-section"] {
+    display: contents;
+  }
+
+  /*
+   * The header bleeds across the list's 6px inset so rows scroll under an opaque band; its text lines up with the
+   * model names. It starts right under the divider, so it rests where it sticks.
+   */
+  [data-component="search-list"] [data-slot="search-list-header"] {
+    height: auto;
+    padding-block: 16px 2px;
+    padding-inline: 36px 6px;
+    background: var(--v2-background-bg-base);
+    color: var(--v2-text-text-faint);
+    font-size: 12px;
+    line-height: 18px;
+
+    /* The home page's sticky header fade, faded in by how far rows have scrolled beneath the stuck header. */
+    &::after {
+      position: absolute;
+      top: 100%;
+      inset-inline: 0;
+      height: 16px;
+      background: linear-gradient(
+        180deg,
+        var(--v2-background-bg-base) 0%,
+        color-mix(in srgb, var(--v2-background-bg-base) 92.0456%, transparent) 7.93%,
+        color-mix(in srgb, var(--v2-background-bg-base) 84.9947%, transparent) 14.14%,
+        color-mix(in srgb, var(--v2-background-bg-base) 78.6813%, transparent) 19%,
+        color-mix(in srgb, var(--v2-background-bg-base) 72.9394%, transparent) 22.85%,
+        color-mix(in srgb, var(--v2-background-bg-base) 67.6028%, transparent) 26.05%,
+        color-mix(in srgb, var(--v2-background-bg-base) 62.5055%, transparent) 28.95%,
+        color-mix(in srgb, var(--v2-background-bg-base) 57.4815%, transparent) 31.91%,
+        color-mix(in srgb, var(--v2-background-bg-base) 52.3647%, transparent) 35.27%,
+        color-mix(in srgb, var(--v2-background-bg-base) 46.989%, transparent) 39.4%,
+        color-mix(in srgb, var(--v2-background-bg-base) 41.1884%, transparent) 44.65%,
+        color-mix(in srgb, var(--v2-background-bg-base) 34.7969%, transparent) 51.36%,
+        color-mix(in srgb, var(--v2-background-bg-base) 27.6484%, transparent) 59.9%,
+        color-mix(in srgb, var(--v2-background-bg-base) 19.5767%, transparent) 70.62%,
+        color-mix(in srgb, var(--v2-background-bg-base) 10.416%, transparent) 83.87%,
+        transparent 100%
+      );
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    &[data-stuck]::after {
+      opacity: var(--model-dialog-header-fade, 0);
+    }
+
+    /*
+     * A header sliding up over the stuck one paints only behind its own text, so its padding never covers the stuck
+     * label as it fades. Once stuck, it fills its whole band again to hide the rows scrolling beneath.
+     */
+    &:not([data-stuck]) {
+      background-clip: content-box;
+    }
+  }
+
+  [data-component="search-list"] [data-slot="search-list-row"] {
+    justify-content: flex-start;
+    gap: 6px;
+    height: 32px;
+    padding-inline: 8px 3px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 440;
+    line-height: var(--line-height-base);
+    letter-spacing: -0.04px;
+    /* A catalog can list thousands of models; rows out of view skip layout and paint until they scroll in. */
+    content-visibility: auto;
+  }
+
+  [data-slot="model-dialog-check"] {
+    display: flex;
+    width: 16px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--v2-icon-icon-base);
+  }
+
+  [data-slot="model-dialog-name"] {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+  }
+
+  [data-slot="model-dialog-variant"] {
+    display: flex;
+    min-width: 0;
+    max-width: 120px;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: light-dark(#606269, var(--v2-text-text-muted));
+    font: inherit;
+    font-size: 12px;
+    line-height: 18px;
+    cursor: default;
+
+    [data-slot="icon-svg"] {
+      color: var(--v2-icon-icon-muted);
+      translate: 0 0.5px;
+    }
+  }
+}
+
+/* The OpenCode group's header: the active account and its plan, then the provider its first models belong to. */
+.model-dialog {
+  [data-slot="model-dialog-header-line"] {
+    min-height: 18px;
+  }
+
+  [data-slot="model-dialog-header-line"][data-sub] {
+    margin-top: 6px;
+  }
+
+  [data-slot="model-dialog-account"] {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 220px;
+    height: 20px;
+    flex-shrink: 1;
+    align-items: center;
+    gap: 4px;
+    margin-inline: -2px;
+    padding-inline: 4px 2px;
+    border-radius: 4px;
+    color: var(--v2-text-text-base);
+  }
+
+  button[data-slot="model-dialog-account"] {
+    border: none;
+    background: none;
+    font: inherit;
+    cursor: default;
+
+    /* Inset, so the ring clears the title beside it and the row below. */
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    &:hover,
+    &[data-expanded] {
+      background: var(--v2-overlay-simple-overlay-hover);
+    }
+
+    [data-slot="icon-svg"] {
+      flex-shrink: 0;
+      color: var(--v2-icon-icon-muted);
+    }
+  }
+}
+
+/* Outranks the list's dark-scheme highlight, which uses a lighter alpha. */
+[data-component="dialog-v2"] .model-dialog [data-component="search-list"] [data-slot="search-list-row"][data-active] {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+/* The fourth draft's model picker: a 518px card centred in the window, 20px of padding, one 41px search field,
+   provider rows at 46px, a full-width dark Add provider button and the keyboard legend under it. Its width, height
+   clamp and centring come from the Dialog `picker` size. */
+[data-component="dialog-v2"]:has([data-slot="dialog-content"].model-dialog) [data-slot="dialog-container"] {
+  padding: 20px;
+  border-radius: 20px;
+  background: light-dark(#ffffff, var(--v2-background-bg-base));
+  box-shadow: 0 25px 80px rgb(0 0 0 / 13.3%);
+  color: light-dark(#202123, var(--v2-text-text-base));
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+.model-dialog [data-slot="model-dialog-head"] {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  user-select: none;
+}
+
+/* The close control the other dialogs have: the dialog is otherwise dismissable by Esc or a click outside. */
+.model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-close-button"] {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: light-dark(#63656a, var(--v2-icon-icon-muted));
+  cursor: pointer;
+}
+
+.model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-close-button"]:hover {
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+.model-dialog [data-slot="model-dialog-head"] [data-slot="dialog-header-title"] {
+  margin: 0;
+  color: light-dark(#202123, var(--v2-text-text-base));
+  font-size: 19px;
+  font-weight: 630;
+  line-height: 28.5px;
+  letter-spacing: -0.035em;
+  user-select: none;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 8px;
+  padding: 0;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"]::after {
+  display: none;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"] [data-component="text-input-v2"],
+.model-dialog
+  [data-component="search-list"]
+  [data-slot="search-list-search"]
+  [data-component="text-input-v2"]:where(:hover, :focus-within):not([data-disabled], [data-invalid]) {
+  height: 41px;
+  min-height: 41px;
+  padding-inline: 12px;
+  gap: 8px;
+  border-radius: 13px;
+  background: light-dark(#f4f4f5, var(--v2-background-bg-layer-02));
+  box-shadow: none;
+  color: light-dark(#707279, var(--v2-text-text-muted));
+}
+
+.model-dialog
+  [data-component="search-list"]
+  [data-slot="search-list-search"]
+  [data-component="text-input-v2"]
+  input::placeholder {
+  color: light-dark(#707279, var(--v2-text-text-muted));
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-search"] [data-slot="text-input-v2-leading-icon"] {
+  color: light-dark(#707279, var(--v2-icon-icon-muted));
+}
+
+.model-dialog [data-model-picker-view]:not([data-model-picker-view="search"]) [data-slot="search-list-row"] {
+  height: 46px;
+  min-height: 46px;
+  padding-inline: 12px;
+  gap: 12px;
+  border-radius: 11px;
+  color: light-dark(#202123, var(--v2-text-text-base));
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19.5px;
+  letter-spacing: normal;
+  background: transparent;
+}
+
+.model-dialog [data-model-picker-view="search"] [data-slot="search-list-row"] {
+  min-height: 46px;
+  padding-inline: 12px;
+  gap: 12px;
+  border-radius: 11px;
+  color: light-dark(#202123, var(--v2-text-text-base));
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19.5px;
+  letter-spacing: normal;
+  background: transparent;
+}
+
+.model-dialog [data-model-picker-view]:not([data-model-picker-view="providers"]) [data-slot="search-list-row"]:is(
+    [data-active],
+    :focus-visible,
+    :hover
+  ) {
+  background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
+}
+
+.model-dialog [data-model-picker-view="providers"] [data-slot="search-list-row"]:is([data-active], :focus-visible, :hover) {
+  background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
+}
+
+.model-dialog [data-slot="model-dialog-provider-count"] {
+  color: light-dark(#686a70, var(--v2-text-text-muted));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+/* The draft's provider rows name the provider, its model count and the way in; the row's selection is its aria-current. */
+.model-dialog [data-model-picker-view="providers"] [data-slot="model-dialog-check"] {
+  display: none;
+}
+
+.model-dialog [data-slot="model-dialog-connect-wrap"] {
+  padding: 0 4px;
+}
+
+.model-dialog [data-slot="model-dialog-connect"] {
+  width: 100%;
+  min-height: 44px;
+  margin: 12px 0 0;
+  padding-inline: 17px;
+  gap: 8px;
+  border-radius: 10px;
+  background: light-dark(#292a2d, var(--v2-background-bg-contrast));
+  color: light-dark(#ffffff, var(--v2-text-text-contrast));
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 19.5px;
+  justify-content: center;
+  box-shadow: none;
+
+  /* The draft's dark button carries a white icon, not the muted ghost icon. */
+  &[data-variant="ghost-muted"] [data-slot="icon-svg"] {
+    color: inherit;
+  }
+}
+
+.model-dialog [data-slot="model-dialog-manage-connections"] {
+  height: 46px;
+  min-height: 46px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.model-dialog [data-slot="model-dialog-connect"]:hover {
+  background: light-dark(#202124, var(--v2-background-bg-layer-03));
+  color: light-dark(#ffffff, var(--v2-text-text-base));
+}
+
+.model-dialog [data-slot="model-dialog-keys"] {
+  flex: none;
+  display: flex;
+  gap: 20px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid light-dark(#e6e6e8, var(--v2-border-border-muted));
+  color: light-dark(#686a70, var(--v2-text-text-muted));
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.model-dialog [data-slot="model-dialog-plan"] {
+  min-height: 46px;
+  padding: 0 16px;
+}
+
+.provider-connections-dialog .provider-connections-list {
+  margin-top: 14px;
+  padding-inline: 4px;
+}
+
+.provider-connections-dialog .provider-connections-row {
+  height: 46px;
+  min-height: 46px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: var(--line-height-base);
+}
+
+.provider-connections-dialog .provider-connections-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.model-dialog [data-component="search-list"] [data-slot="search-list-results"] {
+  padding-inline: 4px;
+}
+
+.model-dialog [data-model-picker-view="providers"] [data-component="search-list"] [data-slot="search-list-row"]:is([data-active], :focus-visible, :hover) {
+  background: light-dark(#f2f3f5, var(--v2-overlay-simple-overlay-hover));
+}
+
+.model-dialog [data-slot="dialog-body"] [data-slot="model-dialog-connect"] {
+  margin-top: 16px;
+  background: light-dark(#292a2d, var(--v2-background-bg-contrast));
+  color: light-dark(#ffffff, var(--v2-text-text-contrast));
+  letter-spacing: normal;
+}

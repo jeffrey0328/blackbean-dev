@@ -1,0 +1,103 @@
+@import "./model-verification.css";
+
+.model-library {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.model-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.model-library-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--v2-border-border-base);
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-01);
+}
+.model-library-panel > label,
+.model-library-grid > label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.model-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.model-library-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.model-library-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.model-library-choice small {
+  color: var(--v2-text-text-muted);
+}
+.model-library-choice input {
+  flex: none;
+}
+.model-library-choice span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.model-library-panel input::placeholder {
+  color: var(--v2-text-text-muted);
+  opacity: 1;
+}
+.model-library-list {
+  display: flex;
+  flex-direction: column;
+}
+.model-library-list .settings-provider-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The manage-models dialog: content aligned with its title, the name above its id, and actions kept inside the dialog. */
+.settings-provider-models-dialog [data-slot="dialog-body"] {
+  padding: 0 16px 16px;
+}
+
+.settings-provider-models-dialog .model-library-list .settings-provider-row {
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border-bottom: none;
+  border-radius: 11px;
+}
+
+@media (hover: hover) {
+  .settings-provider-models-dialog .model-library-list .settings-provider-row:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+.settings-provider-models-dialog .model-library-list .settings-provider-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.settings-provider-models-dialog .model-library-list .settings-provider-model-meta {
+  display: block;
+  font-size: 12px;
+  font-weight: 440;
+  line-height: 16px;
+  color: var(--v2-text-text-muted);
+}

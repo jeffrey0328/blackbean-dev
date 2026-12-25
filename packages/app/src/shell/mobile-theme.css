@@ -1,0 +1,284 @@
+/*
+ * Phone colour tokens use the approved prototype's four-colour palette; the appearance settings persist one palette
+ * for each mode and apply it at the document root.
+ */
+
+:root {
+  --phone-font-size: 15px;
+  --phone-primary: var(--phone-light-primary, #f2f2f2);
+  --phone-bg: var(--phone-light-bg, #ffffff);
+  --phone-accent: var(--phone-light-accent, #3b3b3b);
+  --phone-warn: var(--phone-light-warn, #c85a00);
+  --phone-fg: #1b1c1e;
+  --phone-on-accent: #ffffff;
+  --phone-on-warn: #ffffff;
+  --phone-surface-2: color-mix(in srgb, var(--phone-bg) 93%, var(--phone-fg));
+  --phone-line: color-mix(in srgb, var(--phone-bg) 86%, var(--phone-fg));
+  --phone-muted: color-mix(in srgb, var(--phone-fg) 58%, var(--phone-bg));
+}
+
+[data-color-scheme="dark"] {
+  --phone-primary: var(--phone-dark-primary, #23211b);
+  --phone-bg: var(--phone-dark-bg, #15140f);
+  --phone-accent: var(--phone-dark-accent, #5fbf8a);
+  --phone-warn: var(--phone-dark-warn, #f0933a);
+  --phone-fg: #ececea;
+  --phone-on-accent: #141414;
+  --phone-on-warn: #ffffff;
+}
+
+/* The phone shell fills the screen edge to edge; the desktop shell's hairline inset does not apply. */
+@media (max-width: 767px) {
+  [data-component="new-session"]:has(.phone-draft) {
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--phone-bg);
+  }
+
+  .phone-draft {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px 10px;
+    color: var(--phone-fg);
+    font-size: var(--phone-font-size);
+    line-height: 1.5;
+  }
+
+  .phone-draft [data-action="prompt-project"],
+  .phone-projects button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 12px;
+    border-radius: 12px;
+  }
+
+  .phone-projects {
+    position: absolute;
+    z-index: 31;
+    bottom: calc(100% + 6px);
+    width: 100%;
+    border-radius: 18px;
+    background: var(--phone-primary);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
+  }
+
+  .phone-projects [aria-pressed="true"] {
+    background: var(--phone-surface-2);
+  }
+
+  [data-phone-editor="voice"] {
+    height: auto;
+
+    > form {
+      display: none;
+    }
+  }
+
+  [data-phone-editor="text"] {
+    height: auto;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 22px;
+    background: var(--phone-primary);
+    border: 1px solid var(--phone-line);
+
+    &:focus-within {
+      border-color: var(--phone-accent);
+    }
+
+    > form {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+
+    [data-component="composer-scroll"] {
+      max-height: 120px;
+    }
+
+    [data-component="composer-editor"],
+    [data-component="composer-editor"] + div {
+      padding: 10px 12px 4px;
+      min-height: 35px;
+      font-size: var(--phone-font-size);
+      line-height: 1.4;
+    }
+
+    [data-slot="composer-touch-bar"] {
+      gap: 2px;
+      height: auto;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      margin: 0;
+      background: transparent;
+
+      > div.flex-1 {
+        display: none;
+      }
+
+      > [data-action="composer-attach-file"] {
+        margin-inline-end: auto;
+      }
+
+      [data-action="composer-model"] {
+        font-size: calc(var(--phone-font-size) * 0.8);
+        color: var(--phone-muted);
+        gap: 4px;
+        height: auto !important;
+        min-height: 36px;
+        max-width: 100%;
+        padding-inline: 8px;
+      }
+
+      > :where([data-action="composer-attach-file"], [data-action="composer-voice"], [data-action="composer-speed"], [data-action="composer-submit"]) {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        color: var(--phone-muted);
+        border-radius: 50%;
+      }
+
+      > [data-action="composer-submit"] {
+        border: none;
+        box-shadow: none;
+        background: var(--phone-accent);
+        color: var(--phone-on-accent);
+        font-size: 0;
+        gap: 0;
+      }
+
+      > [data-action="composer-submit"]:disabled {
+        background: var(--phone-surface-2);
+        color: var(--phone-muted);
+        opacity: 1;
+      }
+    }
+  }
+
+  #root {
+    padding: 0;
+  }
+}
+
+/* The phone's Settings page is the screen itself, like its conversation page. */
+.settings-screen.phone-settings-screen {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: var(--phone-bg);
+  box-shadow: none;
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-base);
+}
+
+@media (max-width: 767px) {
+  :root[data-color-scheme] {
+    --background-base: var(--phone-bg);
+    --background-weak: color-mix(in srgb, var(--phone-bg) 92%, var(--phone-fg));
+    --background-strong: var(--phone-primary);
+    --background-stronger: var(--phone-primary);
+    --surface-strong: var(--phone-primary);
+    --surface-raised-strong: var(--phone-primary);
+    --surface-raised-stronger: var(--phone-primary);
+    --surface-raised-stronger-non-alpha: var(--phone-primary);
+    --surface-interactive-base: color-mix(in srgb, var(--phone-accent) 15%, var(--phone-primary));
+    --surface-interactive-hover: color-mix(in srgb, var(--phone-accent) 22%, var(--phone-primary));
+    --surface-warning-base: color-mix(in srgb, var(--phone-warn) 20%, var(--phone-primary));
+    --surface-warning-weak: color-mix(in srgb, var(--phone-warn) 10%, var(--phone-primary));
+    --surface-warning-strong: var(--phone-warn);
+    --text-strong: var(--phone-fg);
+    --text-interactive-base: var(--phone-accent);
+    --border-base: var(--phone-line);
+    --border-weak-base: var(--phone-line);
+    --border-strong: var(--phone-line);
+    --border-selected: var(--phone-accent);
+    --border-weak-selected: color-mix(in srgb, var(--phone-accent) 30%, transparent);
+    --v2-background-bg-base: var(--phone-bg);
+    --v2-background-bg-deep: var(--phone-bg);
+    --v2-background-bg-layer-01: var(--phone-primary);
+    --v2-background-bg-layer-02: var(--phone-surface-2);
+    --v2-background-bg-layer-03: var(--phone-line);
+    --v2-background-bg-button-neutral: var(--phone-primary);
+    --v2-background-bg-accent: var(--phone-accent);
+    --v2-text-text-base: var(--phone-fg);
+    --v2-text-text-muted: var(--phone-muted);
+    --v2-text-text-faint: var(--phone-muted);
+    --v2-text-text-accent: var(--phone-accent);
+    --v2-text-text-accent-hover: var(--phone-accent);
+    --v2-icon-icon-base: var(--phone-fg);
+    --v2-icon-icon-muted: var(--phone-muted);
+    --v2-icon-icon-faint: var(--phone-muted);
+    --v2-icon-icon-accent: var(--phone-accent);
+    --v2-icon-icon-accent-hover: var(--phone-accent);
+    --v2-border-border-muted: var(--phone-line);
+    --v2-border-border-base: var(--phone-line);
+    --v2-border-border-strong: var(--phone-line);
+    --v2-border-border-focus: var(--phone-accent);
+  }
+
+  /* The number badges are keyboard hints; a phone has no keyboard to press them with. The keys still work. */
+  [data-component="dock-prompt"][data-kind="question"] [data-slot="question-option-shortcut"] {
+    display: none;
+  }
+
+  /* Dock prompts' primary actions (permission Confirm, question Send) use the phone's accent fill: flat, no gradient,
+     border or shadow, and faded when disabled, as the phone settings' accent controls are. */
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    border: 0;
+    border-radius: 6px;
+    background-image: none;
+    background-color: var(--phone-accent);
+    color: var(--phone-on-accent);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 600;
+  }
+
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:hover, [data-state="hover"], :active, [data-state="pressed"]):not(:disabled) {
+    background-image: none;
+    background-color: var(--phone-accent);
+  }
+
+  [data-component="dock-prompt"] [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:disabled, [data-state="disabled"]) {
+    background-color: var(--phone-accent);
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* The pairing and voice cards' buttons take the same look: the primary action is the accent fill, and the secondary
+     one keeps its colour without a gradient or shadow. Both keep the normal button height, so they line up. */
+  :is(.phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]) {
+    border: 0;
+    border-radius: 6px;
+    background-image: none;
+    background-color: var(--phone-accent);
+    color: var(--phone-on-accent);
+    box-shadow: none;
+    text-shadow: none;
+    font-weight: 600;
+  }
+
+  :is(.phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:hover, [data-state="hover"], :active, [data-state="pressed"]):not(:disabled) {
+    background-image: none;
+    background-color: var(--phone-accent);
+  }
+
+  :is(.phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="submit"], [data-variant="contrast"]):is(:disabled, [data-state="disabled"]) {
+    background-color: var(--phone-accent);
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  :is(.phone-hub-waiting, .phone-hub-error-actions, .phone-voice-actions, .phone-name-actions) [data-component="button-v2"]:is([data-variant="neutral"], [data-variant="ghost"]) {
+    border-radius: 6px;
+    background-image: none;
+    box-shadow: none;
+  }
+}

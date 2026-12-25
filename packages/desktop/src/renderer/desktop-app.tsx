@@ -1,0 +1,328 @@
+/// <reference path="./env.d.ts" />
+
+// Load the complete preload contract before App's optional browser bridge declaration.
+import {
+  AppBaseProviders,
+  AppInterface,
+  currentRoute,
+  PlatformProvider,
+  preloadRoute,
+  ServerConnection,
+  useCommand,
+  useCurrentRoute,
+  useLanguage,
+  usePluginServers,
+  useSettings,
+  useTabs,
+  useWindowTabActivity,
+  type LayoutRoute,
+  type Platform,
+} from "@opencode/app/desktop"
+import { useTheme } from "@opencode/ui/theme/context"
+import type { BaseRouterProps } from "@solidjs/router"
+import { createEffect, createMemo, createSignal, lazy, onCleanup, Show, Suspense, untrack } from "solid-js"
+import type { ElectronAPI } from "./api-types"
+import { DesktopFirstLaunchOnboarding } from "./onboarding"
+import { createDesktopPlatform } from "./platform"
+import { bindDesktopMenu } from "./platform/menu"
+import { selectTaskbarProgressMode, type TitlebarTheme } from "../shared/ipc-contract"
+import { createSidecarResolver, localServerStartupError, sidecarHttp } from "./startup/initialization"
+import { preloadStoredLocale } from "./startup/locale"
+import {
+  createStartupState,
+  selectFirstLaunch,
+  selectInterfaceMounted,
+  selectSidecar,
+  selectStartupFailure,
+  selectStartupLocale,
+  selectStartupRevealed,
+  transitionStartup,
+  type StartupEffect,
+  type StartupEvent,
+} from "./startup/machine"
+import { preloadRouteResult } from "./startup/preload"
+import type { StartupDriver } from "./startup/splash"
+import { getLastActiveUrl } from "./window/route-storage"
+import { DesktopMemoryRouter } from "./window/router"
+
+const offline = { url: "http://127.0.0.1:0" }
+
+const MigrationStatus = lazy(() => import("./migration-status").then((module) => ({ default: module.MigrationStatus })))
+
+export function DesktopApp(props: { api: ElectronAPI; version: string; onStartup: (startup: StartupDriver) => void }) {
+  const bootstrap = props.api.getWindowBootstrap()
+  const settingsWindow = bootstrap.kind === "settings"
+  const windowState = { id: props.api.getWindowID(), version: props.version, settingsWindow }
+  const initialUrl = settingsWindow ? (bootstrap.initialUrl ?? "/settings") : getLastActiveUrl(windowState.id)
+  const url = new URL(initialUrl, "http://localhost")
+  const platform = createDesktopPlatform(props.api, windowState)
+  const [theme, setTheme] = createSignal<TitlebarTheme>()
+  const [integrated, setIntegrated] = createSignal(false)
+
+  createEffect(() => {
+    const current = theme()
+
+    if (current) void props.api.setTitlebar({ ...current, integrated: integrated() })
+  })
+
+  const startup = createStartupDriver({
+    api: props.api,
+    platform,
+    initialUrl,
+    route: currentRoute(url.pathname, url.search),
+    // The window was created with the answers the shell gate needs; only a fresh install, which has no
+    // onboarding decision yet, asks over IPC and waits for the port.
+    firstLaunch: bootstrap.firstLaunchPending,
+  })
+
+  props.onStartup(startup)
+
+  const router = (routerProps: BaseRouterProps) => (
+    <DesktopMemoryRouter
+      {...routerProps}
+      windowID={windowState.id}
+      initialUrl={initialUrl}
+      persist={!settingsWindow}
+      onNavigate={settingsWindow ? props.api.onWindowNavigate : undefined}
+    />
+  )
+
+  function DesktopShell() {
+    const pluginServers = usePluginServers()
+
+    createEffect(() => {
+      if (pluginServers.ready()) startup.dispatch({ type: "plugin-servers.ready" })
+    })
+
+    // The shell only unmounts before the window when the error boundary above it catches an error.
+    onCleanup(() => startup.dispatch({ type: "boundary.tripped" }))
+
+    const activeSidecar = createMemo(
+      () => {
+        const data = selectSidecar(startup.state())
+
+        return data ? sidecarHttp(data) : undefined
+      },
+      undefined,
+      { equals: (a, b) => a?.url === b?.url },
+    )
+
+    // One connection for the window's lifetime: the server SDK follows its `http` to a new origin in place.
+    const sidecarServer: ServerConnection.Sidecar = {
+      type: "sidecar",
+      variant: "base",
+      get http() {
+        return activeSidecar() ?? offline
+      },
+      reconnect: createSidecarResolver({
+        api: props.api,
+        current: () => selectSidecar(startup.state()),
+        update: (data) => startup.dispatch({ type: "sidecar.changed", data }),
+      }),
+    }
+
+    const servers = createMemo((): ServerConnection.Any[] => [
+      ...(activeSidecar() ? [sidecarServer] : []),
+      ...pluginServers.list(),
+    ])
+
+    return (
+      <>
+        <Show when={selectStartupFailure(startup.state())} keyed>
+          {(failure) => {
+            throw failure.error
+          }}
+        </Show>
+        <Show when={selectInterfaceMounted(startup.state())}>
+          <AppInterface servers={servers()} router={router}>
+            <DesktopStartupReady dispatch={startup.dispatch} />
+            <DesktopFirstLaunchOnboarding
+              api={props.api}
+              initialUrl={initialUrl}
+              pending={selectFirstLaunch(startup.state())}
+              revealed={selectStartupRevealed(startup.state())}
+              dispatch={startup.dispatch}
+            />
+            <DesktopEffects api={props.api} os={platform.os} onLayout={(value) => setIntegrated(!settingsWindow && value)} />
+            <Suspense fallback={null}>
+              <Show when={activeSidecar()} keyed>
+                {(server) => <MigrationStatus server={server} />}
+              </Show>
+            </Suspense>
+          </AppInterface>
+        </Show>
+      </>
+    )
+  }
+
+  return (
+    <PlatformProvider value={platform}>
+      <AppBaseProviders
+        locale={selectStartupLocale(startup.state())}
+        onNativeTranslations={(bundle) => void props.api.setNativeTranslations(bundle).catch(() => undefined)}
+        onThemeApplied={(mode, scheme) => {
+          setTheme({ mode, scheme })
+          startup.dispatch({ type: "theme.applied" })
+        }}
+      >
+        <DesktopShell />
+      </AppBaseProviders>
+    </PlatformProvider>
+  )
+}
+
+/** Runs the window's startup machine for the owner's lifetime: its requests to main, its preloads and its timer. */
+function createStartupDriver(input: {
+  readonly api: ElectronAPI
+  readonly platform: Platform
+  readonly initialUrl: string
+  readonly route: LayoutRoute
+  readonly firstLaunch: boolean | undefined
+}) {
+  const initial = createStartupState({
+    initialUrl: input.initialUrl,
+    route: input.route,
+    firstLaunch: input.firstLaunch,
+    preview: import.meta.env.OPENCODE_TEST_ONBOARDING,
+    reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  })
+
+  const [state, setState] = createSignal(initial.state)
+  // The running phase timer; there is at most one.
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  // Events a transition's own state change raises (the app interface mounting) wait behind its effects.
+  const queue: StartupEvent[] = []
+
+  const drain = () => {
+    const event = queue[0]
+
+    if (!event) return
+
+    const next = transitionStartup(untrack(state), event)
+
+    setState(next.state)
+    next.effects.forEach(run)
+    queue.shift()
+    drain()
+  }
+
+  const dispatch = (event: StartupEvent) => {
+    queue.push(event)
+
+    if (queue.length === 1) drain()
+  }
+
+  const run = (effect: StartupEffect) => {
+    if (effect.type === "check-first-launch")
+      return void input.api.isFirstLaunchOnboardingPending().then(
+        (pending) => dispatch({ type: "first-launch.settled", pending }),
+        (error) => {
+          console.error("[desktop-onboarding] first launch check failed", error)
+          dispatch({ type: "first-launch.settled", pending: false })
+        },
+      )
+
+    // A failed locale preload falls back to English; the language provider still hydrates from the store.
+    if (effect.type === "preload-locale")
+      return void preloadStoredLocale(input.platform).then(
+        (locale) => dispatch({ type: "locale.settled", locale }),
+        () => dispatch({ type: "locale.settled", locale: undefined }),
+      )
+
+    if (effect.type === "await-sidecar")
+      return void input.api.awaitInitialization().then(
+        (data) => dispatch({ type: "sidecar.ready", data }),
+        (error) => dispatch({ type: "startup.failed", error: localServerStartupError(error) }),
+      )
+
+    // A route that fails to preload is reported as a startup failure, never retried silently behind the splash.
+    if (effect.type === "preload-route")
+      return void preloadRouteResult(preloadRoute(effect.url)).then((event) => {
+        if (event.type === "startup.failed") {
+          const error = event.error
+          console.error("[desktop-startup] route preload failed", error)
+          void input.api
+            .reportStartupFailure(error instanceof Error ? error.message : String(error))
+            .catch(() => undefined)
+        }
+
+        dispatch(event)
+      })
+
+    if (effect.type === "notify-theme-ready") return void input.api.themeReady().catch(() => undefined)
+
+    timers.forEach(clearTimeout)
+    timers.clear()
+
+    if (effect.type === "start-timer")
+      timers.add(
+        setTimeout(() => {
+          // Every phase has its own timer, so a startup stage that never finishes leaves a reason in the log.
+          console.warn(`[desktop-startup] ${effect.timer} timed out after ${effect.timeoutMs}ms`)
+          dispatch({ type: `${effect.timer}.timed-out` })
+        }, effect.timeoutMs),
+      )
+  }
+
+  onCleanup(input.api.onSidecarChanged((data) => dispatch({ type: "sidecar.changed", data })))
+  onCleanup(() => dispatch({ type: "disposed" }))
+
+  initial.effects.forEach(run)
+
+  return { state, dispatch }
+}
+
+function DesktopStartupReady(props: { dispatch: (event: StartupEvent) => void }) {
+  const tabs = useTabs()
+  const route = useCurrentRoute()
+  createEffect(() => props.dispatch({ type: "route.changed", route: route() }))
+  createEffect(() => {
+    if (!tabs.ready() || !tabs.infoReady()) return
+    props.dispatch({ type: "tabs.ready" })
+  })
+
+  return null
+}
+
+function DesktopEffects(props: {
+  api: ElectronAPI
+  os: "macos" | "windows" | "linux" | undefined
+  onLayout: (integrated: boolean) => void
+}) {
+  const command = useCommand()
+  onCleanup(bindDesktopMenu((id) => command.trigger(id)))
+  const theme = useTheme()
+  const language = useLanguage()
+  const activity = useWindowTabActivity()
+  const settings = useSettings()
+
+  createEffect(() => props.onLayout(props.os === "windows" && settings.appearance.conversationSidebar()))
+
+  createEffect(() => {
+    theme.themeId()
+    theme.mode()
+    const background = getComputedStyle(document.documentElement).getPropertyValue("--background-base").trim()
+
+    if (background) void props.api.setBackgroundColor(background)
+  })
+
+  createEffect(() => {
+    if (props.os !== "windows") return
+    const mode = selectTaskbarProgressMode(activity())
+    void props.api.setTaskbarProgress(mode)
+  })
+
+  createEffect(() => {
+    if (props.os !== "windows") return
+    const count = activity().needsYou
+    void props.api.setTaskbarBadge(count, count > 0 ? language.plural("notification.taskbar.badge", count) : "")
+  })
+
+  onCleanup(() => {
+    if (props.os !== "windows") return
+    void props.api.setTaskbarProgress("none")
+    void props.api.setTaskbarBadge(0, "")
+  })
+
+  return null
+}

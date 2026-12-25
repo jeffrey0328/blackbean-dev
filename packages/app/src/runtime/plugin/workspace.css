@@ -1,0 +1,719 @@
+[data-conversations] {
+  [data-pane-content="side"] {
+    position: relative;
+  }
+
+  [data-pane-content="side"]:has(.workspace-chooser) .workspace-chooser {
+    padding: 12px;
+    gap: 0;
+    background: transparent;
+    color: var(--bean-text);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 19.5px;
+  }
+
+  [data-pane-content="side"]:has(.workspace-chooser) .workspace-chooser-label {
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+  }
+
+  [data-slot="session-review-v2-body"] {
+    padding: 0 14px 0 18px;
+    gap: 10px;
+  }
+
+  [data-slot="session-review-v2-preview"] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px 7px;
+    font-size: 13px;
+    line-height: 25.9px;
+  }
+
+  [data-slot="session-review-v2-sidebar-tree"] {
+    padding: 10px 6px;
+    border-radius: 12px;
+    background: light-dark(#f7f7f8, var(--v2-background-bg-layer-01));
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 19.5px;
+  }
+
+  #review-panel {
+    /* The prototype's right card starts at the titlebar's edge; the pane row leaves its 14px end and bottom gap. */
+    height: 100%;
+    margin-block: 0;
+    border-radius: 18px;
+    background: light-dark(#f8f8f9, var(--bean-side));
+    box-shadow: none;
+    color: var(--bean-text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+    --tabs-bar-height: 58px;
+    container-type: inline-size;
+  }
+
+  #review-panel .session-review-v2-tabs-bar {
+    height: 58px;
+    padding: 12px 12px 9px;
+    gap: 4px;
+    background: transparent;
+    border-block-end: 1px solid light-dark(#e6e6e8, var(--bean-line));
+    color: var(--bean-text);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 21px;
+  }
+
+  #review-panel [data-slot="tabs-trigger-wrapper"] {
+    height: 36px;
+    border-radius: 10px;
+    padding-inline: 0;
+    gap: normal;
+    color: light-dark(#1d1e20, var(--bean-text));
+    font-weight: 400;
+  }
+
+  #review-panel [data-slot="tabs-trigger-wrapper"]:has([data-selected]) {
+    background: light-dark(#eeeff1, var(--v2-background-bg-layer-03));
+  }
+
+  #review-panel [data-pane-tab] {
+    padding-inline: 0;
+  }
+
+  :root body #review-panel [data-component="tabs"] .session-review-v2-tabs-bar [data-slot="tabs-trigger"] {
+    height: 36px;
+    min-height: 36px;
+    padding-inline: 8px;
+    border-radius: 10px;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+    letter-spacing: normal;
+  }
+
+  #review-panel [data-slot="tabs-trigger"][data-selected] {
+    font-weight: 400;
+  }
+
+  /* The prototype's side strip: a 36px tab list with 6px gaps, flush to the bar's own 12px inset. */
+  #review-panel .session-review-v2-tabs-bar [data-slot="tabs-list"] {
+    height: 36px;
+    gap: 6px;
+    padding-inline-start: 0;
+  }
+
+  /* The close pill sits against the label: 24px, a 7px radius, its 5px outset pulled back over the tab's 8px inset. */
+  #review-panel [data-slot="tabs-trigger-close-button"] {
+    margin-inline: -5px 5px;
+  }
+
+  #review-panel [data-slot="tabs-trigger-close-button"] [data-component="icon-button-v2"],
+  #review-panel [data-slot="tabs-trigger-close-button"] [data-slot="tabs-close-button"] {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    color: light-dark(#63656a, var(--bean-muted));
+  }
+
+  /* The strip's add and close controls are 36px pills, one size up from the icon button's large. */
+  #review-panel [data-slot="tabs-list"] .sticky [data-component="icon-button-v2"],
+  #review-panel [data-slot="session-side-panel-toggle"] [data-component="icon-button-v2"] {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: light-dark(#63656a, var(--bean-muted));
+  }
+
+  #review-panel [data-slot="session-side-panel-toggle"] {
+    width: 36px;
+    height: 36px;
+  }
+
+  [data-slot="session-review-content"],
+  [data-slot="session-review-content"] > div,
+  [data-slot="session-side-pane"] {
+    background: var(--bean-side);
+  }
+
+  .workspace-resize {
+    display: grid;
+    place-items: center;
+    touch-action: none;
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      border-radius: 4px;
+    }
+
+    &::before {
+      width: 1px;
+      height: calc(100% - 32px);
+      background: var(--bean-line);
+    }
+
+    &::after {
+      width: 4px;
+      height: 48px;
+      background: color-mix(in srgb, var(--bean-muted) 45%, var(--bean-base));
+    }
+
+    &:is(:hover, :focus-visible, [data-dragging])::after {
+      background: var(--bean-muted);
+    }
+  }
+
+  [data-slot="vertical-tabs-sidebar"] .workspace-resize {
+    width: 14px;
+    inset-inline-end: -7px;
+    &::before {
+      height: 100%;
+    }
+  }
+
+  [data-slot="session-side-panel-presence"] .workspace-resize[data-edge="start"] {
+    inset-inline-start: -7px;
+    width: 14px;
+  }
+}
+
+.workspace-toolbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: none;
+  color: var(--bean-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+  border-block-end: 1px solid var(--bean-line);
+  gap: 4px;
+  padding: 12px 12px 9px;
+
+  button {
+    flex: none;
+    white-space: nowrap;
+    border-radius: 9px;
+  }
+
+  button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  [data-component="icon-button-v2"] {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.workspace-toolbar[data-independent] {
+  height: 63px;
+  padding: 0 calc(var(--bean-captions, 0px) + 18px) 0 15px;
+  gap: 8px;
+  border-block-end: 0;
+  color: var(--bean-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"]
+  > div:has(> .workspace-toolbar[data-independent])
+  .workspace-toolbar {
+  height: 63px;
+  padding: 0 calc(var(--bean-captions, 0px) + 18px) 0 15px;
+  gap: 8px;
+  border-block-end: 1px solid light-dark(#ededee, var(--bean-line));
+  color: var(--bean-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  .workspace-back {
+  min-height: 36px;
+  color: light-dark(#3f4147, var(--bean-text));
+  line-height: 19.5px;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  .workspace-topic {
+  padding-inline: 0;
+}
+
+/* The independent tab is the fourth draft's full-page overlay: one 63px head and a padded body. */
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent]) {
+  background: var(--bean-base);
+  color: var(--bean-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+/* The overlay is the page, not the side card: no end inset, radius or card fill. */
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent]) #review-panel {
+  margin-inline-end: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The chooser's floating head belongs to the side card; full page puts it in the 63px page head. */
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"]:has(.workspace-chooser)
+  > div:has(> .workspace-toolbar) {
+  position: static;
+  inset-inline: auto;
+  top: auto;
+  height: 63px;
+  margin: 0;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"]:has(.workspace-chooser)
+  .workspace-chooser {
+  padding: 24px 28px;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"]:has(.workspace-chooser)
+  .workspace-chooser-label {
+  margin-block-start: 0;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"]:has(.workspace-chooser)
+  .workspace-chooser-inner {
+  width: min(100%, 420px);
+  margin: 72px auto 0;
+}
+
+[data-slot="session-side-panel-presence"]:has(.workspace-toolbar[data-independent])
+  [data-pane-content="side"] {
+  background: var(--bean-base);
+
+  .session-review-v2-tabs-bar {
+    display: none;
+  }
+
+  > div:has(> .workspace-toolbar[data-independent]) {
+    height: 63px;
+    margin-block-start: 0;
+  }
+
+  [data-slot="tabs-content"] {
+    padding: 24px 28px;
+  }
+}
+
+.workspace-back {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 36px;
+  min-height: 36px;
+  padding-inline: 10px;
+  gap: 6px;
+  border-radius: 9px;
+  color: light-dark(#3f4147, var(--bean-text));
+  font-size: 13px;
+  line-height: 19.5px;
+
+  &:hover {
+    background: var(--bean-hover);
+  }
+
+  > svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.workspace-topic {
+  min-width: 0;
+  padding-inline: 8px;
+  color: var(--bean-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.workspace-switch-menu [data-component="menu-v2-item"][data-checked] {
+  background: light-dark(#f3f3f5, var(--v2-overlay-simple-overlay-hover));
+}
+
+.workspace-chooser {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--bean-side);
+
+  .workspace-chooser-inner {
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .workspace-chooser-label {
+    margin: 0;
+    padding: 6px 10px 8px;
+    color: var(--bean-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: var(--line-height-compact);
+  }
+
+  .workspace-chooser-empty {
+    margin: 0;
+    padding: 8px 10px 8px 32px;
+    color: var(--bean-muted);
+    font-size: 13px;
+    line-height: 19.5px;
+  }
+
+  .workspace-chooser-rule {
+    flex: none;
+    height: 1px;
+    margin: 7px 4px;
+    background: var(--bean-line);
+  }
+
+  .workspace-chooser-ext {
+    color: var(--bean-text);
+    font-weight: 500;
+
+    > svg:last-child {
+      width: 14px;
+      height: 14px;
+      margin-inline-start: auto;
+    }
+  }
+
+  .workspace-chooser-ext-child {
+    padding-inline-start: 32px;
+  }
+
+  .workspace-chooser-ext[aria-expanded="true"] {
+    background: var(--bean-hover);
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    flex: none;
+    width: 100%;
+    min-height: 40px;
+    padding-inline: 10px;
+    gap: 10px;
+    border-radius: 10px;
+    color: var(--bean-text);
+    font-size: 13px;
+    line-height: var(--line-height-compact);
+    text-align: start;
+
+    &:hover {
+      background: var(--bean-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--bean-field-focus);
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      color: var(--bean-muted);
+      opacity: 0.5;
+    }
+
+    > svg {
+      flex: none;
+      width: 17px;
+      height: 17px;
+      color: var(--bean-muted);
+    }
+  }
+}
+
+@container (max-width: 340px) {
+  .workspace-chooser {
+    padding: 8px;
+
+    button {
+      min-height: 38px;
+      padding-inline: 8px;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .workspace-resize::after {
+    background: ButtonText;
+  }
+}
+
+.workspace-page {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The fourth draft's side card: tab strip (58) and the file split (132 + 226). */
+:root body #review-panel [data-component="tabs"] .session-review-v2-tabs-bar [data-slot="tabs-trigger"] {
+  height: 36px;
+  min-height: 36px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+:root body #review-panel [data-component="tabs"] .session-review-v2-tabs-bar [data-slot="tabs-trigger"][data-selected] {
+  font-weight: 400;
+}
+
+:root body #review-panel [data-slot="session-review-v2-body"] {
+  padding: 0 18px 18px;
+  gap: 10px;
+}
+
+:root body #review-panel [data-component="session-review-v2-sidebar-root"] {
+  flex: none;
+}
+
+:root body #review-panel [data-component="session-review-v2-sidebar-root"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  width: var(--session-review-v2-sidebar-width, 132px);
+  flex: 0 0 var(--session-review-v2-sidebar-width, 132px);
+}
+
+/* The fourth draft's file column: the 132px card itself, project name included, with its own scroll. */
+:root body #review-panel [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  width: var(--session-review-v2-sidebar-width, 132px);
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 10px 6px;
+  border-inline-end: 0;
+  border-radius: 12px;
+  background: light-dark(#f7f7f8, var(--v2-background-bg-layer-01));
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19.5px;
+}
+
+:root body #review-panel [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) > * {
+  width: 100%;
+  min-width: 0;
+}
+
+:root body #review-panel [data-slot="session-review-v2-preview"] {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 7px;
+  font-size: 13px;
+  line-height: 25.9px;
+}
+
+/* The card owns the background; the tree inside it only scrolls. Long names end in an ellipsis like the draft. */
+:root body #review-panel [data-slot="session-review-v2-sidebar-tree"] {
+  width: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19.5px;
+}
+
+:root body #review-panel [data-slot="session-review-v2-sidebar-tree"] [data-component="file-tree-v2"] {
+  width: 100%;
+  min-width: 0;
+}
+
+:root body #review-panel [data-slot="session-review-v2-sidebar-tree"] [data-slot="file-tree-v2-row"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root body #review-panel [data-slot="session-review-v2-sidebar-tree"] [data-slot="file-tree-v2-label"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The fourth draft's files page: the project name and its rows, with no filter field and no folder menu. Searching for
+   a file stays available through the command palette. Other side pages keep their filter. */
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-filter"],
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-header"] [data-component="split-button-v2"] {
+  display: none;
+}
+
+/* The tree is a flat column, not an inner card: no rounded sheet, and the project name directly above its rows. */
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-body"] {
+  padding: 0;
+  gap: 0;
+  background: light-dark(#fff, var(--v2-background-bg-base));
+  border-end-start-radius: 18px;
+  border-end-end-radius: 18px;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  background: light-dark(#f7f7f8, var(--v2-background-bg-layer-01));
+  border-radius: 0;
+  border-inline-end: 1px solid var(--v2-border-border-base);
+}
+
+:root body #review-panel [data-file-browser] [data-sidebar-side="end"] [data-slot="session-review-v2-sidebar"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--v2-border-border-base);
+}
+
+:root body #review-panel [data-file-browser] [data-sidebar-side] [data-slot="session-review-v2-sidebar"][data-presence="closing"]:has([data-slot="session-review-v2-sidebar-tree"]) {
+  border-inline-width: 0;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-header"] {
+  height: 26px;
+  align-items: flex-start;
+  padding: 4px 0 0;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="session-review-v2-sidebar-title"] {
+  margin: 0;
+  color: light-dark(#202123, var(--v2-text-text-base));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+/* The fourth draft's file view: the file name in grey, then the content itself; no sheet, border or action row. Media
+   previews keep their own toolbar (play, zoom, full screen), including while their source is shown. */
+:root body #review-panel [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) [data-slot="artifact-toolbar"] {
+  height: auto;
+  min-height: 18px;
+  padding: 0 0 8px;
+  border-block-end: 0;
+  background: transparent;
+  color: light-dark(#686a70, var(--v2-text-text-muted));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+:root body #review-panel [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) [data-slot="artifact-filename"] {
+  gap: 0;
+  color: light-dark(#686a70, var(--v2-text-text-muted));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+:root body #review-panel [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) [data-slot="artifact-filename-directory"],
+:root body #review-panel [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) [data-slot="artifact-toolbar-trailing"] {
+  display: none;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="artifact-view"] {
+  background: transparent;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="artifact-view"]:not([data-artifact-kind="image"]):not([data-artifact-kind="svg"]):not([data-artifact-kind="video"]):not([data-artifact-kind="audio"]) {
+  --opencode-diffs-bg: light-dark(#fff, var(--v2-background-bg-base));
+}
+
+:root body #review-panel [data-file-browser] [data-component="document-surface"] {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+:root body #review-panel [data-file-browser] [data-component="document-surface"]::after {
+  display: none;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="artifact-markdown-page"] {
+  padding: 0;
+}
+
+:root body #review-panel [data-file-browser] [data-slot="artifact-view"][data-artifact-kind="markdown"] [data-slot="artifact-document-stage"] {
+  padding-block-start: 0;
+}
+
+:root body #review-panel [data-slot="session-review-v2-preview"],
+:root body #review-panel [data-slot="session-review-v2-preview"] > * {
+  background: transparent;
+}
+
+:root body #review-panel [data-slot="session-side-pane"] {
+  background: transparent;
+}
+
+:root body #review-panel [data-component="session-review-v2"] {
+  background: transparent;
+}
+
+:root body #review-panel [data-component="tabs"] {
+  background: transparent;
+}
+
+:root body #review-panel [data-slot="tabs-list"] {
+  background: transparent;
+}
+
+:root body #review-panel [data-slot="session-review-content"],
+:root body #review-panel [data-slot="session-review-content"] > * {
+  background: transparent;
+}
+
+/* The add-page "＋" control sits on the strip itself, not on a white block. */
+:root body #review-panel [data-component="tabs"] .session-review-v2-tabs-bar [data-slot="tabs-list"] > .sticky {
+  background-color: transparent;
+}
+
+/* A New page tab leads with the add-page icon, which the desk icon set draws as a page with a plus. */
+:root
+  body
+  #review-panel
+  [data-component="tabs"]
+  .session-review-v2-tabs-bar
+  [data-slot="tabs-list"]
+  > [data-slot="tabs-trigger-wrapper"]
+  [data-slot="tabs-trigger"]::before {
+  content: "";
+  flex: none;
+  width: 17px;
+  height: 17px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 21H5V3h9l5 5v4M13 3v6h6M15 18h7m-3.5-3.5v7' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* The titlebar's workspace toggle keeps its selected fill while the side panel is open. */
+[data-slot="session-workspace-toggle"] [data-component="icon-button-v2"][aria-pressed="true"] {
+  background-color: light-dark(#eeeff1, var(--v2-background-bg-layer-03));
+}

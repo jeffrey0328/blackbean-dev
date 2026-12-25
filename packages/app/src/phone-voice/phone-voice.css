@@ -1,0 +1,163 @@
+.phone-voice {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 210px;
+  padding: 16px;
+  border: 0.5px solid var(--v2-border-border-base);
+  border-radius: 22px;
+  background: var(--v2-background-bg-base);
+}
+
+.phone-voice-transcript {
+  min-height: 48px;
+  max-height: 32dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.phone-voice-setting p {
+  margin: 0;
+  color: var(--v2-text-text-muted);
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+.phone-voice-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-inline-start: 2px;
+  background: var(--v2-icon-icon-accent);
+  vertical-align: text-bottom;
+  animation: phone-voice-blink 1s steps(2) infinite;
+}
+
+.phone-voice-corrections {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 100px;
+  overflow-y: auto;
+  gap: 6px;
+  padding: 4px 12px;
+}
+
+.phone-voice-correction {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 40px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--v2-icon-icon-accent) 10%, transparent);
+  color: inherit;
+}
+
+.phone-voice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block-start: auto;
+}
+
+.phone-voice-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v2-background-bg-layer-03);
+  color: var(--v2-text-text-base);
+}
+
+.phone-voice-button-primary {
+  background: var(--v2-icon-icon-accent);
+  color: var(--v2-background-bg-base);
+}
+
+.phone-voice-button:disabled {
+  opacity: 0.45;
+}
+
+.phone-voice-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+.phone-voice-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 36px;
+}
+
+.phone-voice-wave i {
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--v2-icon-icon-accent);
+  animation: phone-voice-wave 1s ease-in-out infinite;
+}
+
+.phone-voice-wave[data-live="true"] i {
+  animation: none;
+  height: calc(5px + var(--bar-height) * var(--voice-level, 0));
+  transition: height 65ms linear;
+}
+
+.phone-voice-error {
+  margin: 0;
+  color: var(--v2-text-text-warning);
+  line-height: var(--line-height-base);
+}
+
+.phone-voice-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--v2-border-border-base);
+  border-radius: 10px;
+  background: var(--v2-background-bg-base);
+}
+
+.phone-voice-setting strong {
+  font-weight: var(--font-weight-medium);
+}
+
+.phone-voice-setting p {
+  margin-top: 4px;
+}
+
+@keyframes phone-voice-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes phone-voice-wave {
+  50% {
+    height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-voice-caret,
+  .phone-voice-wave i {
+    animation: none;
+  }
+}
