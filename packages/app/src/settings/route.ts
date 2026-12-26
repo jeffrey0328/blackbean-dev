@@ -6,7 +6,6 @@ export type SettingsRootTab =
   | "notifications"
   | "shortcuts"
   | "archives"
-  | "interfacePages"
   | "projects"
   | "workspaces"
   | "providers"
@@ -31,7 +30,6 @@ export type SettingsServerTab =
   | "extensions"
   | "capabilities"
   | "archives"
-  | "interfacePages"
 
 export type SettingsProjectTab = "general" | "workspaces" | "extensions"
 
@@ -62,7 +60,6 @@ const rootTabs: Record<SettingsRootTab, true> = {
   notifications: true,
   shortcuts: true,
   archives: true,
-  interfacePages: true,
   projects: true,
   workspaces: true,
   providers: true,
@@ -93,7 +90,8 @@ export function parseSettingsView(
   pluginTabs?: ReadonlySet<string>,
 ): SettingsView {
   const params = new URLSearchParams(search)
-  const tab = params.get("tab") ?? "general"
+  const requested = params.get("tab")
+  const tab = requested === "interfacePages" ? "capabilities" : (requested ?? "general")
   const server = params.get("server") ?? undefined
   const project = params.get("project")
   const subtab = params.get("subtab")

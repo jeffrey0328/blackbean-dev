@@ -143,6 +143,7 @@ type Transition =
 
 type ServerEntry = {
   readonly config: Mcp.ServerConfig
+  readonly pluginID?: string
   readonly target: Result.Result<McpTarget.Target, McpError.InvalidConfigError>
   phase: Phase
   readonly startup: Latch.Latch
@@ -293,12 +294,13 @@ const isEnded = (error: Error) =>
   error instanceof EventStreamTerminatedError ||
   error instanceof EventsUnavailableError
 
-type Data = Map<ServerName, Types.DeepMutable<Mcp.ServerConfig>>
+type Registration = { config: Types.DeepMutable<Mcp.ServerConfig>; pluginID?: string }
+type Data = Map<ServerName, Registration>
 
 export type Editor = {
   list: () => readonly [ServerName, Types.DeepMutable<Mcp.ServerConfig>][]
   get: (server: ServerName | string) => Types.DeepMutable<Mcp.ServerConfig> | undefined
-  set: (server: ServerName | string, config: Mcp.ServerConfig) => void
+  set: (server: ServerName | string, config: Mcp.ServerConfig, pluginID?: string) => void
   update: (server: ServerName | string, update: (config: Types.DeepMutable<Mcp.ServerConfig>) => void) => void
   remove: (server: ServerName | string) => void
 }
@@ -975,7 +977,8 @@ export const layer = (options?: Options) =>
           }),
       }
 
-      const makeEntry = (name: ServerName, config: Mcp.ServerConfig, started: number): ServerEntry => {
+      const makeEntry = (name: ServerName, registration: Registration, started: number): ServerEntry => {
+        const config = registration.config
         // Local servers run on this Location's execution plane, so only Locations on the host share them.
         const pooled =
           config.pool === true &&
@@ -1104,6 +1107,7 @@ export const layer = (options?: Options) =>
             : McpConnection.make({ ...base, spec, endpointLoads: pool.endpointLoads })
         const target = McpTarget.parse(name, config)
         const entry: ServerEntry = {
+          pluginID: registration.pluginID,
           config,
           target,
           phase: { _tag: "Starting", started, settled: Latch.makeUnsafe() },
@@ -1169,15 +1173,15 @@ export const layer = (options?: Options) =>
         if (entry.registration) yield* entry.registration.dispose
       })
 
-      const replaceServer = Effect.fnUntraced(function* (name: ServerName, serverConfig: Mcp.ServerConfig) {
+      const replaceServer = Effect.fnUntraced(function* (name: ServerName, registration: Registration) {
         const previous = entries.get(name)
         if (previous) yield* disposeServer(name, previous)
-        const entry = makeEntry(name, serverConfig, yield* Clock.currentTimeMillis)
+        const entry = makeEntry(name, registration, yield* Clock.currentTimeMillis)
         entries.set(name, entry)
         yield* Effect.gen(function* () {
           yield* register(name, entry)
           yield* load(name, entry)
-          if (serverConfig.disabled) {
+          if (registration.config.disabled) {
             advance(entry, { _tag: "Disabled" })
             yield* bus.publish(McpEvent.StatusChanged, { server: name })
             return
@@ -1336,7 +1340,7 @@ export const layer = (options?: Options) =>
 
         for (const [name, entry] of entries) {
           const updated = servers.get(name)
-          if (isDeepStrictEqual(entry.config, updated)) continue
+          if (updated && entry.pluginID === updated.pluginID && isDeepStrictEqual(entry.config, updated.config)) continue
           yield* (updated ? replaceServer(name, updated) : removeServer(name, entry)).pipe(locks.withLock(name))
         }
         for (const [name, updated] of servers) {
@@ -1373,21 +1377,21 @@ export const layer = (options?: Options) =>
         initial: () =>
           new Map(
             Array.from(overrides).flatMap(([name, config]) =>
-              config === false ? [] : [[name, cloneConfig(config)] as const],
+              config === false ? [] : [[name, { config: cloneConfig(config) }] as const],
             ),
           ),
         editor: (servers) => ({
-          list: () => Array.from(servers),
-          get: (server) => servers.get(ServerName.make(server)),
-          set: (server, serverConfig) => {
+          list: () => Array.from(servers, ([name, registration]) => [name, registration.config]),
+          get: (server) => servers.get(ServerName.make(server))?.config,
+          set: (server, serverConfig, pluginID) => {
             const name = ServerName.make(server)
             if (overrides.get(name) === false) return
-            servers.set(name, cloneConfig(serverConfig))
+            servers.set(name, { config: cloneConfig(serverConfig), pluginID })
           },
           update: (server, update) => {
             const current = servers.get(ServerName.make(server))
             if (!current) return
-            update(current)
+            update(current.config)
           },
           remove: (server) => servers.delete(ServerName.make(server)),
         }),
@@ -1406,6 +1410,7 @@ export const layer = (options?: Options) =>
                 status: status(entry),
                 title: entry.connection.client?.title,
                 integrationID: entry.integrationID,
+                ...(entry.pluginID ? { experimental: { pluginID: entry.pluginID } } : {}),
               }),
             )
         }),

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { PluginInfo } from "@opencode/client/promise"
-import { bundledResources, extensionCatalog, extensionSettings, groups } from "./extension-catalog"
+import { bundledResources, installedExtensions } from "./extension-catalog"
 
 const bundle: PluginInfo = {
   id: "extras",
@@ -15,90 +15,27 @@ test("only the exact manifest skill path is hidden, not a project or virtual ski
   expect(resources.standalone({ path: "d:/tools/extras/skills/review/SKILL.md" })).toBe(false)
   expect(resources.standalone({ path: "D:\\project\\skills\\review\\SKILL.md" })).toBe(true)
   expect(resources.standalone({ path: "skill://review/SKILL.md" })).toBe(true)
-  expect(resources.mcps.has("helper")).toBe(true)
+  expect(resources.standaloneMcp({ experimental: { pluginID: "extras" } })).toBe(false)
+  expect(resources.standaloneMcp({ experimental: { pluginID: "other" } })).toBe(true)
+  expect(resources.standaloneMcp({})).toBe(true)
   const failed = bundledResources([{ ...bundle, state: { status: "failed", error: "invalid" } }])
   expect(failed.portable).toEqual([])
-  expect(failed.mcps.size).toBe(0)
+  expect(failed.standaloneMcp({ experimental: { pluginID: "extras" } })).toBe(true)
 })
 
-test("server, config and desktop entries form one row, excluding guarded IDs and bundles", () => {
-  const plugin: PluginInfo = {
+test("only installed extensions appear, once per id even when the desktop and server both report one", () => {
+  const mixed: PluginInfo = {
     id: "mixed",
     source: { type: "package", target: "@user/mixed" },
     features: { server: true, gui: true },
     state: { status: "active" },
   }
 
-  const catalog = extensionCatalog(
-    [bundle, plugin, { ...plugin, id: "opencode.provider.opencode" }],
-    {
-      mixed: { enabled: true },
-      "opencode.tool.edit": { enabled: false },
-      "opencode.config.policy": { enabled: false },
-    },
-    ["mixed"],
+  const entries = installedExtensions(
+    [bundle, mixed, { ...mixed, id: "internal", source: { type: "builtin" } }, { ...mixed, id: "runtime", source: { type: "sdk" } }],
+    ["mixed", "extras", "internal", "desktop-only"],
   )
 
-  expect(catalog.rows.get("interface")).toEqual(["mixed"])
-  expect(extensionCatalog([bundle], { extras: {} }, ["extras"]).rows.get("interface")).toBeUndefined()
-  expect(catalog.rows.get("tools")).toEqual(["opencode.tool.edit"])
-  expect([...catalog.rows.values()].flat().sort()).toEqual([
-    "blackbean.danger-confirm",
-    "blackbean.notify",
-    "mixed",
-    "opencode.tool.edit",
-  ])
-})
-
-test("classifies kernel capabilities once and keeps mixed GUI entries in interface", () => {
-  const mixed: PluginInfo = {
-    id: "opencode.goal",
-    source: { type: "package", target: "@user/goal" },
-    features: { server: true, gui: true },
-    state: { status: "active" },
-  }
-
-  const catalog = extensionCatalog([mixed], {
-    "opencode.tool.input.repair": {},
-    "opencode.tool.read": {},
-    "opencode.provider.openai": {},
-    "blackbean.notify": {},
-    "opencode.prompt.identity": {},
-    "opencode.home-memory": {},
-    "opencode.plan": {},
-  }, [])
-
-  expect(catalog.rows.get("interface")).toEqual(["opencode.goal"])
-  expect(groups).toEqual(["agentLoop", "models", "context", "memory", "tools", "planning", "security", "scheduling"])
-  expect(catalog.rows.get("agentLoop")).toEqual(["opencode.tool.input.repair"])
-  expect(catalog.rows.get("models")).toEqual(["opencode.provider.openai"])
-  expect(catalog.rows.get("context")).toEqual(["opencode.prompt.identity"])
-  expect(catalog.rows.get("memory")).toEqual(["opencode.home-memory"])
-  expect(catalog.rows.get("tools")).toEqual(["opencode.tool.read"])
-  expect(catalog.rows.get("planning")).toEqual(["opencode.plan"])
-  expect(catalog.rows.get("security")).toEqual(["blackbean.danger-confirm"])
-  expect(catalog.rows.get("scheduling")).toEqual(["blackbean.notify"])
-})
-
-test("only global documents restore disabled rows and notification destinations, merging by field", () => {
-  const settings = extensionSettings([
-    { type: "directory", path: "/home/me/.blackbean", experimental: { global: true } },
-    {
-      type: "document",
-      path: "/home/me/.blackbean/opencode.json",
-      info: { experimental: { extensions: { "blackbean.notify": { url: "https://example.org" } } } },
-    },
-    {
-      type: "document",
-      path: "/home/me/.blackbean/opencode.jsonc",
-      info: { experimental: { extensions: { "blackbean.notify": { enabled: false } } } },
-    },
-    {
-      type: "document",
-      path: "/project/opencode.json",
-      info: { experimental: { extensions: { "blackbean.notify": { enabled: true } } } },
-    },
-  ])
-
-  expect(settings).toEqual({ "blackbean.notify": { enabled: false, url: "https://example.org" } })
+  expect([...entries.keys()]).toEqual(["mixed", "desktop-only"])
+  expect(entries.get("mixed")).toEqual(mixed)
 })

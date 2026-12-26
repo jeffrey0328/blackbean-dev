@@ -63,7 +63,7 @@ export function settingsSearchIndex(input: {
       id: JSON.stringify([server, project, view.tab, view.target, view.subtab, entry.label]),
       title: input.translate(entry.label),
       description: entry.description ? input.translate(entry.description) : "",
-      keywords: entry.keywords ?? "",
+      keywords: view.tab === "capabilities" ? input.translate("settings.desktop.interfacePages") : (entry.keywords ?? ""),
       owner,
       page,
       server,
@@ -181,7 +181,6 @@ export function settingsSearchIndex(input: {
 
     if (desktop) {
       add({ tab: "archives", label: pageLabels.archives }, view("archives"), server.name, server.key)
-      add({ tab: "interfacePages", label: pageLabels.interfacePages }, view("interfacePages"), server.name, server.key)
       add(
         { tab: "providers", label: "settings.providerModels.title", keywords: "connect model visibility" },
         view("providers"),

@@ -8,7 +8,6 @@ export const pageIcons = {
   notifications: "notifications",
   shortcuts: "keyboard",
   archives: "archive",
-  interfacePages: "grid-plus",
   projects: "folder",
   workspaces: "outline-worktree",
   providers: "providers",
@@ -26,7 +25,6 @@ export const pageLabels = {
   notifications: "settings.tab.notifications",
   shortcuts: "settings.shortcuts.title",
   archives: "settings.archives.title",
-  interfacePages: "settings.desktop.interfacePages",
   projects: "settings.tab.projects",
   workspaces: "settings.tab.workspaces",
   providers: "settings.providers.title",
@@ -40,7 +38,7 @@ export const pageLabels = {
 
 // Desktop pages that open on their own from the conversation sidebar, without the settings navigation or search.
 // The pairing page is a plugin page; the others are the host's.
-const standalonePages = new Set<string>(["extensions", "capabilities", "servers", "pairing"])
+const standalonePages = new Set<string>(["extensions", "servers", "pairing"])
 
 export function isStandalonePage(tab: string) {
   return standalonePages.has(tab)

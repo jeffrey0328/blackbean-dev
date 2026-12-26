@@ -250,9 +250,13 @@ export const ProjectSettingsExtensions: Component<{
 
   const inventory = createPluginInventory({ project: () => directorySDK().directory })
 
+  const mcpServer = (name: string) =>
+    data.location.mcp.server.list({ directory: directorySDK().directory })?.find((server) => server.name === name)
+
   const globalMcpNames = createMemo(() =>
-    [...new Set((data.location.mcp.server.list() ?? []).map((server) => server.name))]
-      .filter((name) => !inventory.resources().mcps.has(name))
+    (data.location.mcp.server.list() ?? [])
+      .filter((server) => inventory.resources().standaloneMcp(mcpServer(server.name) ?? server))
+      .map((server) => server.name)
       .sort(),
   )
 
@@ -260,13 +264,11 @@ export const ProjectSettingsExtensions: Component<{
     const shared = new Set(globalMcpNames())
 
     return (data.location.mcp.server.list({ directory: directorySDK().directory }) ?? [])
+      .filter(inventory.resources().standaloneMcp)
       .map((server) => server.name)
-      .filter((name) => !shared.has(name) && !inventory.resources().mcps.has(name))
+      .filter((name) => !shared.has(name))
       .sort()
   })
-
-  const mcpServer = (name: string) =>
-    data.location.mcp.server.list({ directory: directorySDK().directory })?.find((server) => server.name === name)
 
   const mcpStatus = (name: string) => mcpServer(name)?.status.status
 

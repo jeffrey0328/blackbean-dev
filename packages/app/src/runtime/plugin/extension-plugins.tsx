@@ -1,6 +1,6 @@
 import type { PluginInfo } from "@opencode/client"
 import { Predicate } from "effect"
-import { createMemo, createSignal, createUniqueId, For, Show, type JSX } from "solid-js"
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js"
 import { Badge } from "@opencode/ui/badge"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
@@ -173,7 +173,6 @@ export function createDesktopPluginRows(props: { plugins: readonly PluginInfo[];
     name: string
     builtin?: boolean
     plugin?: PluginInfo
-    toggle?: JSX.Element
   }) => {
     const state = () => (input.builtin ? "loaded" : kind(input.id))
     const part = input.builtin ? "builtin" : "config"
@@ -237,20 +236,16 @@ export function createDesktopPluginRows(props: { plugins: readonly PluginInfo[];
               {/* A built-in always runs; it keeps the switch's width, so every Reload lines up. */}
               <Show when={!input.builtin} fallback={<span class="w-6 shrink-0" aria-hidden="true" />}>
                 <Switch
-                  hideLabel={!input.toggle}
+                  hideLabel
                   checked={itemOf(id(), part)?.enabled ?? true}
                   onChange={(next) => toggle(id(), next)}
                 >
-                  <Show when={input.toggle} fallback={id()}>
-                    {language.t("settings.capabilities.interface")}
-                    <span class="sr-only">{id()}</span>
-                  </Show>
+                  {id()}
                 </Switch>
               </Show>
             </div>
           )}
         </Show>
-        {input.toggle}
       </div>
     )
   }

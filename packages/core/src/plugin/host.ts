@@ -487,7 +487,7 @@ export const make = Effect.fn("PluginHost.make")(function* (plugin: Pick<Interfa
           callback({
             list: () => editor.list().map(([name, config]) => [name, mutable(config)]),
             get: (name) => mutable(editor.get(name)),
-            set: (name, config) => editor.set(name, Schema.decodeUnknownSync(ServerConfig)(config)),
+            set: (name, config) => editor.set(name, Schema.decodeUnknownSync(ServerConfig)(config), pluginID),
             update: editor.update,
             remove: editor.remove,
           })
