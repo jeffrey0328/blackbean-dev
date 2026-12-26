@@ -85,10 +85,16 @@ describe("toSessionError", () => {
     expect(SessionRunnerRetry.isRetryable(free)).toBe(false)
     expect(toSessionError(free)).toEqual({
       type: "provider.free-limit",
-      message: "Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
+      message: "Free usage limit reached. Switch models to keep going.",
       status: 429,
       response: { body: JSON.stringify(freeBody) },
       retryAfterMs: 3_600_000,
+    })
+    expect(toSessionError(fail("https://opencode.ai/inference/openai/v1/chat/completions", freeBody))).toEqual({
+      type: "provider.free-limit",
+      message: "Free usage limit reached. Switch models to keep going.",
+      status: 429,
+      response: { body: JSON.stringify(freeBody) },
     })
 
     const paid = fail(
