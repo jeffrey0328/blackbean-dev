@@ -41,7 +41,18 @@ for (const item of [
 
 test("prototype desktop settings navigation and draft return", async ({ page }) => {
   await page.setViewportSize({ width: 1286, height: 852 })
-  await mockWorkspace(page, { name: "Settings demo", directory, sessions: [], seed: { tabs: [] } })
+  await mockWorkspace(page, {
+    name: "Settings demo",
+    directory,
+    sessions: [],
+    seed: { tabs: [] },
+    plugins: [{
+      id: "notes-panel",
+      source: { type: "package", target: "@example/notes-panel" },
+      features: { gui: true },
+      state: { status: "active" },
+    }],
+  })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   const editor = page.locator('[data-component="composer-editor"]')
   await expect(editor).toBeEditable()
@@ -73,6 +84,14 @@ test("prototype desktop settings navigation and draft return", async ({ page }) 
   for (const name of ["Worktrees", "Experimental", "Models"]) {
     await expect(settings.getByRole("tab", { name, exact: true })).toHaveCount(0)
   }
+
+  await settings.getByRole("tab", { name: "Extensions", exact: true }).click()
+  const extension = settings.getByRole("button", { name: "notes-panel", exact: true })
+  await extension.click()
+  await expect(settings.getByText("@example/notes-panel", { exact: true })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(extension).toBeFocused()
 
   await settings.getByRole("tab", { name: "Projects", exact: true }).click()
   await settings.getByRole("button", { name: "Settings demo", exact: true }).click()
