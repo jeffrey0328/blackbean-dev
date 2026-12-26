@@ -14,6 +14,7 @@ import { FileAccess } from "../../file-access.js"
 import { Git } from "../../git.js"
 import { Permission } from "../../permission.js"
 import { Worktree } from "../../worktree.js"
+import { registerSidebarProjects } from "./sidebar-projects.js"
 
 export const RenameInput = Schema.Struct({
   sessionID: Schema.optionalKey(Session.ID).annotate({ description: "Omit to rename the current session." }),
@@ -120,7 +121,7 @@ export const Plugin = {
         draft.namespace({
           name: "opencode",
           description:
-            "Tools for managing BlackBean itself, such as working with sessions and worktrees, searching the available models, and reading MCP resources.",
+            "Tools for managing BlackBean itself, including listing and closing desktop sidebar projects, working with sessions and worktrees, searching available models, and reading MCP resources.",
         })
         draft.add({
           name: "rename",
@@ -308,6 +309,7 @@ export const Plugin = {
         })
       })
       .pipe(Effect.orDie)
+    if (environment.local && ctx.location.workspaceID === undefined) yield* registerSidebarProjects(ctx, permission)
   }),
 }
 
