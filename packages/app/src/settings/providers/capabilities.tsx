@@ -1,142 +1,32 @@
+import { Command, MenuItem, Page } from "@opencode/plugin/gui"
 import { Button } from "@opencode/ui/button"
+import { useDialog } from "@opencode/ui/context/dialog"
+import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Icon } from "@opencode/ui/icon"
 import { Switch } from "@opencode/ui/switch"
-import { TextInput } from "@opencode/ui/text-input"
-import { Tabs } from "@opencode/ui/tabs"
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
-import { pluginLabel } from "@/providers/catalog/plugin"
+import { createMemo, For, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { createDesktopPluginRows, PluginUpdateButton } from "@/runtime/plugin/extension-plugins"
+import { usePluginHost } from "@/runtime/plugin/host"
+import { createPageVisibility } from "@/runtime/plugin/page-visibility"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerConnection } from "@/runtime/server/registry"
-import { ExtensionLoadFailed } from "@/settings/extension-load"
 import { SettingsList } from "@/settings/list"
-import { capabilityView, createCapabilityState, transitionCapability, type CapabilityEvent } from "./capability-machine"
-import { confirmID, extensionCatalog, groups, notifyID, type ExtensionSettings } from "./extension-catalog"
+import { SettingsRow } from "@/settings/row"
+import { useSettingsSurface } from "@/settings/surface"
+import { installedExtensions } from "./extension-catalog"
 import type { PluginInventory } from "./plugin-inventory"
-
-const errorKeys = {
-  invalid: "settings.providers.custom.error.urlInvalid",
-  timeout: "home.sessions.load.timeout",
-  request: "common.requestFailed",
-} as const
-
-const names = {
-  "opencode.agent": "settings.capabilities.name.agent",
-  "opencode.config.agent": "settings.capabilities.name.agentConfig",
-  "opencode.goal": "settings.capabilities.name.goal",
-  "opencode.plan": "settings.capabilities.name.plan",
-  "opencode.home-memory": "settings.capabilities.name.memory",
-  "opencode.tool.input.repair": "settings.capabilities.name.toolRepair",
-  "opencode.prompt.identity": "settings.capabilities.name.identity",
-  "opencode.prompt.verbosity": "settings.capabilities.name.verbosity",
-  "opencode.config.instruction": "settings.capabilities.name.instructions",
-  "opencode.config.compaction": "settings.capabilities.name.compaction",
-  "opencode.config.reference": "settings.capabilities.name.references",
-  "opencode.config.session-search": "settings.capabilities.name.sessionSearchConfig",
-  "opencode.config.mcp": "settings.capabilities.name.mcpConfig",
-  "opencode.config.skill": "settings.capabilities.name.skillConfig",
-  "opencode.config.provider": "settings.capabilities.name.providerConfig",
-  "opencode.config.command": "settings.capabilities.name.commandConfig",
-  "opencode.config.formatter": "settings.capabilities.name.formatter",
-  "opencode.config.tool-output": "settings.capabilities.name.toolOutput",
-  "opencode.fork-notice": "settings.capabilities.name.forkNotice",
-  "opencode.warming": "settings.capabilities.name.warming",
-  "opencode.models.dev": "settings.capabilities.name.modelCatalog",
-  "opencode.tool.write": "settings.capabilities.name.write",
-  "opencode.tool.patch": "settings.capabilities.name.patch",
-  "opencode.tool.question": "settings.capabilities.name.question",
-  "opencode.tool.subagent": "settings.capabilities.name.subagent",
-  "opencode.tool.automation": "settings.capabilities.name.automation",
-  "opencode.tool.session-search": "settings.capabilities.name.sessionSearch",
-  "opencode.tool.session-interrupt": "settings.capabilities.name.interrupt",
-  "opencode.tool.session-watch": "settings.capabilities.name.watch",
-  "opencode.tool.image-generate": "settings.capabilities.name.image",
-  "opencode.tool.video-generate": "settings.capabilities.name.video",
-  "opencode.tool.read": "settings.permissions.tool.read.title",
-  "opencode.tool.edit": "settings.permissions.tool.edit.title",
-  "opencode.tool.glob": "settings.permissions.tool.glob.title",
-  "opencode.tool.grep": "settings.permissions.tool.grep.title",
-  "opencode.tool.shell": "settings.permissions.tool.shell.title",
-  "opencode.tool.skill": "settings.permissions.tool.skill.title",
-  "opencode.tool.todo": "settings.permissions.tool.todowrite.title",
-  "opencode.tool.webfetch": "settings.permissions.tool.webfetch.title",
-  "opencode.tool.websearch": "settings.permissions.tool.websearch.title",
-} as const
 
 export function ExtensionCapabilities(props: { inventory: PluginInventory }) {
   const language = useLanguage()
-  const config = props.inventory.config
-
-  const settings = createMemo(() => {
-    const current = config.view()
-
-    return current.status === "ready" ? current.value : undefined
-  })
-
-  return (
-    <Show
-      when={settings()}
-      fallback={
-        <Show when={config.view().status === "error"} fallback={<p>{language.t("common.loading")}</p>}>
-          <ExtensionLoadFailed
-            message={language.t("settings.extensions.sources.loadFailed")}
-            retry={language.t("common.retry")}
-            onRetry={config.retry}
-          />
-        </Show>
-      }
-    >
-      {(values) => (
-        <Show when={props.inventory.key()} keyed>
-          <CapabilityList inventory={props.inventory} settings={values()} />
-        </Show>
-      )}
-    </Show>
-  )
-}
-
-function CapabilityList(props: { inventory: PluginInventory; settings: ExtensionSettings }) {
-  const language = useLanguage()
+  const dialog = useDialog()
+  const surface = useSettingsSurface()
+  const host = usePluginHost()
   const sdk = useServerSDK()
   const inventory = props.inventory
   const updates = inventory.updates
-  const [state, setState] = createSignal(createCapabilityState(props.settings))
-  const view = createMemo(() => capabilityView(state()))
-  const controller = new AbortController()
-
-  const dispatch = (event: CapabilityEvent) => {
-    const previous = untrack(state)
-    const result = transitionCapability(previous, event)
-
-    if (result.state !== previous) setState(result.state)
-    const effect = result.effect
-
-    if (!effect) return
-
-    if (effect.type === "refresh") {
-      inventory.config.invalidate()
-      inventory.plugins.invalidate()
-
-      return
-    }
-
-    const attempt = effect.attempt
-    const timeout = AbortSignal.timeout(15_000)
-    const signal = AbortSignal.any([controller.signal, timeout])
-    void sdk.api.experimental.config
-      .update({ experimental: { extensions: { [effect.id]: effect.change } } }, { signal })
-      .then(
-        () => dispatch({ type: "saved", attempt }),
-        () => dispatch({ type: timeout.aborted ? "timeout" : "failed", attempt }),
-      )
-  }
-
-  createEffect(() => dispatch({ type: "synced", settings: props.settings }))
-  onCleanup(() => {
-    dispatch({ type: "disposed" })
-    controller.abort()
-  })
+  const visibility = createPageVisibility()
 
   const desktop =
     usePlatform().plugins && ServerConnection.builtin(sdk.server)
@@ -148,209 +38,132 @@ function CapabilityList(props: { inventory: PluginInventory; settings: Extension
         })
       : undefined
 
-  const settings = createMemo(() => view().settings)
+  const entries = createMemo(() => installedExtensions(inventory.list(), desktop?.unnamed() ?? []))
+  const ids = createMemo(() => [...entries().keys()].sort())
 
-  const catalog = createMemo(() =>
-    extensionCatalog(inventory.list(), settings(), [
-      ...(desktop?.unnamed() ?? []),
-      ...(desktop?.failedBuiltins() ?? []),
-      ...inventory.list().flatMap((plugin) => (plugin.id && desktop?.kind(plugin.id) ? [plugin.id] : [])),
-    ]),
-  )
+  const inspect = (id: string) => {
+    const plugin = () => entries().get(id)
+    const source = () => plugin()?.source
 
-  const name = (id: string) => {
-    if (id === confirmID) return language.t("settings.capabilities.dangerConfirm")
+    const location = () => {
+      const origin = source()
 
-    if (id === notifyID) return language.t("settings.capabilities.notify")
+      if (origin?.type === "local") return origin.path
 
-    if (Object.hasOwn(names, id)) {
-      // SAFETY: The own-property check restricts the lookup to the keys in this fixed table.
-      return language.t(names[id as keyof typeof names])
+      if (origin?.type === "package") return origin.target
     }
 
-    if (/^opencode\.prompt\.(openai|anthropic|arcee|meta)$/.test(id))
-      return language.t("settings.capabilities.name.modelPrompt", { name: id.slice("opencode.prompt.".length) })
+    const pages = () => desktop && host.items(Page).filter((item) => item.plugin === id)
+    const menus = () => desktop && host.items(MenuItem).filter((item) => item.plugin === id)
 
-    if (!id.startsWith("opencode.")) return id.replace(/[._-]+/g, " ")
+    const features = () => {
+      const titles = new Set([
+        ...(pages() ?? []).map((item) => item.value.title),
+        ...(menus() ?? []).map((item) => item.value.title),
+        ...(desktop ? host.items(Command).flatMap((item) => (item.plugin === id ? [item.value.title] : [])) : []),
+      ])
 
-    return id.replace(/^opencode\.(?:tools?\.|provider\.|websearch\.|vcs\.)?/, "").replace(/[._-]+/g, " ")
-  }
+      const parts = plugin()?.features
 
-  const toggle = (id: string, split: boolean) => (
-    <div class="flex shrink-0 items-center gap-2">
-      <Show when={view().saving === id && !view().savingUrl}>
-        <span role="status" class="text-11-regular text-v2-text-text-muted">
-          {language.t("common.saving")}
-        </span>
-      </Show>
-      <Switch
-        hideLabel={!split}
-        disabled={view().busy}
-        checked={view().enabled(id)}
-        onChange={(enabled) => dispatch({ type: "toggle", id, enabled })}
-      >
-        <Show when={split} fallback={name(id)}>
-          {language.t("settings.plugins.part.server")}
-          <span class="sr-only">{name(id)}</span>
-        </Show>
-      </Switch>
-    </div>
-  )
+      if (parts?.gui && !titles.size) titles.add(language.t("settings.capabilities.gui"))
 
-  const notification = () => (
-    <form
-      class="flex min-w-0 items-center gap-2"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault()
+      if (parts?.server) titles.add(language.t("settings.plugins.part.server"))
 
-        if (!view().unchanged) dispatch({ type: "save" })
-      }}
-    >
-      <TextInput
-        class="min-w-0 flex-1"
-        type="url"
-        dir="ltr"
-        autocomplete="off"
-        aria-label={language.t("settings.capabilities.notifyUrl")}
-        aria-invalid={view().error(notifyID) === "invalid"}
-        placeholder={language.t("settings.capabilities.notifyUrl")}
-        value={view().url}
-        disabled={view().busy}
-        onInput={(event) => dispatch({ type: "edited", url: event.currentTarget.value })}
-      />
-      <Button size="small" variant="neutral" type="submit" disabled={view().busy || view().unchanged}>
-        {language.t(view().savingUrl ? "common.saving" : "common.save")}
-      </Button>
-    </form>
-  )
+      if (parts?.tui) titles.add(language.t("settings.plugins.part.tui"))
 
-  const row = (id: string) => {
-    const plugin = () => catalog().registry.get(id)
-    const failed = () => desktop?.failedBuiltins().includes(id)
-    const managed = () => (desktop && (desktop.kind(id) || failed()) ? desktop : undefined)
+      return [...titles]
+    }
 
     return (
-      <>
-        <Show
-          when={managed()}
-          fallback={
-            <div class="settings-extension-row">
-              <div class="settings-extension-lead">
-                <div class="flex min-w-0 flex-1 flex-col gap-1">
-                  <span class="settings-extension-name truncate" title={id}>
-                    {name(id)}
-                  </span>
-                  <Show when={id === confirmID || id === notifyID}>
-                    <span class="text-11-regular text-v2-text-text-muted">
-                      {language.t(
-                        id === notifyID
-                          ? "settings.capabilities.notifyDescription"
-                          : "settings.capabilities.dangerConfirmDescription",
-                      )}
-                    </span>
-                  </Show>
-                  <Show when={id === notifyID}>{notification()}</Show>
-                  <Show when={plugin()?.state.status === "failed"}>
-                    <span class="settings-server-dialog-error">{language.t("settings.plugins.status.failed")}</span>
-                  </Show>
-                </div>
-              </div>
-              <Show when={plugin()}>{(item) => <PluginUpdateButton plugin={item()} updates={updates} />}</Show>
-              {toggle(id, false)}
-            </div>
-          }
-        >
-          {(host) =>
-            host().row({
-              id,
-              name: name(id),
-              builtin: failed(),
-              get plugin() {
-                return plugin()
-              },
-              toggle: !failed() && (plugin()?.features.server || view().settings[id]) ? toggle(id, true) : undefined,
-            })
-          }
-        </Show>
-        <Show when={view().error(id)}>
-          {(error) => (
-            <p role="alert" class="settings-server-dialog-error">
-              {language.t(errorKeys[error()])}
-            </p>
-          )}
-        </Show>
-      </>
+      <Dialog size="large" fit>
+        <DialogHeader>
+          <DialogTitleGroup title={id} />
+        </DialogHeader>
+        <DialogBody class="min-h-0 overflow-y-auto" data-scrollable>
+          <div class="flex min-w-0 flex-col gap-4 px-4 pb-4">
+            <Show when={features().length}>
+              <section class="flex flex-col gap-1">
+                <h3 class="text-13-medium">{language.t("settings.capabilities.features")}</h3>
+                <For each={features()}>{(title) => <div class="break-words text-13-regular">{title}</div>}</For>
+              </section>
+            </Show>
+            <Show when={desktop && desktop.kind(id) && desktop}>
+              {(manager) =>
+                manager().row({
+                  id,
+                  name: language.t("settings.capabilities.gui"),
+                  get plugin() {
+                    return plugin()
+                  },
+                })
+              }
+            </Show>
+            <Show when={pages()?.length || menus()?.some((item) => item.value.menu === "session.panel")}>
+              <SettingsRow title={language.t("settings.capabilities.show")} description={language.t("settings.interfacePages.description")}>
+                <Switch
+                  hideLabel
+                  checked={visibility.visiblePlugin(id)}
+                  onChange={(checked) => visibility.setPluginVisible(id, checked)}
+                >
+                  {language.t("settings.capabilities.show")}
+                </Switch>
+              </SettingsRow>
+            </Show>
+            <For each={desktop ? surface.plugins.pages().filter((item) => item.plugin === id) : []}>
+              {(item) => (
+                <Button
+                  variant="neutral"
+                  onClick={() => {
+                    dialog.close()
+                    surface.select(item.value.id)
+                  }}
+                >
+                  {item.value.title}
+                </Button>
+              )}
+            </For>
+            <Show when={location()}>
+              <section class="flex flex-col gap-1">
+                <h3 class="text-13-medium">{language.t("settings.capabilities.source")}</h3>
+                <code class="break-all text-12-regular text-v2-text-text-muted" dir="ltr">{location()}</code>
+              </section>
+            </Show>
+          </div>
+        </DialogBody>
+      </Dialog>
     )
   }
 
-  const grouped = () => (
-    <For each={groups}>
-      {(category) => {
-        const ids = createMemo(() => catalog().rows.get(category) ?? [])
-        const populated = createMemo(() => ids().length > 0 || (category === "tools" && catalog().updates.length > 0))
-
-        return (
-            <details open={category === "security" || category === "scheduling" || !populated()}>
-              <summary class="settings-section-title">{language.t(`settings.capabilities.group.${category}`)}</summary>
-              <Show
-                when={populated()}
-                fallback={<p class="settings-interface-intro">{language.t("settings.capabilities.empty")}</p>}
-              >
-                <SettingsList variant="catalog">
-                  <For each={ids()}>{row}</For>
-                  <Show when={category === "tools"}>
-                    <For each={catalog().updates}>
-                      {(plugin) => (
-                        <div class="settings-extension-row">
-                          <span class="settings-extension-name truncate">{pluginLabel(plugin)}</span>
-                          <PluginUpdateButton plugin={plugin} updates={updates} />
-                        </div>
-                      )}
-                    </For>
-                  </Show>
-                </SettingsList>
-              </Show>
-            </details>
-        )
-      }}
-    </For>
-  )
-
   return (
-    <div class="settings-capabilities">
-      <Show when={inventory.list().some((plugin) => !plugin.experimental?.bundle && plugin.source.type === "package")}>
+    <>
+      <Show when={ids().some((id) => entries().get(id)?.source.type === "package")}>
         <div class="flex justify-end">
-          <Button
-            size="small"
-            variant="ghost-muted"
-            disabled={updates.checking()}
-            aria-busy={updates.checking()}
-            onClick={updates.check}
-          >
+          <Button size="small" variant="ghost-muted" disabled={updates.checking()} onClick={updates.check}>
             {language.t(updates.checking() ? "settings.plugins.checking" : "settings.plugins.check")}
           </Button>
         </div>
       </Show>
-      <Tabs variant="pill" defaultValue="interface" class="settings-subtabs">
-        <Tabs.List>
-          <Tabs.Trigger value="interface">{language.t("settings.desktop.interfacePages")}</Tabs.Trigger>
-          <Tabs.Trigger value="kernel">{language.t("settings.capabilities.kernel")}</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="interface">
-          <Show
-            when={catalog().rows.get("interface")?.length}
-            fallback={<p class="settings-interface-intro">{language.t("desktop.extensions.empty")}</p>}
-          >
-            <SettingsList variant="catalog">
-              <For each={catalog().rows.get("interface")}>{row}</For>
-            </SettingsList>
-          </Show>
-        </Tabs.Content>
-        <Tabs.Content value="kernel">
-          {grouped()}
-        </Tabs.Content>
-      </Tabs>
-    </div>
+      <SettingsList variant="catalog">
+        <For each={ids()} fallback={<p class="settings-interface-intro">{language.t("settings.capabilities.empty")}</p>}>
+          {(id) => (
+            <div class="settings-extension-row">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start focus-visible:outline-offset-[-2px]"
+                onClick={() => void dialog.push(() => inspect(id))}
+              >
+                <Icon name="extensions" class="shrink-0 text-v2-icon-icon-muted" />
+                <bdi dir="ltr" class="min-w-0 flex-1 truncate">{id}</bdi>
+                <Show when={entries().get(id)?.state.status === "failed"}>
+                  <span class="settings-server-dialog-error">{language.t("settings.plugins.status.failed")}</span>
+                </Show>
+                <Icon name="chevron-right" class="shrink-0 text-v2-icon-icon-muted" />
+              </button>
+              <Show when={entries().get(id)}>{(item) => <PluginUpdateButton plugin={item()} updates={updates} />}</Show>
+            </div>
+          )}
+        </For>
+      </SettingsList>
+    </>
   )
 }

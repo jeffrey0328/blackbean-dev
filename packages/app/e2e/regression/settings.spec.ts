@@ -64,7 +64,7 @@ test("prototype desktop settings navigation and draft return", async ({ page }) 
     "Shortcuts",
     "Archived conversations",
     "Providers and models",
-    "Interface extensions",
+    "Extensions",
     "Projects",
     "Browser",
     "About",
@@ -98,6 +98,7 @@ test("prototype desktop More opens only the customization sections", async ({ pa
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
   await page.getByRole("button", { name: "More", exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: "Extensions", exact: true })).toHaveCount(0)
   await page.getByRole("menuitem", { name: "Customize", exact: true }).click()
   const settings = page.getByTestId("settings-screen")
   await expect(settings.getByRole("heading", { name: "Customize", exact: true })).toBeVisible()

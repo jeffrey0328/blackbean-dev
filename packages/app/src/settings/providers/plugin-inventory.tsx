@@ -6,7 +6,7 @@ import { useData } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
 import { createExtensionLoad, ExtensionLoadFailed } from "@/settings/extension-load"
 import { showToast } from "@/shell/notifications/toast"
-import { bundledResources, extensionSettings } from "./extension-catalog"
+import { bundledResources } from "./extension-catalog"
 import {
   createPluginUpdateState,
   pluginUpdateChecking,
@@ -27,11 +27,6 @@ export function createPluginInventory(scope: { project?: () => string; active?: 
     task: async (_, signal) => (await sdk.api.plugin.list({ location: location() }, { signal })).data,
   })
 
-  const config = createExtensionLoad({
-    key: () => sdk.scope,
-    task: async (_, signal) => extensionSettings(await sdk.api.config.get(undefined, { signal })),
-  })
-
   // Load shared and project lists together. A project list on its own would briefly label shared items as local.
   const skills = createExtensionLoad({
     key,
@@ -47,7 +42,6 @@ export function createPluginInventory(scope: { project?: () => string; active?: 
     },
   })
 
-  onCleanup(sdk.event.on("config.updated", config.invalidate))
   onCleanup(sdk.event.on("plugin.updated", plugins.invalidate))
 
   const list = createMemo(() => {
@@ -58,7 +52,7 @@ export function createPluginInventory(scope: { project?: () => string; active?: 
 
   const resources = createMemo(() => bundledResources(list()))
 
-  const inventory = { key, location, plugins, config, list, resources, skills, mcps }
+  const inventory = { key, location, plugins, list, resources, skills, mcps }
 
   return { ...inventory, updates: createPluginUpdates(inventory) }
 }

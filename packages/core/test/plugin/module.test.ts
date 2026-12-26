@@ -753,6 +753,14 @@ itMcp.live("portable mcp: connects servers, lets mcp.json win a shared name, and
       ),
     )
     expect(connected.map((server) => server.name).sort()).toEqual(["local", "other", "shared"])
+    expect(connected.map((server) => server.experimental?.pluginID)).toEqual(["acme-mcp", "acme-mcp", "acme-mcp"])
+    yield* mcp.disconnect("shared")
+    const after = yield* mcp.servers()
+    expect(after.find((server) => server.name === "shared")).toMatchObject({
+      experimental: { pluginID: "acme-mcp" },
+      status: { status: "disabled" },
+    })
+    expect(after.find((server) => server.name === "local")?.status.status).toBe("connected")
 
     yield* plugins.activate([])
     yield* plugins.awaitActivation

@@ -113,7 +113,7 @@ export const SettingsExtensions: Component<{
                   </span>
                 </div>
                 <SettingsList variant="catalog">
-                  <For each={mcps().filter((item) => !inventory.resources().mcps.has(item.name))}>
+                  <For each={mcps().filter(inventory.resources().standaloneMcp)}>
                     {(item) => {
                       const row = () => mcpRowView(mcp.state(), item.name, item.status.status)
 

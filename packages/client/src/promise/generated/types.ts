@@ -953,6 +953,7 @@ export type McpServer = {
   status: McpStatusConnected | McpStatusPending | McpStatusDisabled | McpStatusFailed | McpStatusNeedsAuth
   title?: string
   integrationID?: IntegrationID
+  experimental?: { pluginID: string }
 }
 
 export type McpResourceCatalog = { resources: Array<McpResource>; templates: Array<McpResourceTemplate> }

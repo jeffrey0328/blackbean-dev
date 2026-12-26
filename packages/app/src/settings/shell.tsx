@@ -68,7 +68,6 @@ const serverTabs = [
 // The heading of each per-server page, which its unreachable state keeps.
 const serverPages = {
   archives: { title: pageLabels.archives, description: "settings.archives.description" },
-  interfacePages: { title: pageLabels.interfacePages, description: "settings.extensions.description" },
   providers: { title: "settings.providers.title", description: "settings.providers.description" },
   models: { title: "settings.models.title", description: "settings.models.description" },
   extensions: { title: "settings.desktop.customize", description: undefined },
@@ -100,8 +99,6 @@ export function SettingsDialog() {
     if (tab === "servers") return language.t("settings.desktop.computers")
 
     if (tab === "extensions") return language.t("settings.desktop.customize")
-
-    if (tab === "capabilities") return language.t("settings.capabilities.tab")
 
     return surface.plugins.pages().find((item) => item.value.id === tab)?.value.title ?? language.t("settings.phone.title")
   }
@@ -302,7 +299,6 @@ function RootSettings(props: { project?: LocalProject }) {
       if (standalone()) {
         const pages: SettingsNavGroup["items"] = [
           { value: "extensions", icon: pageIcons.extensions, label: language.t("settings.desktop.customize") },
-          { value: "capabilities", icon: pageIcons.capabilities, label: language.t("settings.capabilities.tab") },
           { value: "servers", icon: "monitor", label: language.t("settings.desktop.computers") },
           ...pluginTabs((page) => page.id === "pairing"),
         ]
@@ -315,7 +311,7 @@ function RootSettings(props: { project?: LocalProject }) {
         {
           items: [
             { value: "providers", icon: pageIcons.providers, label: language.t("settings.providerModels.title") },
-            { value: "interfacePages", icon: pageIcons.interfacePages, label: language.t(pageLabels.interfacePages) },
+            { value: "capabilities", icon: pageIcons.capabilities, label: language.t(pageLabels.capabilities) },
             { value: "projects", icon: pageIcons.projects, label: language.t(pageLabels.projects) },
           ],
         },
@@ -414,7 +410,7 @@ function RootSettings(props: { project?: LocalProject }) {
         fallback={
           <Show when={surface.server()}>
             {(entry) => (
-              <For each={surface.desktop() ? [...serverTabs.filter((item) => item.value !== "models"), { value: "archives" as const }, { value: "interfacePages" as const }] : serverTabs}>
+              <For each={surface.desktop() ? [...serverTabs.filter((item) => item.value !== "models"), { value: "archives" as const }] : serverTabs}>
                 {(item) => (
                   <SettingsPanel value={item.value}>
                     <SettingsServerUnavailable
@@ -436,9 +432,6 @@ function RootSettings(props: { project?: LocalProject }) {
           <SettingsServerDataScope server={server}>
             <SettingsPanel value="archives">
               <SettingsArchives headerAction={<SettingsServerSwitcher />} />
-            </SettingsPanel>
-            <SettingsPanel value="interfacePages">
-              <SettingsInterfacePages headerAction={<SettingsServerSwitcher />} />
             </SettingsPanel>
             <SettingsPanel value="providers">
               <Show when={!surface.desktop()} fallback={
@@ -586,7 +579,7 @@ function ProjectSettings(props: { server: ServerConnection.Any; project: LocalPr
             >
               <Tabs.List>
                 <Tabs.Trigger value="general">{language.t("settings.general.section.general")}</Tabs.Trigger>
-                <Tabs.Trigger value="interfacePages">{language.t(pageLabels.interfacePages)}</Tabs.Trigger>
+                <Tabs.Trigger value="interfacePages">{language.t("settings.desktop.interfacePages")}</Tabs.Trigger>
                 <Tabs.Trigger value="lsps">{language.t("settings.desktop.languages")}</Tabs.Trigger>
               </Tabs.List>
               <Tabs.Content value="general">

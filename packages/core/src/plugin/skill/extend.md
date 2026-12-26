@@ -521,7 +521,7 @@ export default defineConfig({ plugins: [gui()] })
 
 The id is the package name. Pick a plain one: `opencode`, a name inside the
 `opencode` namespace, or one that equals or dot-nests with an app plugin's id is
-not loaded, and **More > Extensions** on desktop reports that status.
+not loaded, and **Settings > Extensions** on desktop reports that status.
 
 ### 2. Write `src/gui.tsx`
 
@@ -608,8 +608,8 @@ to `plugins` in the global config, `~/.blackbean/opencode.jsonc`:
 
 Build first: `dist` is usually git-ignored, and a directory with no built bundle
 loads no GUI. After each rebuild the app reloads the extension in every window;
-no restart. On desktop, open **More > Extensions** to manage interface and
-core extensions. **More > Customize** has three tabs: **Plugins** for portable
+no restart. On desktop, open **Settings > Extensions** to manage installed
+extensions. **More > Customize** has three tabs: **Plugins** for portable
 bundles, **Skills** and **MCP**. Give the user the config line; edit their
 config only when asked.
 
@@ -670,7 +670,7 @@ Stored state (`stores`) and the main process (`main`, Ipc) are in the docs too.
 
 1. Build or load it once. A GUI build that passes proves the import list; a
    plugin that loads without an error shows in `opencode plugin list` and, for
-   the desktop, in **More > Extensions**.
+   the desktop, in **Settings > Extensions**.
 2. Run what the extension does, not only its build: invoke the command, call the
    tool, open the panel.
 3. Say plainly what you could not see. A bundle that builds is not proof a panel
