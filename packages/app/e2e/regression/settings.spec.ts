@@ -112,6 +112,14 @@ test("prototype desktop More opens only the customization sections", async ({ pa
   await mockWorkspace(page, {
     name: "Customize demo",
     sessions: [],
+    plugins: [{
+      id: "notes-kit",
+      source: { type: "local", path: "/plugins/notes-kit" },
+      features: {},
+      state: { status: "active" },
+      experimental: { bundle: { skills: ["notes-review"], mcps: ["notes-index"], hooks: [], files: [] } },
+    }],
+    mcp: [{ name: "notes-index", status: { status: "connected" }, experimental: { pluginID: "notes-kit" } }],
     seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
   })
   await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
@@ -122,6 +130,18 @@ test("prototype desktop More opens only the customization sections", async ({ pa
   const settings = page.getByTestId("settings-screen")
   await expect(settings.getByRole("heading", { name: "Customize", exact: true })).toBeVisible()
   await expect(settings.getByRole("tab")).toHaveText(["Plugins", "Skills", "MCPs"])
+
+  const plugin = settings.getByRole("button", { name: "notes-kit", exact: true })
+  await plugin.click()
+  await expect(settings.getByText("notes-review", { exact: true })).toBeVisible()
+  await expect(settings.getByRole("switch", { name: "notes-index" })).toBeChecked()
+  await expect(page.getByRole("dialog")).toHaveCount(1)
+  await settings.getByRole("button", { name: "Navigate back", exact: true }).click()
+  await expect(plugin).toBeFocused()
+  await plugin.click()
+  await settings.getByText("notes-review", { exact: true }).click()
+  await page.keyboard.press("Escape")
+  await expect(plugin).toBeFocused()
 
   for (const name of ["Plugins", "Skills", "MCPs"]) {
     await settings.getByRole("tab", { name, exact: true }).click()
