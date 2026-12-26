@@ -11,6 +11,7 @@ import { PluginHost } from "@opencode/core/plugin/host"
 import { Project } from "@opencode/core/project"
 import { ProjectTable } from "@opencode/core/project/sql"
 import { Provider } from "@opencode/core/provider"
+import { Rpc } from "@opencode/core/rpc"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
 import { Tool } from "@opencode/core/tool"
@@ -19,7 +20,9 @@ import { WorktreeTable } from "@opencode/core/worktree/sql"
 import { WorktreeStrategies } from "@opencode/core/worktree/strategies"
 import { Workspace } from "@opencode/core/workspace"
 import { Model } from "@opencode/schema/model"
-import { Effect, Layer } from "effect"
+import { SidebarProjects } from "@opencode/schema/sidebar-projects"
+import { Effect, Fiber, Layer, Queue, Stream } from "effect"
+import { TestClock } from "effect/testing"
 import { initRepo } from "./fixture/git"
 import { tmpdirScoped } from "./fixture/tmpdir"
 import { testEffect } from "./lib/effect"
@@ -28,6 +31,57 @@ import { codeModeListings, executeTool, toolIdentity } from "./lib/tool"
 import { makePluginTestLayer, PluginTestLayer } from "./plugin/fixture"
 
 const it = testEffect(PluginTestLayer)
+
+it.effect("sidebar tools use one-shot desktop requests, reject foreign replies and expire unattended commands", () =>
+  Effect.gen(function* () {
+    const plugins = yield* Plugin.Service
+    const registry = yield* Tool.Service
+    const service = yield* Rpc.Service
+    const rpc = service.client(SidebarProjects.Definition)
+    const requests = yield* Queue.unbounded<string>()
+    yield* OpenCodeTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
+    yield* rpc.events.subscribe("request").pipe(
+      Stream.runForEach((event) => Queue.offer(requests, event.data.requestID)),
+      Effect.forkScoped({ startImmediately: true }),
+    )
+    const run = (code: string) =>
+      executeTool(registry, {
+        sessionID: Session.ID.make("ses_sidebar"),
+        ...toolIdentity,
+        call: { type: "tool-call", id: "call_sidebar", name: "execute", input: { code } },
+      }).pipe(Effect.forkScoped)
+    const project = { name: "work", directory: "D:\\a\\work" }
+    const list = yield* run("return await tools.opencode.sidebar.list({})")
+    const requestID = yield* Queue.take(requests)
+    const claim = yield* rpc.claim({ requestID })
+    if (!claim) throw new Error("Missing list request")
+    expect(claim.command).toEqual({ type: "list" })
+    expect(yield* rpc.claim({ requestID })).toBeNull()
+    const outcome = { view: "desktop", projects: [project], closed: [], notClosed: [] }
+    expect(yield* rpc.reply({ requestID, token: "foreign", outcome })).toBe(false)
+    expect(yield* rpc.reply({ requestID, token: claim.token, outcome })).toBe(true)
+    const result = yield* Fiber.join(list)
+    expect(result.content).toContainEqual({ type: "text", text: JSON.stringify(outcome) })
+
+    const input = { view: "desktop", directories: [project.directory] } as const
+    const code = `return await tools.opencode.sidebar.close(${JSON.stringify(input)})`
+    const close = yield* run(code)
+    const id = yield* Queue.take(requests)
+    expect(id).not.toBe(requestID)
+    const action = yield* rpc.claim({ requestID: id })
+    if (!action) throw new Error("Missing close request")
+    expect(action.command).toEqual({ type: "close", ...input })
+    const verified = { ...outcome, projects: [], closed: [project] }
+    expect(yield* rpc.reply({ requestID: id, token: action.token, outcome: verified })).toBe(true)
+    expect((yield* Fiber.join(close)).content).toContainEqual({ type: "text", text: JSON.stringify(verified) })
+
+    const pending = yield* run(code)
+    const stale = yield* Queue.take(requests)
+    yield* TestClock.adjust("11 seconds")
+    expect(JSON.stringify(yield* Fiber.join(pending))).toContain("No response from the local BlackBean desktop")
+    expect(yield* rpc.claim({ requestID: stale })).toBeNull()
+  }),
+)
 
 const alpha = { id: "test/alpha", name: "Alpha", released: 300, variants: ["fast"], cost: [], status: "beta" }
 const beta = { id: "other/beta", name: "Beta", released: 200, variants: [], cost: [], status: "active" }
@@ -349,6 +403,8 @@ confined.effect("withholds session moves and worktrees from a confined workspace
     expect(paths).not.toContain("opencode.worktree_create")
     expect(paths).not.toContain("opencode.worktree_list")
     expect(paths).not.toContain("opencode.worktree_remove")
+    expect(paths).not.toContain("opencode.sidebar.list")
+    expect(paths).not.toContain("opencode.sidebar.close")
 
     // The worktree hint names tools this environment does not register.
     const event = yield* hooks.trigger("session", "context", {
