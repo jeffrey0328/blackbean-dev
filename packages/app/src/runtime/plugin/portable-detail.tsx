@@ -1,14 +1,32 @@
 import type { PluginInfo } from "@opencode/client"
-import { Icon } from "@opencode/ui/icon"
-import { createSignal, createUniqueId, For, Show } from "solid-js"
+import { Button } from "@opencode/ui/button"
+import { Dialog, DialogBody, DialogHeader, DialogTitle } from "@opencode/ui/dialog"
+import { useDialog } from "@opencode/ui/context/dialog"
+import { Switch } from "@opencode/ui/switch"
+import { For, Show } from "solid-js"
 import { pluginLabel } from "@/providers/catalog/plugin"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useData } from "@/runtime/server/current"
+import { useMcpController } from "@/providers/connect/mcp"
+import { mcpRowView } from "@/providers/connect/mcp-machine"
+import { InventoryReady, type PluginInventory } from "@/settings/providers/plugin-inventory"
+import { SettingsList } from "@/settings/list"
 
-export function PortableDetail(props: { plugin: PluginInfo }) {
+const labels = {
+  pending: "common.loading",
+  disabled: "mcp.status.disabled",
+  connected: "mcp.status.connected",
+  failed: "mcp.status.failed",
+  needs_auth: "mcp.status.needs_auth",
+} as const
+
+export function PortableDetail(props: { plugin: PluginInfo; inventory: PluginInventory; directory?: string }) {
   const language = useLanguage()
-  const [open, setOpen] = createSignal(false)
-  const id = createUniqueId()
+  const dialog = useDialog()
+  const data = useData()
+  const mcp = useMcpController(() => props.directory)
   const bundle = () => props.plugin.experimental?.bundle
+  const servers = () => data.location.mcp.server.list({ directory: mcp.directory() })
 
   const event = (value: string) => {
     switch (value) {
@@ -22,44 +40,67 @@ export function PortableDetail(props: { plugin: PluginInfo }) {
   }
 
   return (
-    <div class="border-b border-v2-border-border-base last:border-b-0">
-      <button
-        type="button"
-        class="settings-extension-row w-full cursor-pointer text-start focus-visible:outline-offset-[-2px]"
-        aria-expanded={open()}
-        aria-controls={id}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span class="settings-extension-lead">
-          <Icon name="cube" class="text-v2-icon-icon-muted shrink-0" />
-          <bdi dir="ltr" class="settings-extension-name truncate">{pluginLabel(props.plugin)}</bdi>
-        </span>
-        <Icon name={open() ? "chevron-down" : "chevron-right"} class="shrink-0 text-v2-icon-icon-muted" />
-      </button>
-      <div id={id} hidden={!open()} class="pb-4 ps-8 text-12-regular text-v2-text-text-muted">
-        <Show when={open() && bundle()}>
+    <Dialog size="large">
+      <DialogHeader>
+        <div class="flex min-w-0 items-center gap-2">
+          <Button variant="ghost-muted" icon="chevron-left" size="small" onClick={() => dialog.close()}>
+            {language.t("workspace.back")}
+          </Button>
+          <DialogTitle>{pluginLabel(props.plugin)}</DialogTitle>
+        </div>
+      </DialogHeader>
+      <DialogBody class="min-h-0 overflow-y-auto" data-scrollable>
+        <Show when={bundle()}>
           {(details) => (
-            <div class="flex min-w-0 flex-col gap-3">
-              <Show when={details().skills.length}>
-                <section>
-                  <div class="font-medium">{language.t("settings.portable.details.skills")}</div>
-                  <For each={details().skills}>{(name) => <div class="break-all">{name}</div>}</For>
+            <div class="flex min-w-0 flex-col gap-5 px-4 pb-5 text-13-regular">
+                <section class="flex flex-col gap-2">
+                  <h3 class="settings-section-title">{language.t("settings.portable.details.skills")}</h3>
+                  <SettingsList variant="catalog">
+                    <For each={details().skills} fallback={language.t("settings.interfacePages.none")}>{(name) => <div class="settings-extension-row break-all">{name}</div>}</For>
+                  </SettingsList>
                 </section>
-              </Show>
-              <Show when={details().mcps.length}>
-                <section>
-                  <div class="font-medium">{language.t("settings.portable.details.mcps")}</div>
-                  <For each={details().mcps}>{(name) => <div class="break-all">{name}</div>}</For>
+                <section class="flex flex-col gap-2">
+                  <h3 class="settings-section-title">{language.t("settings.portable.details.mcps")}</h3>
+                  <InventoryReady inventory={props.inventory} resource="mcps">
+                    <SettingsList variant="catalog">
+                      <For each={details().mcps} fallback={language.t("settings.interfacePages.none")}>
+                        {(name) => {
+                          const status = () =>
+                            servers()?.find((item) => item.name === name && props.plugin.id && item.experimental?.pluginID === props.plugin.id)?.status.status
+
+                          const row = () => mcpRowView(mcp.state(), name, status())
+
+                          return (
+                            <div class="settings-extension-row">
+                              <span class="settings-extension-name min-w-0 flex-1 break-all">{name}</span>
+                              <Show when={status()} fallback={language.t("session.summary.mcp.unavailable", { name })}>
+                                {(current) => (
+                                  <>
+                                    <span class="text-v2-text-text-muted">{language.t(labels[row().busy ? "pending" : current()])}</span>
+                                    <Switch
+                                      checked={current() !== "disabled"}
+                                      disabled={row().pending}
+                                      hideLabel
+                                      onChange={(enabled) => mcp.dispatch({ type: "toggle.requested", name, enabled, status: current() })}
+                                    >{name}</Switch>
+                                  </>
+                                )}
+                              </Show>
+                            </div>
+                          )
+                        }}
+                      </For>
+                    </SettingsList>
+                  </InventoryReady>
                 </section>
-              </Show>
               <Show when={details().hooks.length}>
                 <section class="flex flex-col gap-2">
-                  <div class="font-medium">{language.t("settings.portable.details.hooks")}</div>
+                  <h3 class="settings-section-title">{language.t("settings.portable.details.hooks")}</h3>
                   <For each={details().hooks}>
                     {(hook) => (
-                      <div class="min-w-0">
+                      <div class="flex min-w-0 flex-col gap-1 rounded-lg bg-v2-background-bg-layer-01 px-4 py-3">
                         <div>{event(hook.event)}</div>
-                        <div>{language.t("settings.portable.details.command")}</div>
+                        <div class="text-v2-text-text-muted">{language.t("settings.portable.details.command")}</div>
                         <code class="block whitespace-pre-wrap break-all text-13-regular" dir="ltr">
                           {hook.command.map((arg) => JSON.stringify(arg)).join(" ")}
                         </code>
@@ -84,15 +125,15 @@ export function PortableDetail(props: { plugin: PluginInfo }) {
                 </section>
               </Show>
               <Show when={details().files.length}>
-                <section>
-                  <div class="font-medium">{language.t("settings.portable.details.files")}</div>
+                <section class="flex flex-col gap-1">
+                  <h3 class="settings-section-title mb-1">{language.t("settings.portable.details.files")}</h3>
                   <For each={details().files}>{(file) => <code class="block break-all" dir="ltr">{file}</code>}</For>
                 </section>
               </Show>
             </div>
           )}
         </Show>
-      </div>
-    </div>
+      </DialogBody>
+    </Dialog>
   )
 }
