@@ -136,6 +136,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   const tabs = useTabs()
   const openSettings = useSettingsCommand()
   const customize = useSettingsDialog("extensions")
+  const capabilities = useSettingsDialog("capabilities")
   const computers = useSettingsDialog("servers")
   const servers = useServers()
   const reveal = useRevealProject()
@@ -681,6 +682,9 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               </Menu.Item>
               <Menu.Item onSelect={customize}>
                 <Icon name="phone-sliders" />{language.t("settings.experimental.sidebarOrganize.customize")}
+              </Menu.Item>
+              <Menu.Item onSelect={capabilities}>
+                <Icon name="extensions" />{language.t("settings.capabilities.tab")}
               </Menu.Item>
               <For each={pluginItems()}>
                 {(item) => (

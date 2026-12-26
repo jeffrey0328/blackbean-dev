@@ -363,7 +363,8 @@ export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
     description: "settings.models.titleModel.description",
     keywords: "title name thread regenerate ai model automatic small",
   },
-  { tab: "extensions", label: "settings.tab.extensions" },
+  { tab: "extensions", label: "settings.desktop.customize" },
+  { tab: "capabilities", label: "settings.capabilities.tab" },
   {
     tab: "extensions",
     subtab: "mcps",
