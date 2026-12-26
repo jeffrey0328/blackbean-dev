@@ -194,7 +194,7 @@ function MainShell(props: ParentProps) {
   // An image opened in one conversation does not follow the reader into the next screen.
   createEffect(on(route, closeImagePreviews, { defer: true }))
 
-  // The browser extension and Hex are desktop tools, including for phones with a paired mouse.
+  // The browser extension is a desktop tool, including for phones with a paired mouse.
   if (!phoneHub) createTipToasts()
 
   useDeepLinks()
