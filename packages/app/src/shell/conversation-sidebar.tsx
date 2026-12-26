@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
-import { createStore, produce } from "solid-js/store"
+import { createStore } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import { createMediaQuery } from "@solid-primitives/media"
 import { useDialog } from "@opencode/ui/context/dialog"
@@ -32,6 +32,7 @@ import { inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { DeleteInboxSessionDialog } from "@/shell/titlebar/inbox"
 import { reorderPins } from "@/shell/titlebar/recent-sessions-model"
 import { type createConversations, groupKey } from "@/shell/conversations"
+import { closeSidebarProjects, listenSidebarProjects, orderedKeys, sidebarProjects } from "@/shell/sidebar-projects"
 
 type PinList = "pinnedProjects" | "pinnedSessions"
 
@@ -43,13 +44,6 @@ type ConversationGroup = {
 }
 
 const pinFormat = (list: PinList) => `application/x-opencode-sidebar-${list.toLowerCase()}`
-
-function orderedKeys(keys: readonly string[], pins: readonly string[]) {
-  const existing = new Set(keys)
-  const pinned = pins.filter((key) => existing.delete(key))
-
-  return [...pinned, ...existing]
-}
 
 const orderLabels = {
   updated: "sidebar.recent.view.sortBy.updated",
@@ -399,18 +393,37 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
   }
 
   const closeProjects = (keys: readonly string[]) => {
-    setPrefs(
-      "closedProjects",
-      produce((closed) => {
-        for (const key of keys) {
-          const project = groups().get(key)
-
-          if (project) closed[key] = project.name
-        }
-      }),
-    )
+    setPrefs("closedProjects", closeSidebarProjects(groups(), keys))
     setState({ selectedProjects: undefined, selectionAnchor: undefined })
   }
+
+  const local = ServerConnection.Key.make("sidecar")
+
+  const sidebar = sidebarProjects({
+    groups,
+    keys: projectKeys,
+    close: closeProjects,
+    closed: (directory) => model.closed(directory, local),
+  })
+
+  createEffect(() => {
+    const ctx = global.serverCtx(local)
+
+    if (!ctx || !ServerConnection.builtin(ctx.sdk.server)) return
+    onCleanup(
+      listenSidebarProjects(ctx.sdk, (command) => {
+        if (model.server() !== local) return { error: "The sidebar is showing another device. Nothing was closed." }
+
+        if (!model.ready() || !ctx.sync.project.ready() || inbox.loading())
+          return { error: "The sidebar is still loading. List again when ready. Nothing was closed." }
+
+        if (term() || state.archived)
+          return { error: "Search or archive is active. Clear the filter before listing. Nothing was closed." }
+
+        return sidebar(command)
+      }),
+    )
+  })
 
   const togglePin = (list: PinList, key: string) =>
     setPrefs(list, (pins) => (pins.includes(key) ? pins.filter((pin) => pin !== key) : [key, ...pins]))
