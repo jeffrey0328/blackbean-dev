@@ -28,6 +28,12 @@ describe("settings route", () => {
     expect(settingsViewUrl(preferences)).toBe("/settings?server=wsl%3ADebian&tab=general")
     expect(parse(preferences)).toEqual({ ...preferences, subtab: undefined })
     expect(parse(project)).toEqual(project)
+    expect(parse({ type: "root", tab: "capabilities", server: "local" })).toEqual({
+      type: "root",
+      tab: "capabilities",
+      server: "local",
+      subtab: undefined,
+    })
   })
 
   test("opens links to a server's old settings page on the flat pages with that server selected", () => {
@@ -108,6 +114,12 @@ describe("settings route", () => {
       subtab: undefined,
     })
     expect(parseSettingsView("?tab=extensions&subtab=lsps")).toEqual({
+      type: "root",
+      tab: "extensions",
+      server: undefined,
+      subtab: undefined,
+    })
+    expect(parseSettingsView("?tab=extensions&subtab=capabilities")).toEqual({
       type: "root",
       tab: "extensions",
       server: undefined,
