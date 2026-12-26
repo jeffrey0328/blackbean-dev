@@ -12,6 +12,7 @@ import { useComments } from "@/composer/comments"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
+import { createExtensionLoad } from "@/settings/extension-load"
 import { thinkingLevelLabelKey } from "@/providers/models/thinking-menu"
 import { builtinAgentLabelKey } from "./agent-label"
 import { usePluginHost } from "@/runtime/plugin/host"
@@ -64,7 +65,8 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const available = () => server.isLocal || server.ctx.sdk.connection.status() === "connected"
 
   const files = useFile()
-  const links = usePluginHost().links
+  const host = usePluginHost()
+  const links = host.links
   const plugins = usePluginAttachment()
   const comments = useComments()
   const dialog = useDialog()
@@ -369,7 +371,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const commentSendable = () =>
     available() && !adapter.controls().model.loading && submitView().canSubmit && !options?.queue?.undoing()
 
-  const controller = createComposerEditor({
+  const controller: ComposerEditorModel = createComposerEditor({
     store: prompt.store,
     history: {
       entries: (mode) => history.entries(mode).map((entry) => ({ prompt: entry.prompt, metadata: entry.comments })),
@@ -379,7 +381,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       restore: (metadata) => restoreHistoryComments(metadata as PromptHistoryComment[]),
     },
     commands,
-    context,
+    context: () => [...context(), ...pluginSuggestions()],
     // The server narrows by the first word; the title match then needs the whole query.
     requestSessionSearch: (word, signal) => sessions.search(word, signal).then(() => undefined),
     searchSessions: (query) => {
@@ -431,12 +433,12 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
         .map((item) => item.suggestion)
     },
     searchContextFiles: async (query, signal) =>
-      (await files.searchFilesAndDirectories(query, { signal })).map((path) => ({
-        id: `file:${path}`,
-        kind: "file",
-        label: path,
-        path,
-        mention: { type: "file", path, content: `@${path}`, start: 0, end: 0 },
+      (await files.searchEntries(query, { signal })).map((entry) => ({
+        id: `file:${entry.path}`,
+        kind: entry.type === "directory" ? "folder" : "file",
+        label: entry.path,
+        path: entry.path,
+        mention: { type: "file", path: entry.path, content: `@${entry.path}`, start: 0, end: 0 },
       })),
     onQuoteComment: (item, comment) => prompt.context.updateComment(item.commentID, { comment }),
     quoteComment: prompt.quoteComment,
@@ -638,6 +640,39 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
         onStop: () => void submission.stop(),
       },
     },
+  })
+
+  const pluginList = createExtensionLoad({
+    key: () => (controller.state.popover.type === "context" ? sdk().directory : undefined),
+    task: async (directory, signal) => {
+      if (directory === undefined) return []
+      const result = await serverSDK.api.plugin.list({ location: { directory } }, { signal })
+
+      return result.data.flatMap((plugin) =>
+        plugin.id && plugin.state.status === "active" && plugin.source.type !== "builtin" ? [plugin.id] : [],
+      )
+    },
+  })
+
+  onCleanup(serverSDK.event.on("plugin.updated", () => pluginList.invalidate()))
+
+  const pluginSuggestions = createMemo<ComposerSuggestion[]>(() => {
+    if (controller.state.popover.type !== "context") return []
+    const current = pluginList.view()
+    const ids = new Set<string>(current.status === "ready" ? current.value : [])
+
+    if (server.isLocal) {
+      for (const item of host.installed()) {
+        if (!item.builtin && host.status(item.id) === "active") ids.add(item.id)
+      }
+    }
+
+    return Array.from(ids, (id) => ({
+      id: `plugin:${id}`,
+      kind: "plugin",
+      label: `@${id}`,
+      mention: { type: "plugin", content: `@${id}`, start: 0, end: 0 },
+    }))
   })
 
   Object.defineProperty(controller, "model", { get: () => adapter.controls().model })

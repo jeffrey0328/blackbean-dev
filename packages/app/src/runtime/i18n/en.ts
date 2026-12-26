@@ -256,6 +256,8 @@ export const dict = {
   "palette.empty": "No results found",
   "palette.group.commands": "Commands",
   "palette.group.files": "Files",
+  "prompt.mention.folders": "Folders",
+  "prompt.mention.references": "References",
   "palette.group.recentSessions": "Recent sessions",
   "palette.group.settings": "Settings",
   "palette.session.location": "{{project}} · {{server}}",

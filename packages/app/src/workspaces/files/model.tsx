@@ -312,7 +312,7 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
           { signal: options?.signal },
         )
         .then(
-          (x) => x.data.map((entry) => path.normalize(entry.path)),
+          (x) => x.data.map((entry) => ({ path: path.normalize(entry.path), type: entry.type })),
           (error) => {
             if (options?.signal?.aborted) throw error
 
@@ -415,8 +415,10 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
       selectedLines,
       setSelectedLines,
       searchFiles: (query: string, options?: { limit?: number; signal?: AbortSignal }) =>
-        search(query, "false", options),
+        search(query, "false", options).then((entries) => entries.map((entry) => entry.path)),
       searchFilesAndDirectories: (query: string, options?: { limit?: number; signal?: AbortSignal }) =>
+        search(query, "true", options).then((entries) => entries.map((entry) => entry.path)),
+      searchEntries: (query: string, options?: { limit?: number; signal?: AbortSignal }) =>
         search(query, "true", options),
     }
   },

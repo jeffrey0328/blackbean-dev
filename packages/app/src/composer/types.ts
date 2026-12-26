@@ -21,6 +21,8 @@ export type ComposerAttachment = ImageAttachmentPart | PathAttachmentPart
 
 export type ComposerPrompt = Prompt
 
+export type ComposerMention = Exclude<ComposerPrompt[number], ComposerAttachment | { type: "text" }>
+
 export type ComposerComment = ComposerStore["context"]["items"][number]
 
 export type ComposerPersistedState = ComposerStore
@@ -47,7 +49,7 @@ export type ComposerOption = {
 
 export type ComposerSuggestion = {
   id: string
-  kind: "agent" | "command" | "file" | "reference" | "resource" | "skill" | "session" | "history"
+  kind: "agent" | "command" | "file" | "folder" | "plugin" | "reference" | "resource" | "skill" | "session" | "history"
   label: string
   title?: string
   trigger?: string
@@ -56,5 +58,5 @@ export type ComposerSuggestion = {
   keybind?: string[]
   recent?: boolean
   history?: ComposerHistoryEntry
-  mention?: ComposerFilePart | ComposerAgentPart | ComposerSkillPart | ComposerSessionPart
+  mention?: ComposerMention
 }
