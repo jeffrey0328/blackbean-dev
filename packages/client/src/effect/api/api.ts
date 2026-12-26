@@ -3302,9 +3302,6 @@ export interface ConfigApi<E = never> {
 export type ExperimentalConfigUpdateInput = {
   readonly experimental?:
     | {
-        readonly extensions?:
-          | { readonly [x: string]: { readonly enabled?: boolean | undefined; readonly url?: string | undefined } }
-          | undefined
         readonly model_list?:
           | {
               readonly [x: string]: {

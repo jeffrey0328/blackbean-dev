@@ -107,8 +107,6 @@ import BrowserPlugin from "@opencode/plugin-browser"
 import { BrowserTunnelHost } from "@opencode/plugin-browser/experimental/tunnel-host"
 import { BrowserTunnelGateway } from "../experimental/browser-tunnel.js"
 import { CommandPlugin } from "./command.js"
-import { DangerConfirmPlugin } from "./danger-confirm.js"
-import { NotifyPlugin } from "./notify.js"
 import { IdentityPlugin } from "./identity.js"
 import { ForkNoticePlugin } from "./fork-notice.js"
 import { HomeMemoryPlugin } from "./home-memory.js"
@@ -276,8 +274,6 @@ const post = [
   DynamicProviderPlugin,
   ConfigObservers.websearch,
   ConfigPolicyPlugin.Plugin,
-  DangerConfirmPlugin.Plugin,
-  NotifyPlugin.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 
 // Repository config must not switch off policy enforcement or the Console connection that delivers

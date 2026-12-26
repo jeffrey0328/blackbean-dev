@@ -67,18 +67,6 @@ export function modelList(entries: readonly Entry[]): ConfigProvider.ModelList |
   )
 }
 
-/** Extension choices and destinations belong exclusively to the user's global configuration. */
-export function extensions(entries: readonly Entry[]) {
-  const root = entries.find((entry) => entry.type === "directory" && entry.experimental?.global)
-  if (!root || root.type !== "directory") return {}
-  return entries.reduce<Record<string, { enabled?: boolean; url?: string }>>((result, entry) => {
-    if (entry.type !== "document" || !entry.path || path.dirname(entry.path) !== root.path) return result
-    for (const [id, value] of Object.entries(entry.info.experimental?.extensions ?? {}))
-      result[id] = { ...result[id], ...value }
-    return result
-  }, {})
-}
-
 /** Parses an inline JSON/JSONC config string into a Document without filesystem or Location services. */
 export function parseInline(text: string): Option.Option<Document> {
   const errors: ParseError[] = []
@@ -520,14 +508,7 @@ export const layer = (options?: Options) =>
         )
         return {
           integrationResults: new Map(integrated.map((result) => [result.document.integrationID, result])),
-          configs: [...below, ...projectScoped, ...above].map((entry) => {
-            if (entry.type !== "document" || !entry.info.experimental?.extensions) return entry
-            if (entry.path && sources.global && path.dirname(entry.path) === sources.global) return entry
-            return new Document({
-              ...entry,
-              info: new Info({ ...entry.info, experimental: { ...entry.info.experimental, extensions: undefined } }),
-            })
-          }),
+          configs: [...below, ...projectScoped, ...above],
           sources: effective,
           isInput: yield* ConfigWatch.inputs(effective, references),
         }
@@ -818,17 +799,9 @@ function applyPatch(
     },
     selected,
   )
-  const extended = Object.entries(patch.experimental.extensions ?? {}).reduce(
-    (text, [id, value]) =>
-      Object.entries(value).reduce(
-        (next, [key, setting]) => editConfigJson(next, ["experimental", "extensions", id, key], setting),
-        text,
-      ),
-    parameterized,
-  )
   return patch.experimental.no_project === undefined
-    ? extended
-    : applyNoProjectPatch(extended, current.no_project, patch.experimental.no_project.directory)
+    ? parameterized
+    : applyNoProjectPatch(parameterized, current.no_project, patch.experimental.no_project.directory)
 }
 
 // Conversations already in a replaced root stay listed with no project, so the root is remembered.
@@ -945,11 +918,7 @@ function applyConnectionPatch(text: string, patch: Patch, credentials: readonly 
   const rest = {
     ...patch,
     providers: undefined,
-    experimental: {
-      model_parameters: patch.experimental?.model_parameters,
-      extensions: patch.experimental?.extensions,
-      no_project: patch.experimental?.no_project,
-    },
+    experimental: { model_parameters: patch.experimental?.model_parameters },
   }
   return applyPatch(result, rest, false, credentials)
 }
