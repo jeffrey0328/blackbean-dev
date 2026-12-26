@@ -2,18 +2,14 @@ import { createSignal, onCleanup, Show } from "solid-js"
 import { Schema } from "effect"
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
+import { useI18n } from "@opencode/ui/context"
 import { useLanguage } from "@/runtime/i18n/language"
-import { usePlatform } from "@/runtime/platform/platform"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import type { ModelSelection } from "@/providers/models/selection"
 import { limitResetAt } from "../usage-exceeded-dialogs"
-
-const GO_URL = "https://opencode.ai/go"
-
-// OpenCode Zen always says when free usage resets; this covers a refusal that doesn't, or a delay out of range.
-const FALLBACK_RESET_MS = 3_600_000
+import { DialogSelectModel } from "@/providers/models/select-dialog"
 
 const FreeLimitState = Persistence.struct({ resetAt: Schema.NullOr(Schema.Finite) })
 
@@ -27,10 +23,7 @@ export function useFreeLimit(paid: () => boolean) {
   onCleanup(
     location().event.on("session.step.failed", (event) => {
       if (event.data.error.type !== "provider.free-limit") return
-      setState(
-        "resetAt",
-        limitResetAt(event.created, event.data.error.retryAfterMs) ?? event.created + FALLBACK_RESET_MS,
-      )
+      setState("resetAt", limitResetAt(event.created, event.data.error.retryAfterMs) ?? null)
     }),
   )
 
@@ -53,9 +46,8 @@ export function useFreeLimit(paid: () => boolean) {
 // Stands in for the composer while free usage is used up: with no paid provider there is nothing the composer can send.
 export function SessionFreeLimitPanel(props: { resetAt: number | null; selection: () => ModelSelection | undefined }) {
   const language = useLanguage()
-  const platform = usePlatform()
   const dialog = useDialog()
-  const location = useWorkspaceLocation()
+  const { t } = useI18n()
 
   const reset = () => {
     const at = props.resetAt
@@ -69,27 +61,6 @@ export function SessionFreeLimitPanel(props: { resetAt: number | null; selection
     ).format(at)
   }
 
-  const connect = (provider?: string) => {
-    void import("@/providers/connect/dialog").then((x) => {
-      const controller = x.useProviderConnectController()
-
-      if (provider) controller.select(provider)
-      void dialog.show(() => (
-        <x.DialogConnectProvider
-          controller={controller}
-          directory={location().directory}
-          selection={props.selection()}
-          standalone={!!provider}
-        />
-      ))
-    })
-  }
-
-  const subscribe = () => {
-    platform.openExternal(GO_URL)
-    connect("opencode")
-  }
-
   return (
     <div
       data-component="session-free-limit"
@@ -101,31 +72,20 @@ export function SessionFreeLimitPanel(props: { resetAt: number | null; selection
           {language.t("session.freeLimit.title")}
         </div>
         <div class="text-[13px] font-[440] leading-[var(--line-height-base)] text-v2-text-text-muted [font-variant-numeric:tabular-nums]">
-          <Show when={reset()} fallback={language.t("session.freeLimit.noReset")}>
-            {(time) => language.t("session.freeLimit.reset", { time: time() })}
+          <Show when={reset()} fallback={t("ui.sessionTurn.freeLimit.title")}>
+            {(time) => t("dialog.usageExceeded.freeTier.reset", { time: time() })}
           </Show>
         </div>
       </div>
       <div class="flex items-center justify-end gap-1.5">
         <Button
-          data-action="session-free-limit-subscribe"
-          type="button"
-          size="normal"
-          variant="ghost"
-          class="![font-weight:530]"
-          onClick={subscribe}
-        >
-          {language.t("session.freeLimit.subscribe")}
-        </Button>
-        <Button
-          data-action="session-free-limit-connect"
           type="button"
           size="normal"
           variant="submit"
           class="![font-weight:530]"
-          onClick={() => connect()}
+          onClick={() => dialog.show(() => <DialogSelectModel model={props.selection()} />)}
         >
-          {language.t("session.freeLimit.connect")}
+          {language.t("dialog.model.select.title")}
         </Button>
       </div>
     </div>
