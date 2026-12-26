@@ -13,6 +13,7 @@ import { PluginModule } from "./module.js"
 import { SdkPlugins } from "./sdk.js"
 import { PluginUpdate } from "./update.js"
 import { Watcher } from "../filesystem/watcher.js"
+import { Config } from "../config.js"
 
 const resolve = Effect.fn("PluginSupervisor.resolve")(function* (
   modules: Effect.Success<ReturnType<typeof PluginModule.make>>,
@@ -119,6 +120,7 @@ const resolve = Effect.fn("PluginSupervisor.resolve")(function* (
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const registry = yield* Plugin.Service
+    const config = yield* Config.Service
     const sdk = yield* SdkPlugins.Service
     const instance = yield* InstancePlugins.Service
     const sources = yield* ConfigPluginSource.Service
@@ -151,6 +153,7 @@ export const layer = Layer.effectDiscard(
       const pre = [...internal.pre, ...sdk.all(), ...instance.all()]
       const post = internal.post
       const operations = yield* sources.operations()
+      const settings = Config.extensions(yield* config.entries())
       // Activate everything available locally before waiting on missing package installs.
       const immediate = yield* resolve(modules, pre, post, operations, false, running)
       const source = (source: Plugin.Source) =>
@@ -163,7 +166,21 @@ export const layer = Layer.effectDiscard(
           : source
       const apply = (resolved: typeof immediate) =>
         registry.activate(
-          resolved.plugins.map((plugin) => (plugin.source ? { ...plugin, source: source(plugin.source) } : plugin)),
+          resolved.plugins
+            .filter((plugin) => {
+              if (PluginInternal.guarded.has(plugin.id)) return true
+              if (plugin.experimental?.bundle) return true
+              const enabled = settings[plugin.id]?.enabled
+              if (plugin.id === "blackbean.danger-confirm" || plugin.id === "blackbean.notify") return enabled === true
+              return enabled !== false
+            })
+            .map((plugin) => {
+              const revision =
+                plugin.id === "blackbean.notify"
+                  ? JSON.stringify([plugin.revision, settings[plugin.id]?.url])
+                  : plugin.revision
+              return { ...plugin, revision, ...(plugin.source ? { source: source(plugin.source) } : {}) }
+            }),
           resolved.failures.map((failure) => ({ ...failure, source: source(failure.source) })),
         )
       yield* apply(immediate)
@@ -275,6 +292,7 @@ export const layer = Layer.effectDiscard(
 
 const nodeDeps = [
   Plugin.node,
+  Config.node,
   SdkPlugins.node,
   InstancePlugins.node,
   ConfigPluginSource.node,

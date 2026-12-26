@@ -24,6 +24,7 @@ export type Generation = PluginDefinition & {
   readonly revision: string
   readonly source?: Plugin.Source
   readonly features?: Plugin.Features
+  readonly experimental?: Plugin.Info["experimental"]
   /**
    * The package's `./gui-experimental` bundle: its file URL, the plugin's options, and an opaque revision that changes
    * with the plugin, its options or the bundle's content. A change to the bundle alone reloads it in the app without

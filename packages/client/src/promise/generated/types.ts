@@ -447,6 +447,8 @@ export type ConfigModelReasoning =
   | { supported: false }
   | { supported: true; toggle?: boolean; effort?: Array<string>; budget?: { min?: number; max?: number } }
 
+export type ConfigExperimentalExtension = { enabled?: boolean; url?: string }
+
 export type ConfigExperimentalNoProject = { directory?: string; previous?: Array<string> }
 
 export type ConfigProviderModelParameters = {
@@ -488,7 +490,20 @@ export type ConfigModelVariantSettings = { compaction?: ProviderCompaction; enco
 
 export type PermissionRule = { action: string; resource: string; effect: PermissionEffect }
 
-export type PluginInfo = { id?: PluginID; source: PluginSource; features: PluginFeatures; state: PluginState }
+export type PluginInfo = {
+  id?: PluginID
+  source: PluginSource
+  features: PluginFeatures
+  state: PluginState
+  experimental?: {
+    bundle?: {
+      skills: Array<string>
+      mcps: Array<string>
+      hooks: Array<{ event: string; matcher?: string; command: Array<string> }>
+      files: Array<string>
+    }
+  }
+}
 
 export type SessionWatch = { watcher: SessionID; watched: SessionID; armed: number }
 
@@ -2960,6 +2975,7 @@ export type ConfigEntry =
           }
         }
         experimental?: {
+          extensions?: { [x: string]: ConfigExperimentalExtension }
           no_project?: ConfigExperimentalNoProject
           model_list?: ConfigProviderModelList
           connection_models?: {
@@ -5548,6 +5564,7 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly experimental?:
     | {
+        readonly extensions?: { readonly [x: string]: { readonly enabled?: boolean; readonly url?: string } }
         readonly model_list?: {
           readonly [x: string]: {
             readonly [x: string]: {

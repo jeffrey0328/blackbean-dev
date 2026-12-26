@@ -53,6 +53,20 @@ export const Info = Schema.Struct({
   source: Source,
   features: Features,
   state: State,
+  experimental: Schema.Struct({
+    bundle: Schema.Struct({
+      skills: Schema.Array(Schema.String),
+      mcps: Schema.Array(Schema.String),
+      hooks: Schema.Array(
+        Schema.Struct({
+          event: Schema.String,
+          matcher: Schema.String.pipe(optional),
+          command: Schema.Array(Schema.String),
+        }),
+      ),
+      files: Schema.Array(Schema.String),
+    }).pipe(optional),
+  }).pipe(optional),
 }).annotate({ identifier: "Plugin.Info" })
 
 const Updated = ephemeral({
