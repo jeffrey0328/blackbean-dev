@@ -6,8 +6,10 @@ import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 import { useSessionLayout } from "./session-layout"
 import { useDialog, useI18n } from "@opencode/ui/context"
-import { DialogUsageExceeded } from "@/providers/connect/usage-exceeded"
-import { GoUpsellHero } from "@/providers/connect/go-upsell-hero"
+import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Button } from "@opencode/ui/button"
+import { useLanguage } from "@/runtime/i18n/language"
+import { DialogSelectModel } from "@/providers/models/select-dialog"
 import { useLocal, type ModelSelection } from "@/providers/models/selection"
 
 const GO_UPSELL_FREE_TIER_LAST_SEEN_AT = "go_upsell_last_seen_at"
@@ -15,8 +17,6 @@ const GO_UPSELL_FREE_TIER_LAST_SEEN_AT = "go_upsell_last_seen_at"
 const GO_UPSELL_FREE_TIER_DONT_SHOW = "go_upsell_dont_show"
 
 const GO_UPSELL_WINDOW = 86_400_000 // 24 hrs
-
-const GO_URL = "https://opencode.ai/go"
 
 const MAX_RETRY_AFTER_MS = 45 * 86_400_000
 
@@ -59,15 +59,13 @@ export const GoUpsellState = Persistence.struct({
   [GO_UPSELL_FREE_TIER_DONT_SHOW]: Schema.NullOr(Schema.Finite),
 })
 
-export function useUsageExceededDialogs(input?: {
-  selection?: () => ModelSelection | undefined
-  onDone?: () => void
-}) {
+export function useUsageExceededDialogs(input?: { selection?: () => ModelSelection | undefined; onDone?: () => void }) {
   const sdk = useWorkspaceLocation()
   const dialog = useDialog()
   const local = useLocal()
   const { params } = useSessionLayout()
   const { t, locale } = useI18n()
+  const language = useLanguage()
 
   const [goUpsellState, setGoUpsellState, goUpsellInit, goUpsellReady] = persisted(
     Persist.global("go-upsell"),
@@ -90,43 +88,35 @@ export function useUsageExceededDialogs(input?: {
 
     if (seen && Date.now() - seen < GO_UPSELL_WINDOW) return
 
-    if (goUpsellState[GO_UPSELL_FREE_TIER_DONT_SHOW]) return
-
     // Counted when shown, so dismissing with Escape or the backdrop also waits out the window.
     setGoUpsellState(GO_UPSELL_FREE_TIER_LAST_SEEN_AT, Date.now())
 
     const reset = formatLimitReset(locale(), evt.created, evt.data.error.retryAfterMs)
 
     dialog.show(() => (
-      <DialogUsageExceeded
-        title={t("dialog.usageExceeded.freeTier.title")}
-        description={
-          reset
-            ? `${t("dialog.usageExceeded.freeTier.description")} ${t("dialog.usageExceeded.freeTier.reset", { time: reset })}`
-            : t("dialog.usageExceeded.freeTier.description")
-        }
-        actionLabel={t("dialog.usageExceeded.freeTier.actionLabel")}
-        link={GO_URL}
-        hero={<GoUpsellHero />}
-        onClose={(dontShowAgain) => {
-          if (dontShowAgain) setGoUpsellState(GO_UPSELL_FREE_TIER_DONT_SHOW, Date.now())
-          else {
-            void import("@/providers/connect/dialog").then((x) => {
-              const controller = x.useProviderConnectController()
-              controller.select("opencode")
-              void dialog.show(() => (
-                <x.DialogConnectProvider
-                  directory={sdk().directory}
-                  controller={controller}
-                  standalone
-                  selection={input?.selection?.() ?? local.model}
-                  onDone={input?.onDone}
-                />
-              ))
-            })
-          }
-        }}
-      />
+      <Dialog fit>
+        <DialogHeader>
+          <DialogTitleGroup
+            title={t("dialog.usageExceeded.freeTier.title")}
+            description={
+              reset ? t("ui.sessionTurn.freeLimit.lineReset", { time: reset }) : t("ui.sessionTurn.freeLimit.title")
+            }
+          />
+        </DialogHeader>
+        <DialogBody>
+          <div class="flex justify-end pl-6 pr-2.5 pb-3">
+            <Button
+              variant="contrast"
+              size="large"
+              onClick={() =>
+                dialog.show(() => <DialogSelectModel model={input?.selection?.() ?? local.model} />, input?.onDone)
+              }
+            >
+              {language.t("dialog.model.select.title")}
+            </Button>
+          </div>
+        </DialogBody>
+      </Dialog>
     ))
   }
 
