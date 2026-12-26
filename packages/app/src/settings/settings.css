@@ -2467,11 +2467,32 @@
 }
 
 .settings-extensions-tabs[data-component="tabs-v2"][data-variant="pill"] > [data-slot="tabs-v2-list"] {
-  width: min(280px, 100%);
+  width: min(390px, 100%);
 }
 
 .settings-subtabs[data-component="tabs-v2"][data-variant="pill"] > [data-slot="tabs-v2-list"] {
   padding-inline: 0 !important;
+}
+
+.settings-capabilities {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+
+  summary {
+    cursor: pointer;
+    padding-block: 6px;
+  }
+
+  .settings-extension-row {
+    min-height: 40px;
+    padding-block: 10px;
+    flex-wrap: wrap;
+  }
+
+  .settings-extension-lead {
+    flex-basis: min(170px, 70%);
+  }
 }
 
 /* The panel scrolls, so its sides are padded by 5px and taken back by the margin: room for the focus ring of a control
