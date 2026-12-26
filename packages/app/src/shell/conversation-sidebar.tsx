@@ -848,6 +848,27 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                   )
                 }}
               </For>
+            <Show when={unassignedKeys().length}>
+              <section aria-label={language.t("sidebar.view.project.none")}>
+                <div class="conversation-heading group">
+                  <button
+                    type="button"
+                    class="conversation-heading-toggle me-auto min-w-0"
+                    aria-expanded={!unassignedClosed()}
+                    onClick={() => setPrefs("collapsed", "unassigned", !unassignedClosed())}
+                  >
+                    <span class="truncate">{language.t("sidebar.view.project.none")}</span>
+                    <Icon
+                      name={unassignedClosed() ? "phone-chevron-right" : "phone-chevron-down"}
+                      classList={{ "shrink-0": true, "rtl:rotate-180": unassignedClosed() }}
+                    />
+                  </button>
+                </div>
+                <Collapse class="conversation-collapse" collapsed={unassignedClosed}>
+                  <For each={unassignedKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
+                </Collapse>
+              </section>
+            </Show>
             <div class="conversation-heading group">
               <button
                 type="button"
@@ -1120,27 +1141,6 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
                 }}
               </For>
             </Collapse>
-            <Show when={unassignedKeys().length}>
-              <section aria-label={language.t("sidebar.view.project.none")}>
-                <div class="conversation-heading group">
-                  <button
-                    type="button"
-                    class="conversation-heading-toggle me-auto min-w-0"
-                    aria-expanded={!unassignedClosed()}
-                    onClick={() => setPrefs("collapsed", "unassigned", !unassignedClosed())}
-                  >
-                    <span class="truncate">{language.t("sidebar.view.project.none")}</span>
-                    <Icon
-                      name={unassignedClosed() ? "phone-chevron-right" : "phone-chevron-down"}
-                      classList={{ "shrink-0": true, "rtl:rotate-180": unassignedClosed() }}
-                    />
-                  </button>
-                </div>
-                <Collapse class="conversation-collapse" collapsed={unassignedClosed}>
-                  <For each={unassignedKeys()}>{(entryKey) => <ConversationRow entryKey={entryKey} />}</For>
-                </Collapse>
-              </section>
-            </Show>
             <Show when={state.searching}>
                 <p role="status" class="p-2 text-13-regular text-v2-text-text-muted">
                   {language.t("common.loading")}
