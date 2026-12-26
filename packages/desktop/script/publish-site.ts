@@ -45,7 +45,7 @@ try {
       await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
 
       // The site keeps only the newest package; GitHub releases below keep the history.
-      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 \( -name 'blackbean-*.exe' -o -name 'opencode-*.exe' \) ! -name ${release.installerName} -delete`}`
+      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -type f '(' -name 'blackbean-*.exe' -o -name 'opencode-*.exe' ')' ! -name ${release.installerName} -delete`}`
 
       // The relay web bundle (archive + version manifest) lands under web/, latest only, and the
       // relay's nginx static copy is replaced in place as the offline fallback.
