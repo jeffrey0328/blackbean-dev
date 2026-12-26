@@ -1,5 +1,5 @@
 import { SessionMessage } from "@opencode/schema/session-message"
-import type { SessionMessageUser } from "@opencode/client/promise"
+import type { PluginInfo, SessionMessageUser } from "@opencode/client/promise"
 import { createEffect, createSignal, onCleanup, untrack, type Accessor } from "solid-js"
 import type { PromptComment } from "./comment-note"
 import type { PromptHistoryComment } from "./history/entry"
@@ -90,6 +90,7 @@ type ComposerSubmitInput = {
   adapter: ComposerAdapter
   mode: Accessor<"normal" | "shell">
   commands: Accessor<readonly { name: string }[] | undefined>
+  bundles?: (directory: string) => Promise<readonly PluginInfo[]>
   editor: () => HTMLDivElement | undefined
   queueScroll: () => void
   addToHistory: (prompt: Prompt, mode: "normal" | "shell") => void
@@ -679,7 +680,13 @@ function dispatchPrompt(
 
   updateStatus(session, { type: "dispatched", id: value.id, working })
 
-  const sending = sendPrompt(session, value, input.adapter.controls().model.selection.trackSessionCommit, gate).then(
+  const sending = sendPrompt(
+    session,
+    value,
+    input.adapter.controls().model.selection.trackSessionCommit,
+    gate,
+    input.bundles,
+  ).then(
     () => ({ ok: true as const }),
     (error) => ({ ok: false as const, error }),
   )
@@ -937,8 +944,9 @@ function sendPrompt(
   value: ComposerSubmission,
   track: ModelSelection["trackSessionCommit"] | undefined,
   gate: Gate | undefined,
+  bundles: ComposerSubmitInput["bundles"],
 ) {
-  return inTurn(session.id, (turn) => admitPrompt(session, value, track, gate, turn))
+  return inTurn(session.id, (turn) => admitPrompt(session, value, track, gate, turn, bundles))
 }
 
 async function admitPrompt(
@@ -947,8 +955,9 @@ async function admitPrompt(
   track: ModelSelection["trackSessionCommit"] | undefined,
   gate: Gate | undefined,
   turn: Turn,
+  bundles: ComposerSubmitInput["bundles"],
 ) {
-  const request = await buildSubmissionRequest(session, value)
+  const request = await buildSubmissionRequest(session, value, bundles)
 
   // Switching agent or model reconfigures the session immediately, and with it
   // the remainder of a running turn. A steer targets that turn, so its
@@ -1012,7 +1021,11 @@ async function admitPrompt(
   session.data.session.acceptSend(session.id)
 }
 
-async function buildSubmissionRequest(session: ComposerSession, value: ComposerSubmission) {
+async function buildSubmissionRequest(
+  session: ComposerSession,
+  value: ComposerSubmission,
+  bundles?: ComposerSubmitInput["bundles"],
+) {
   const images = await Promise.all(
     value.images.map(async (attachment) => ({
       ...attachment,
@@ -1021,6 +1034,7 @@ async function buildSubmissionRequest(session: ComposerSession, value: ComposerS
   )
 
   const mentions = commentMentions(value.context)
+  const plugins = value.prompt.some((part) => part.type === "plugin") ? await bundles?.(session.directory) : undefined
 
   return buildPromptRequest({
     prompt: value.prompt,
@@ -1029,6 +1043,7 @@ async function buildSubmissionRequest(session: ComposerSession, value: ComposerS
     text: value.text,
     sessionDirectory: session.directory,
     existingMentions: mentions.length > 0 ? await existingMentions(session, mentions) : undefined,
+    plugins,
   })
 }
 

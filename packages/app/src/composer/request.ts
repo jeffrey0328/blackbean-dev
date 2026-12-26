@@ -1,6 +1,7 @@
 import { encodeFilePath, getFilename } from "@opencode/util/path"
 import { parseSessionMention } from "@opencode/util/session-mention"
 import { serializePrompt } from "./prompt-parts"
+import type { PluginInfo } from "@opencode/client/promise"
 import type { FileSelection } from "@/workspaces/files/model"
 import type {
   AgentPart,
@@ -49,6 +50,7 @@ type BuildPromptRequestInput = {
   sessionDirectory: string
   // Comment mentions that name an existing file; when given, the others stay text and are not attached.
   existingMentions?: ReadonlySet<string>
+  plugins?: readonly PluginInfo[]
 }
 
 const absolute = (directory: string, path: string) => {
@@ -135,6 +137,18 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
     name: attachment.name,
     mention: { start: attachment.start, end: attachment.end, text: attachment.content },
   }))
+
+  const selected = new Set(prompt.flatMap((part) => (part.type === "plugin" ? [part.content.slice(1)] : [])))
+
+  const bundles =
+    input.plugins?.flatMap((plugin) => {
+      if (!plugin.id || !selected.has(plugin.id) || plugin.state.status !== "active" || !plugin.experimental?.bundle)
+        return []
+
+      return [
+        `Plugin ${plugin.id}: skills ${JSON.stringify(plugin.experimental.bundle.skills)}; MCP servers ${JSON.stringify(plugin.experimental.bundle.mcps)}.`,
+      ]
+    }) ?? []
 
   const files = prompt.filter(isFileAttachment).map((attachment) => {
     const path = absolute(input.sessionDirectory, attachment.path)
@@ -223,6 +237,11 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
       ...comments.flatMap((comment) => (comment.type === "quote" ? [formatQuoteComment(comment)] : [])),
       [
         ...(text.trim() ? [text] : []),
+        ...(bundles.length
+          ? [
+              `Prefer the following selected plugins when relevant. Read their skills and use their MCP servers as needed; do not load skill content unless needed:\n${bundles.join("\n")}`,
+            ]
+          : []),
         ...attachments.map(formatAttachmentReference),
         ...comments.flatMap((comment) => {
           if (comment.type === "note") return [formatNoteComment(comment)]
