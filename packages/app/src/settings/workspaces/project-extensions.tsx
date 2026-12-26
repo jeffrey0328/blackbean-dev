@@ -407,7 +407,7 @@ export const ProjectSettingsExtensions: Component<{
 
           <Tabs.Content value="plugins">
             <InventoryReady inventory={inventory}>
-              <PortablePlugins plugins={inventory.resources().portable} />
+              <PortablePlugins plugins={inventory.resources().portable} inventory={inventory} directory={directorySDK().directory} />
             </InventoryReady>
           </Tabs.Content>
           <Tabs.Content value="mcps">

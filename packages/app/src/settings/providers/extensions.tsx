@@ -232,7 +232,7 @@ export const SettingsExtensions: Component<{
 
           <Tabs.Content value="plugins">
             <InventoryReady inventory={inventory}>
-              <PortablePlugins plugins={inventory.resources().portable} />
+              <PortablePlugins plugins={inventory.resources().portable} inventory={inventory} directory={props.directory} />
             </InventoryReady>
           </Tabs.Content>
 
