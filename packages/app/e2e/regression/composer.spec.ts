@@ -190,15 +190,12 @@ test("closing the @ menu aborts its session search", async ({ page }) => {
   }
 })
 
-test("the free usage limit opens the Go dialog once, swaps the composer for the free limit panel, and restores the prompt", async ({
-  page,
-  context,
-}) => {
+test("the free usage limit offers model selection and restores the prompt", async ({ page, context }) => {
   await page.clock.setFixedTime(T0)
   await context.route("https://**", (route) => route.fulfill({ body: "Sign in" }))
   const sessionID = "ses_free_limit"
   const model = { id: "big-pickle", providerID: "opencode" }
-  const state = { authorized: false }
+  const state = { authorized: true }
 
   const view = await openSession(page, {
     name: "FreeLimit",
@@ -213,6 +210,12 @@ test("the free usage limit opens the Go dialog once, swaps the composer for the 
             "big-pickle": {
               id: "big-pickle",
               name: "Big Pickle",
+              cost: { input: 0, output: 0 },
+              limit: { context: 200_000 },
+            },
+            "test-free": {
+              id: "test-free",
+              name: "Test Free",
               cost: { input: 0, output: 0 },
               limit: { context: 200_000 },
             },
@@ -291,92 +294,54 @@ test("the free usage limit opens the Go dialog once, swaps the composer for the 
   ])
 
   const upsell = page.getByRole("dialog", { name: "Free limit reached" })
-  await expect(upsell).toContainText("Your free messages reset at")
+  await expect(upsell).toContainText("They reset at")
+  await expect(upsell).not.toContainText("Subscribe")
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.getByText(/^You've used today's free messages\. They reset at /)).toBeVisible()
-  // With no paid provider the panel stands in for the composer until Go is connected.
-  await expect(page.locator('[data-component="session-free-limit"]')).toContainText("Free usage resets at")
-  await expect(view.editor).toHaveCount(0)
+  await expect(view.editor).toBeVisible()
   await expect(page.getByText("Free usage limit reached.")).toHaveCount(0)
 
-  // Subscribe -> OpenCode sign-in -> choosing the workspace's Go model switches the model in the current session
-  // without opening a new draft tab.
-  await upsell.getByRole("button", { name: "Subscribe", exact: true }).click()
-  const connect = page.getByRole("dialog", { name: "Connect OpenCode", exact: true })
-  await connect.getByRole("button", { name: "Sign in with OpenCode", exact: true }).click()
-  const connected = page.getByRole("dialog", { name: "Connected to OpenCode" })
-  await connected.getByRole("combobox", { name: "Search OpenCode models", exact: true }).fill("glm")
-  await connected.getByRole("option", { name: "GLM-5 Go", exact: true }).click()
+  await view.push([
+    {
+      id: "evt_free_limit_no_reset",
+      created: T0 + 3,
+      type: "session.step.failed",
+      location,
+      durable: durable(2),
+      data: {
+        sessionID,
+        assistantMessageID: "msg_free_assistant",
+        error: { type: "provider.free-limit", message: "Free usage limit reached. Switch models to keep going.", status: 429 },
+      },
+    },
+  ])
+  await expect(page.getByRole("status").filter({ hasText: "You've used today's free messages." })).toHaveText(
+    "You've used today's free messages.",
+  )
   await expect(page.getByRole("dialog")).toHaveCount(0)
-  await expectPath(page, sessionHref(sessionID))
-  await expect(page.locator("[data-titlebar-tab-slot]")).toHaveCount(1)
-  await expect(page.locator('[data-action="composer-model"]')).toContainText("GLM-5 Go")
-  await expect(view.editor).toHaveText("Refactor the parser")
 
-  // After the 24-hour window, "Don't show again" permanently suppresses the dialog across reloads, and an attachment-only draft survives.
   const day2 = T0 + 2 * 86_400_000
   await page.clock.setFixedTime(day2)
-
   await view.push([
     {
       id: "evt_free_limit_2",
-      created: day2 + 1,
-      type: "session.step.started",
-      location,
-      durable: durable(2),
-      data: { sessionID, assistantMessageID: "msg_free_assistant_2", agent: "build", model, started: day2 + 1 },
-    },
-    {
-      id: "evt_free_limit_3",
-      created: day2 + 2,
+      created: day2,
       type: "session.step.failed",
       location,
       durable: durable(3),
-      data: { sessionID, assistantMessageID: "msg_free_assistant_2", error },
+      data: { sessionID, assistantMessageID: "msg_free_assistant", error },
     },
   ])
-
-  await upsell.getByRole("button", { name: "Don't show again", exact: true }).click()
-  await expect(upsell).toHaveCount(0)
-
-  const later = T0 + 4 * 86_400_000
-  await page.clock.setFixedTime(later)
-  await page.reload()
-  await expect(view.editor).toBeVisible()
-  await view.editor.fill("")
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "diagram.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("png-bytes"),
-  })
-  await expect(
-    page.locator('[data-component="composer-attachments"]').getByRole("img", { name: "diagram.png", exact: true }),
-  ).toBeVisible()
-
-  await view.push([
-    {
-      id: "evt_free_limit_4",
-      created: later + 3,
-      type: "session.step.started",
-      location,
-      durable: durable(4),
-      data: { sessionID, assistantMessageID: "msg_free_assistant_3", agent: "build", model, started: later + 3 },
-    },
-    {
-      id: "evt_free_limit_5",
-      created: later + 4,
-      type: "session.step.failed",
-      location,
-      durable: durable(5),
-      data: { sessionID, assistantMessageID: "msg_free_assistant_3", error },
-    },
-  ])
-
-  await expect(page.getByRole("status").filter({ hasText: "You've used today's free messages." })).toBeVisible()
+  await upsell.getByRole("button", { name: "Select model", exact: true }).click()
+  const picker = page.getByRole("dialog", { name: "Select model" })
+  await picker.getByRole("option", { name: /OpenCode Anomaly/ }).click()
+  await picker.getByText("Test Free", { exact: true }).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
-  await expect(
-    page.locator('[data-component="composer-attachments"]').getByRole("img", { name: "diagram.png", exact: true }),
-  ).toBeVisible()
-  await expect(view.editor).toHaveText("")
+  await expectPath(page, sessionHref(sessionID))
+  await expect(page.locator("[data-titlebar-tab-slot]")).toHaveCount(1)
+  await expect(page.locator('[data-action="composer-model"]')).toContainText("Test Free")
+  await expect(view.editor).toHaveText("Refactor the parser")
 })
 
 for (const action of ["tray", "picker"] as const) {
@@ -1209,10 +1174,17 @@ test("shows the dropzone and attaches a dropped file", async ({ page }) => {
 test.describe("phone composer", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test("a dropped microphone leaves the partial transcript editable and cancellation leaves no trace", async ({ page }) => {
+  test("a dropped microphone leaves the partial transcript editable and cancellation leaves no trace", async ({
+    page,
+  }) => {
     const disconnect = await mockDictation(page, "dictated words")
     const prompts: unknown[] = []
-    const { editor } = await openSession(page, { name: "Dictation", onPrompt: (input) => void prompts.push(input.body) })
+
+    const { editor } = await openSession(page, {
+      name: "Dictation",
+      onPrompt: (input) => void prompts.push(input.body),
+    })
+
     const mic = page.locator('[data-action="composer-voice"]')
     const panel = page.getByRole("region", { name: "Voice input" })
 
@@ -2109,7 +2081,9 @@ test("a new question stops recording without losing the draft", async ({ page })
         sessionID: "ses_desktop_dictation",
         title: "Questions",
         metadata: { kind: "question" },
-        fields: [{ key: "q0", type: "string", title: "Continue?", options: [{ value: "yes", label: "Yes" }], custom: true }],
+        fields: [
+          { key: "q0", type: "string", title: "Continue?", options: [{ value: "yes", label: "Yes" }], custom: true },
+        ],
       },
     },
   })
@@ -2231,7 +2205,9 @@ test("the task list card shows the plan, expands, and stays once the turn ends",
     sessions: [{ id, title: "Plan the work" }],
     sessionStatus: { [id]: { type: "idle" } },
     flags: { todo: true },
-    pageMessages: () => ({ items: todoTranscript(id, ["completed", "completed", "in_progress", "pending", "pending"]) }),
+    pageMessages: () => ({
+      items: todoTranscript(id, ["completed", "completed", "in_progress", "pending", "pending"]),
+    }),
   })
 
   const pill = page.locator('[data-slot="session-todo-pill"]')
@@ -2352,7 +2328,11 @@ test("the task list stays after a new request and a newer list replaces it", asy
     pageMessages: (sessionID) =>
       sessionID === stays
         ? {
-            items: todoTranscript(stays, ["completed", "completed", "in_progress", "pending", "pending"], "Now also add a test."),
+            items: todoTranscript(
+              stays,
+              ["completed", "completed", "in_progress", "pending", "pending"],
+              "Now also add a test.",
+            ),
           }
         : {
             items: todoTranscript(
