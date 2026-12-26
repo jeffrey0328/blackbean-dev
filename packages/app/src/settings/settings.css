@@ -2486,6 +2486,34 @@
   outline-offset: -2px;
 }
 
+.settings-catalog-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.settings-catalog-entry.settings-extension-row {
+  padding-block: 0;
+
+  > button:first-child {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    align-self: stretch;
+    gap: 12px;
+    text-align: start;
+    cursor: pointer;
+    border-radius: 8px;
+    outline-offset: -2px;
+  }
+
+  > button:first-child:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
 .settings-extension-row {
   display: flex;
   min-height: 56px;

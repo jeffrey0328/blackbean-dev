@@ -664,6 +664,42 @@
     }
   }
 
+  .settings-catalog-entry,
+  .settings-catalog-detail .settings-extension-row {
+    min-height: 52px;
+    font-size: 13px;
+    line-height: var(--line-height-base);
+    border-block-end: 1px solid var(--bean-border);
+  }
+
+  .settings-catalog-detail {
+    font-size: 13px;
+    line-height: var(--line-height-base);
+
+    .settings-extension-row {
+      padding-block: 10px;
+    }
+
+    .settings-extension-name {
+      font-size: inherit;
+      font-weight: 400;
+    }
+
+    .settings-back {
+      color: var(--bean-faded);
+    }
+
+    .settings-back:hover {
+      background: var(--bean-highlight);
+      color: var(--bean-ink);
+    }
+
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
   .bean-projects .settings-section {
     gap: 0;
 
