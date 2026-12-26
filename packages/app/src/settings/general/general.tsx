@@ -25,6 +25,7 @@ import { createOptimisticSetting, createServerShellController, type ShellSetting
 import { useSettingsSurface } from "@/settings/surface"
 import { NavigationSettingsSection } from "@/shell/navigation/settings-page"
 import { InterfaceModeSetting } from "./interface-mode"
+import { SettingsExperimental } from "@/settings/experimental/experimental"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { useServerCtx } from "@/runtime/server/runtime"
 import { formatServerError } from "@/runtime/server/errors"
@@ -549,6 +550,7 @@ export const SettingsGeneral: Component = () => {
             </SettingsRow>
           </SettingsList>
         </section>
+        <SettingsExperimental embedded />
         <PluginSettingsSections page="general" />
       </div>
     )

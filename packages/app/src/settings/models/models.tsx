@@ -1,8 +1,4 @@
-import { Button } from "@opencode/ui/button"
-import { useDialog } from "@opencode/ui/context/dialog"
 import { useFilteredList } from "@opencode/ui/hooks"
-import { Icon } from "@opencode/ui/icon"
-import { Slash } from "@opencode/ui/slash"
 import { Switch } from "@opencode/ui/switch"
 import {
   batch,
@@ -21,16 +17,12 @@ import { Schema } from "effect"
 import { Persistence } from "@/runtime/persistence/schema"
 import { useLanguage } from "@/runtime/i18n/language"
 import { isFreeModel, useModels } from "@/providers/models/models"
-import { useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { popularProviders } from "@/providers/catalog/providers"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
-import { SettingsServerDataScope } from "@/settings/server-scope"
 import { CONSOLE_GROUP_KEY, consoleModelGroup, ProviderModelSections } from "@/providers/models/provider-group"
-import { DialogSelectModel } from "@/providers/models/select-dialog"
-import { LocationProvider } from "@/workspaces/location"
 import { SettingsSearchEmpty } from "@/settings/search-empty"
 import { SettingsSearchField } from "@/settings/search-field"
 import { settingsScroller } from "@/settings/scroller"
@@ -41,7 +33,8 @@ import {
   type ModelsRevealEvent,
 } from "./machine"
 import { createModelPaint, modelPaintKey } from "@/providers/models/paint"
-import { createTitleModelController, createTitleModelSelection, parseTitleModelRef } from "./title-model"
+
+import { TitleModelSetting } from "./title-model-setting"
 
 import "@/settings/settings.css"
 
@@ -60,40 +53,9 @@ export const SettingsModels: Component<{
   onConsumeTarget?: () => void
   headerAction?: JSX.Element
 }> = (props) => {
-  const dialog = useDialog()
   const language = useLanguage()
   const models = useModels()
-  const server = useServer()
   const serverSdk = useServerSDK()
-  const titleModel = createTitleModelController()
-  const titleModelSelection = createTitleModelSelection(models, titleModel)
-
-  const parsedTitleModel = createMemo(() => parseTitleModelRef(titleModel.current()))
-
-  const selectedTitleModel = createMemo(() => {
-    const ref = parsedTitleModel()
-
-    return ref ? models.find({ providerID: ref.providerID, modelID: ref.modelID }) : undefined
-  })
-
-  const titleModelLabel = createMemo(() => {
-    const raw = titleModel.current()
-
-    if (!raw) return language.t("settings.models.titleModel.automatic")
-    const item = selectedTitleModel()
-
-    return item ? item.name : raw
-  })
-
-  const openTitleModelPicker = () => {
-    void dialog.show(() => (
-      <SettingsServerDataScope server={server.conn} directory={props.directory}>
-        <LocationProvider directory={props.directory ?? ""}>
-          <DialogSelectModel model={titleModelSelection} selectVariant />
-        </LocationProvider>
-      </SettingsServerDataScope>
-    ))
-  }
 
   const [store, setStore] = persisted(
     Persist.serverGlobal(serverSdk.scope, "settings-v2.models.providers"),
@@ -279,42 +241,7 @@ export const SettingsModels: Component<{
       >
         <section class="settings-section settings-models-preferences">
           <SettingsList>
-            <SettingsRow
-              title={language.t("settings.models.titleModel.title")}
-              description={language.t("settings.models.titleModel.description")}
-            >
-              <div class="settings-models-title-control">
-                <Show when={titleModel.current()}>
-                  <Button size="normal" variant="ghost-muted" onClick={() => titleModel.select("")}>
-                    {language.t("common.reset")}
-                  </Button>
-                </Show>
-                <Button
-                  data-action="settings-title-model"
-                  size="normal"
-                  variant="ghost-muted"
-                  aria-label={language.t("settings.models.titleModel.title")}
-                  onClick={openTitleModelPicker}
-                >
-                  <span class="flex min-w-0 items-center whitespace-nowrap leading-4">
-                    <Show when={selectedTitleModel()}>
-                      {(item) => (
-                        <>
-                          <bdi class="min-w-0 shrink-[2] truncate text-v2-text-text-faint">{item().provider.name}</bdi>
-                          <Slash />
-                          <span class="sr-only">{" / "}</span>
-                        </>
-                      )}
-                    </Show>
-                    <bdi class="min-w-0 truncate">{titleModelLabel()}</bdi>
-                  </span>
-                  <Show when={selectedTitleModel() && parsedTitleModel()?.variant}>
-                    {(variant) => <span class="text-v2-text-text-faint capitalize">{variant()}</span>}
-                  </Show>
-                  <Icon name="chevron-down" />
-                </Button>
-              </div>
-            </SettingsRow>
+            <TitleModelSetting directory={props.directory} />
           </SettingsList>
         </section>
         <Show

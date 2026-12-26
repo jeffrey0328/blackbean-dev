@@ -177,7 +177,9 @@ export function SettingsScreen() {
     if (surface.desktop()) {
       if (view.type === "root" && view.tab === "models") return surface.replace({ ...view, tab: "providers" })
 
-      if (view.tab === "workspaces" || view.tab === "experimental")
+      if (view.tab === "experimental") return surface.replace({ ...view, tab: "general" })
+
+      if (view.tab === "workspaces")
         return surface.replace({ ...view, tab: "general", target: undefined })
     }
 
@@ -377,9 +379,11 @@ function RootSettings(props: { project?: LocalProject }) {
         <SettingsKeybinds active={surface.view().tab === "shortcuts"} />
       </SettingsPanel>
       <PluginSettingsPages />
-      <SettingsPanel value="experimental">
-        <SettingsExperimental />
-      </SettingsPanel>
+      <Show when={!surface.desktop()}>
+        <SettingsPanel value="experimental">
+          <SettingsExperimental />
+        </SettingsPanel>
+      </Show>
       <SettingsPanel value="about" class="settings-about">
         <SettingsAbout active={surface.view().tab === "about"} desktop={surface.desktop()} />
       </SettingsPanel>
@@ -389,7 +393,7 @@ function RootSettings(props: { project?: LocalProject }) {
         fallback={
           <Show when={surface.server()}>
             {(entry) => (
-              <For each={surface.desktop() ? [...serverTabs, { value: "archives" as const }, { value: "interfacePages" as const }] : serverTabs}>
+              <For each={surface.desktop() ? [...serverTabs.filter((item) => item.value !== "models"), { value: "archives" as const }, { value: "interfacePages" as const }] : serverTabs}>
                 {(item) => (
                   <SettingsPanel value={item.value}>
                     <SettingsServerUnavailable
@@ -425,6 +429,7 @@ function RootSettings(props: { project?: LocalProject }) {
               />
               </Show>
             </SettingsPanel>
+            <Show when={!surface.desktop()}>
             <SettingsPanel value="models">
               <SettingsModels
                 active={surface.view().tab === "models"}
@@ -434,6 +439,7 @@ function RootSettings(props: { project?: LocalProject }) {
                 onConsumeTarget={() => setState("modelProvider", undefined)}
               />
             </SettingsPanel>
+            </Show>
             <SettingsPanel value="extensions">
               <SettingsExtensions
                 customize={surface.desktop()}
