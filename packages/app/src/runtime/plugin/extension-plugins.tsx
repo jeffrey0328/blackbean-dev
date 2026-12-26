@@ -1,6 +1,6 @@
 import type { PluginInfo } from "@opencode/client"
 import { Predicate } from "effect"
-import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js"
+import { createMemo, createSignal, createUniqueId, For, Show, type JSX } from "solid-js"
 import { Badge } from "@opencode/ui/badge"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
@@ -23,7 +23,7 @@ export type ExtensionPluginUpdates = {
 }
 
 /**
- * The plugins a server lists, for the Plugins tab of Extensions. Only the desktop app's own server (`own`) runs its
+ * Only the desktop app's own server (`own`) runs its
  * plugins' GUIs in this window, so only its rows add the window's controls; other servers and the web list names.
  * Any server's package plugins can be updated.
  */
@@ -64,6 +64,25 @@ export function ExtensionPlugins(props: {
  * server list does not name. Built-ins always run and stay hidden unless they failed, which only this list reports.
  */
 function OwnServerPlugins(props: { plugins: readonly PluginInfo[]; updates?: ExtensionPluginUpdates }) {
+  const language = useLanguage()
+  const desktop = createDesktopPluginRows(props)
+
+  return (
+    <>
+      <SettingsList variant="catalog">
+        <For each={props.plugins}>{(plugin) => desktop.row({ id: plugin.id, name: pluginLabel(plugin), plugin })}</For>
+        <For each={desktop.unnamed()}>{(id) => desktop.row({ id, name: id })}</For>
+        <For each={desktop.failedBuiltins()}>{(id) => desktop.row({ id, name: id, builtin: true })}</For>
+      </SettingsList>
+      <Show when={desktop.installed()}>
+        <p class="text-11-regular text-v2-text-text-muted">{language.t("settings.plugins.parts.note")}</p>
+      </Show>
+    </>
+  )
+}
+
+/** The catalog and the desktop host share a single row for a server extension with a GUI. */
+export function createDesktopPluginRows(props: { plugins: readonly PluginInfo[]; updates?: ExtensionPluginUpdates }) {
   const language = useLanguage()
   const host = usePluginHost()
   const bridge = usePlatform().plugins
@@ -149,7 +168,13 @@ function OwnServerPlugins(props: { plugins: readonly PluginInfo[]; updates?: Ext
     run(bridge?.manager.reload(id))
   }
 
-  const row = (input: { id: string | undefined; name: string; builtin?: boolean; plugin?: PluginInfo }) => {
+  const row = (input: {
+    id: string | undefined
+    name: string
+    builtin?: boolean
+    plugin?: PluginInfo
+    toggle?: JSX.Element
+  }) => {
     const state = () => (input.builtin ? "loaded" : kind(input.id))
     const part = input.builtin ? "builtin" : "config"
     const live = () => (state() === "loaded" ? input.id : undefined)
@@ -211,33 +236,30 @@ function OwnServerPlugins(props: { plugins: readonly PluginInfo[]; updates?: Ext
               </Button>
               {/* A built-in always runs; it keeps the switch's width, so every Reload lines up. */}
               <Show when={!input.builtin} fallback={<span class="w-6 shrink-0" aria-hidden="true" />}>
-                <Switch hideLabel checked={itemOf(id(), part)?.enabled ?? true} onChange={(next) => toggle(id(), next)}>
-                  {id()}
+                <Switch
+                  hideLabel={!input.toggle}
+                  checked={itemOf(id(), part)?.enabled ?? true}
+                  onChange={(next) => toggle(id(), next)}
+                >
+                  <Show when={input.toggle} fallback={id()}>
+                    {language.t("settings.capabilities.interface")}
+                    <span class="sr-only">{id()}</span>
+                  </Show>
                 </Switch>
               </Show>
             </div>
           )}
         </Show>
+        {input.toggle}
       </div>
     )
   }
 
-  return (
-    <>
-      <SettingsList variant="catalog">
-        <For each={props.plugins}>{(plugin) => row({ id: plugin.id, name: pluginLabel(plugin), plugin })}</For>
-        <For each={unnamed()}>{(id) => row({ id, name: id })}</For>
-        <For each={failedBuiltins()}>{(id) => row({ id, name: id, builtin: true })}</For>
-      </SettingsList>
-      <Show when={host.installed().some((item) => !item.builtin)}>
-        <p class="text-11-regular text-v2-text-text-muted">{language.t("settings.plugins.parts.note")}</p>
-      </Show>
-    </>
-  )
+  return { row, unnamed, failedBuiltins, kind, installed: () => host.installed().some((item) => !item.builtin) }
 }
 
 /** Update for a package plugin with a newer version, or the update in progress; nothing otherwise. */
-function PluginUpdateButton(props: { plugin: PluginInfo; updates?: ExtensionPluginUpdates }) {
+export function PluginUpdateButton(props: { plugin: PluginInfo; updates?: ExtensionPluginUpdates }) {
   const language = useLanguage()
 
   const view = createMemo(() => {

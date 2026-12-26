@@ -4,6 +4,7 @@ import type { ModelSelection } from "@/providers/models/selection"
 import { PROMPT_GATE_TIMEOUT_MS, settlePromptGates } from "@/runtime/plugin/prompt-gate"
 import type { SessionMessageHandoff } from "@/session/handoff"
 import { Skill } from "@opencode/schema/skill"
+import { Plugin } from "@opencode/schema/plugin"
 import { createRoot } from "solid-js"
 import type {
   ActiveComposerAdapter,
@@ -96,10 +97,12 @@ function submitInput(
     remove() {},
     restore() {},
   },
+  bundles?: Parameters<typeof createComposerSubmit>[0]["bundles"],
 ) {
   return createComposerSubmit({
     adapter,
     ready,
+    bundles,
     mode: () => mode,
     commands,
     clientCommand,
@@ -227,6 +230,60 @@ function text(state: ComposerStateTarget) {
 }
 
 describe("Composer submission", () => {
+  test("sends selected plugin capabilities without exposing them in display text", async () => {
+    const calls: string[] = []
+    const received = Promise.withResolvers<Parameters<ComposerSession["data"]["session"]["prompt"]>[0]>()
+    const state = createMemoryComposerState({ prompt: "" }).capture()
+
+    state.set([{ type: "plugin", content: "@tools", start: 0, end: 6 }], 6)
+
+    const target = session({ calls, prompt: async (value) => received.resolve(value) })
+    const bundle = { skills: ["research"], mcps: ["search"], hooks: [], files: ["secret full skill content"] }
+
+    const submit = submitInput(
+      active(state, target),
+      undefined,
+      "normal",
+      undefined,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async (directory) => {
+        expect(directory).toBe("C:/repo")
+
+        return [
+          {
+            id: Plugin.ID.make("tools"),
+            source: { type: "local", path: "/tools" },
+            features: {},
+            state: { status: "active" },
+            experimental: { bundle },
+          },
+          {
+            id: Plugin.ID.make("other"),
+            source: { type: "local", path: "/other" },
+            features: {},
+            state: { status: "active" },
+            experimental: { bundle: { ...bundle, skills: ["other-skill"] } },
+          },
+        ]
+      },
+    )
+
+    await submit.submit(new Event("submit"))
+
+    const request = await received.promise
+
+    expect(request.text).toContain("research")
+    expect(request.text).toContain("search")
+    expect(request.text).toContain("as needed")
+    expect(request.text).not.toContain("secret full skill content")
+    expect(request.text).not.toContain("other-skill")
+    expect(request.metadata?.displayText).toBe("@tools")
+  })
+
   test("retains the submitting session before waiting for server admission", async () => {
     const calls: string[] = []
 

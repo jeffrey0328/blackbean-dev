@@ -23,6 +23,8 @@ import { Global } from "@opencode/util/global"
 import { Location } from "@opencode/core/location"
 import { FileAccess } from "@opencode/core/file-access"
 import { Flag } from "@opencode/core/flag"
+import { Form } from "@opencode/core/form"
+import { DangerConfirmPlugin } from "@opencode/core/plugin/danger-confirm"
 import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { Model } from "@opencode/core/model"
 import { Provider } from "@opencode/core/provider"
@@ -148,6 +150,7 @@ const shellPluginSupervisor = makeLocationNode({
     Config.node,
     Environment.node,
     FileAccess.node,
+    Form.node,
     Flag.node,
     Permission.node,
     Session.node,
@@ -309,6 +312,61 @@ const withSession = <A, E, R>(directory: string, body: (registry: Tool.Interface
       return yield* body(registry)
     }).pipe(Effect.provide(locationLayer), Effect.ensuring(locations.invalidate(location)))
   })
+
+describe("danger confirmation", () => {
+  it.live("gates real shell execution even when permission allows it, and disposal restores normal execution", () =>
+    Effect.scoped(Effect.gen(function* () {
+      const dir = yield* tmpdirScoped()
+      yield* withSession(dir.path, (registry) =>
+        Effect.gen(function* () {
+          const hooks = yield* PluginHooks.Service
+          const forms = yield* Form.Service
+          const target = path.join(dir.path, "victim")
+          const command = isWindows ? `Remove-Item -LiteralPath '${target}'` : `rm '${target}'`
+          let answer: Form.TerminalState = { status: "cancelled" }
+          let prompts = 0
+          const interactive = Form.Service.of({
+            ...forms,
+            ask: () => Effect.sync(() => {
+              prompts++
+              return answer
+            }),
+          })
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* registerToolPlugin(
+                DangerConfirmPlugin.Plugin,
+                {},
+                (name, callback) => hooks.register("tool", name, callback),
+              ).pipe(Effect.provideService(Form.Service, interactive))
+              const safe = yield* executeTool(registry, call({ command: "echo rm" }))
+              expect(safe.status).toBe("completed")
+              expect(prompts).toBe(0)
+              yield* Effect.promise(() => Bun.write(target, "test"))
+              const rejected = yield* executeTool(registry, call({ command }))
+              expect(rejected.status).toBe("error")
+              expect(yield* Effect.promise(() => Bun.file(target).exists())).toBe(true)
+              answer = { status: "answered", answer: { q0: "拒绝" } }
+              const denied = yield* executeTool(registry, call({ command }))
+              expect(denied.status).toBe("error")
+              expect(yield* Effect.promise(() => Bun.file(target).exists())).toBe(true)
+              answer = { status: "answered", answer: { q0: "确认执行" } }
+              const allowed = yield* executeTool(registry, call({ command }))
+              expect(allowed.status).toBe("completed")
+              expect(yield* Effect.promise(() => Bun.file(target).exists())).toBe(false)
+              expect(prompts).toBe(3)
+            }),
+          )
+          yield* Effect.promise(() => Bun.write(target, "test"))
+          const unguarded = yield* executeTool(registry, call({ command }))
+          expect(unguarded.status).toBe("completed")
+          expect(yield* Effect.promise(() => Bun.file(target).exists())).toBe(false)
+          expect(prompts).toBe(3)
+        }),
+      )
+    })),
+  )
+})
 
 // Runs a full Code Mode script as a job, as a session drain does, so the script's own timeout and background apply.
 const runScript = (

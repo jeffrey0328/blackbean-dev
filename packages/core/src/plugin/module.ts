@@ -137,15 +137,29 @@ const load = Effect.fn("PluginModule.load")(function* (
     const skills = yield* Effect.promise(() => PluginPortable.skills(operation.target))
     const hooks = yield* Effect.promise(() => PluginPortableHooks.config(operation.target))
     const servers = yield* Effect.promise(() => PluginPortableMcp.servers(operation.target))
+    const files = yield* Effect.promise(() => PluginPortable.files(operation.target))
     return {
       id: portable.name,
       features: {},
+      experimental: {
+        bundle: {
+          skills: skills.map((skill) => skill.name),
+          mcps: Object.keys(servers),
+          hooks: hooks.map(({ event, matcher, command }) => ({
+            event,
+            ...(matcher === undefined ? {} : { matcher }),
+            command,
+          })),
+          files,
+        },
+      },
       revision: JSON.stringify([
         operation,
         portable,
         skills.map((skill) => ({ id: skill.id, description: skill.description, content: skill.content })),
         servers,
         hooks,
+        files,
       ]),
       source: source(operation.target),
       effect: (host) =>

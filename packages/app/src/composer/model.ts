@@ -317,6 +317,11 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     adapter,
     mode,
     commands: () => data.location.command.list({ directory: sdk().directory }),
+    bundles: async (directory) => {
+      const result = await serverSDK.api.plugin.list({ location: { directory } })
+
+      return result.data
+    },
     editor: () => editor,
     queueScroll: () => requestAnimationFrame(() => editor?.scrollIntoView({ block: "nearest" })),
     addToHistory: (value, mode) => controller.addHistory(value, mode),
@@ -649,7 +654,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       const result = await serverSDK.api.plugin.list({ location: { directory } }, { signal })
 
       return result.data.flatMap((plugin) =>
-        plugin.id && plugin.state.status === "active" && plugin.source.type !== "builtin" ? [plugin.id] : [],
+        plugin.id && plugin.state.status === "active" && plugin.experimental?.bundle ? [plugin.id] : [],
       )
     },
   })
@@ -660,12 +665,6 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     if (controller.state.popover.type !== "context") return []
     const current = pluginList.view()
     const ids = new Set<string>(current.status === "ready" ? current.value : [])
-
-    if (server.isLocal) {
-      for (const item of host.installed()) {
-        if (!item.builtin && host.status(item.id) === "active") ids.add(item.id)
-      }
-    }
 
     return Array.from(ids, (id) => ({
       id: `plugin:${id}`,

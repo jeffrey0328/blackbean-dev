@@ -2,17 +2,7 @@ import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { Switch } from "@opencode/ui/switch"
 import { Tabs } from "@opencode/ui/tabs"
-import {
-  type Component,
-  For,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  onCleanup,
-  type JSX,
-  untrack,
-} from "solid-js"
+import { type Component, For, Show, createMemo, createSignal, onCleanup, type JSX, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useMcpController } from "@/providers/connect/mcp"
 import { mcpRowView } from "@/providers/connect/mcp-machine"
@@ -21,6 +11,8 @@ import { useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { usePlatform } from "@/runtime/platform/platform"
+import { PortablePlugins } from "@/runtime/plugin/portable-plugins"
+import { createPluginInventory, InventoryReady } from "@/settings/providers/plugin-inventory"
 import { ConsoleName, ConsoleReplaced, createConsoleSources } from "@/settings/providers/console-link"
 import { ProjectFolderMissing } from "./project-folder-missing"
 import { configuredLanguageServers } from "./project-lsp"
@@ -136,10 +128,7 @@ const SharedSection: Component<{
           onClick={() => setOpen((value) => !value)}
         >
           <span class="settings-models-group-chevron">
-            <Icon
-              name="fill-triangle-down"
-              classList={{ "project-settings-shared-chevron": true, open: open() }}
-            />
+            <Icon name="fill-triangle-down" classList={{ "project-settings-shared-chevron": true, open: open() }} />
           </span>
           <span class="project-settings-shared-label">
             <span class="settings-models-group-title">{language.t("project.settings.extensions.shared")}</span>
@@ -248,10 +237,9 @@ export const ProjectLanguageServers: Component = () => {
 
 export const ProjectSettingsExtensions: Component<{
   subtab?: "mcps" | "plugins" | "skills" | "lsps"
-  onSubtab: (value: "mcps" | "skills" | "lsps") => void
+  onSubtab: (value: "mcps" | "plugins" | "skills" | "lsps") => void
 }> = (props) => {
   const language = useLanguage()
-  const serverSDK = useServerSDK()
   const directorySDK = useWorkspaceLocation()
   const data = useData()
   const mcp = useMcpController(() => directorySDK().directory)
@@ -260,19 +248,12 @@ export const ProjectSettingsExtensions: Component<{
 
   const sources = createConsoleSources(() => directorySDK().directory)
 
-  createEffect(() => {
-    if (serverSDK.connection.status() !== "connected") return
-    const ref = { directory: directorySDK().directory }
-    void Promise.all([
-      data.location.mcp.server.sync(),
-      data.location.skill.sync(),
-      data.location.mcp.server.sync(ref),
-      data.location.skill.sync(ref),
-    ]).catch(() => undefined)
-  })
+  const inventory = createPluginInventory({ project: () => directorySDK().directory })
 
   const globalMcpNames = createMemo(() =>
-    [...new Set((data.location.mcp.server.list() ?? []).map((server) => server.name))].sort(),
+    [...new Set((data.location.mcp.server.list() ?? []).map((server) => server.name))]
+      .filter((name) => !inventory.resources().mcps.has(name))
+      .sort(),
   )
 
   const projectMcpNames = createMemo(() => {
@@ -280,7 +261,7 @@ export const ProjectSettingsExtensions: Component<{
 
     return (data.location.mcp.server.list({ directory: directorySDK().directory }) ?? [])
       .map((server) => server.name)
-      .filter((name) => !shared.has(name))
+      .filter((name) => !shared.has(name) && !inventory.resources().mcps.has(name))
       .sort()
   })
 
@@ -296,13 +277,13 @@ export const ProjectSettingsExtensions: Component<{
     return server?.status.status === "needs_auth" && !!server.integrationID
   }
 
-  const serverSkills = createMemo(() => data.location.skill.list() ?? [])
+  const serverSkills = createMemo(() => (data.location.skill.list() ?? []).filter(inventory.resources().standalone))
 
   const projectSkills = createMemo(() => {
     const shared = new Set(serverSkills().map(skillKey))
 
     return (data.location.skill.list({ directory: directorySDK().directory }) ?? []).filter(
-      (item) => !shared.has(skillKey(item)),
+      (item) => !shared.has(skillKey(item)) && inventory.resources().standalone(item),
     )
   })
 
@@ -403,62 +384,78 @@ export const ProjectSettingsExtensions: Component<{
         <ProjectFolderMissing />
         <Tabs
           variant="pill"
-          value={props.subtab === "skills" || props.subtab === "lsps" ? props.subtab : "mcps"}
+          value={props.subtab ?? "mcps"}
           onChange={(value) => {
-            if (value === "mcps" || value === "skills" || value === "lsps") props.onSubtab(value)
+            if (
+              value === "mcps" ||
+              value === "skills" ||
+              value === "lsps" ||
+              value === "plugins"
+            )
+              props.onSubtab(value)
           }}
           class="project-settings-extension-tabs settings-subtabs"
         >
           <Tabs.List>
             <Tabs.Trigger value="mcps">{language.t("settings.extensions.tab.mcps")}</Tabs.Trigger>
+            <Tabs.Trigger value="plugins">{language.t("settings.extensions.tab.plugins")}</Tabs.Trigger>
             <Tabs.Trigger value="skills">{language.t("settings.extensions.tab.skills")}</Tabs.Trigger>
             <Tabs.Trigger value="lsps">{language.t("project.settings.extensions.tab.lsps")}</Tabs.Trigger>
           </Tabs.List>
 
+          <Tabs.Content value="plugins">
+            <InventoryReady inventory={inventory}>
+              <PortablePlugins plugins={inventory.resources().portable} />
+            </InventoryReady>
+          </Tabs.Content>
           <Tabs.Content value="mcps">
-            <div class="project-settings-extension-section">
-              <ProjectSectionHeader
-                kind="mcps"
-                empty={projectMcpNames().length === 0}
-                action={<span>{language.t("settings.extensions.manageConfig")}</span>}
-              />
-              <Show when={projectMcpNames().length > 0}>
-                <ExtensionCard>{mcpRows(projectMcpNames())}</ExtensionCard>
-              </Show>
-              <SharedSection count={globalMcpNames().length}>{mcpRows(globalMcpNames())}</SharedSection>
-              <Show when={sources.view().status === "error"}>
-                <ExtensionLoadFailed
-                  message={language.t("settings.extensions.sources.loadFailed")}
-                  retry={language.t("common.retry")}
-                  onRetry={sources.retry}
+            <InventoryReady inventory={inventory} resource="mcps">
+              <div class="project-settings-extension-section">
+                <ProjectSectionHeader
+                  kind="mcps"
+                  empty={projectMcpNames().length === 0}
+                  action={<span>{language.t("settings.extensions.manageConfig")}</span>}
                 />
-              </Show>
-            </div>
+                <Show when={projectMcpNames().length > 0}>
+                  <ExtensionCard>{mcpRows(projectMcpNames())}</ExtensionCard>
+                </Show>
+                <SharedSection count={globalMcpNames().length}>{mcpRows(globalMcpNames())}</SharedSection>
+                <Show when={sources.view().status === "error"}>
+                  <ExtensionLoadFailed
+                    message={language.t("settings.extensions.sources.loadFailed")}
+                    retry={language.t("common.retry")}
+                    onRetry={sources.retry}
+                  />
+                </Show>
+              </div>
+            </InventoryReady>
           </Tabs.Content>
 
           <Tabs.Content value="skills">
-            <div class="project-settings-extension-section">
-              <ProjectSectionHeader
-                kind="skills"
-                empty={projectSkills().length === 0}
-                action={
-                  <ExternalLink class="settings-extension-link" href="https://opencode.ai/docs/skills">
-                    {language.t("settings.extensions.addSkills")}
-                  </ExternalLink>
-                }
-              />
-              <Show when={projectSkills().length > 0}>
-                <ExtensionCard>{skillRows(projectSkills())}</ExtensionCard>
-              </Show>
-              <SharedSection count={serverSkills().length}>{skillRows(serverSkills())}</SharedSection>
-              <Show when={sources.view().status === "error"}>
-                <ExtensionLoadFailed
-                  message={language.t("settings.extensions.sources.loadFailed")}
-                  retry={language.t("common.retry")}
-                  onRetry={sources.retry}
+            <InventoryReady inventory={inventory} resource="skills">
+              <div class="project-settings-extension-section">
+                <ProjectSectionHeader
+                  kind="skills"
+                  empty={projectSkills().length === 0}
+                  action={
+                    <ExternalLink class="settings-extension-link" href="https://opencode.ai/docs/skills">
+                      {language.t("settings.extensions.addSkills")}
+                    </ExternalLink>
+                  }
                 />
-              </Show>
-            </div>
+                <Show when={projectSkills().length > 0}>
+                  <ExtensionCard>{skillRows(projectSkills())}</ExtensionCard>
+                </Show>
+                <SharedSection count={serverSkills().length}>{skillRows(serverSkills())}</SharedSection>
+                <Show when={sources.view().status === "error"}>
+                  <ExtensionLoadFailed
+                    message={language.t("settings.extensions.sources.loadFailed")}
+                    retry={language.t("common.retry")}
+                    onRetry={sources.retry}
+                  />
+                </Show>
+              </div>
+            </InventoryReady>
           </Tabs.Content>
           <Tabs.Content value="lsps">
             <ProjectLanguageServers />

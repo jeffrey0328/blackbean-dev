@@ -18,7 +18,16 @@ export const NoProject = Schema.Struct({
 }).annotate({ identifier: "ConfigExperimental.NoProject" })
 export type NoProject = typeof NoProject.Type
 
+export const Extension = Schema.Struct({
+  enabled: Schema.Boolean.pipe(optional),
+  url: Schema.String.pipe(optional),
+}).annotate({ identifier: "ConfigExperimental.Extension" })
+export interface Extension extends Schema.Schema.Type<typeof Extension> {}
+
 export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
+  extensions: Schema.Record(Schema.String, Extension).pipe(optional).annotate({
+    description: "User-global code extension settings. Project and remote configuration cannot set these values.",
+  }),
   no_project: NoProject.pipe(optional).annotate({ description: "Where conversations with no project are kept." }),
   model_list: ConfigProvider.ModelList.pipe(optional),
   connection_models: Schema.Record(

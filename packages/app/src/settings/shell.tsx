@@ -33,6 +33,8 @@ import { SettingsWorkspaces } from "./workspaces/workspaces"
 import { useWorkspacesPrefetch } from "./workspaces/queries"
 import { SettingsProjects } from "./workspaces/projects"
 import { SettingsExtensions } from "./providers/extensions"
+import { ExtensionCapabilities } from "./providers/capabilities"
+import { createPluginInventory, InventoryReady } from "./providers/plugin-inventory"
 import { SettingsAbout } from "./about/about"
 import { SettingsServerDataScope } from "./server-scope"
 import { SettingsNavigation, SettingsPanel, type SettingsNavGroup } from "./navigation"
@@ -57,7 +59,8 @@ const rootClientTabs = [
 const serverTabs = [
   { value: "providers", icon: pageIcons.providers, label: "settings.providers.title" },
   { value: "models", icon: pageIcons.models, label: "settings.models.title" },
-  { value: "extensions", icon: pageIcons.extensions, label: "settings.tab.extensions" },
+  { value: "extensions", icon: pageIcons.extensions, label: "settings.desktop.customize" },
+  { value: "capabilities", icon: pageIcons.capabilities, label: "settings.capabilities.tab" },
   { value: "projects", icon: pageIcons.projects, label: "settings.tab.projects" },
   { value: "workspaces", icon: pageIcons.workspaces, label: "settings.tab.workspaces" },
 ] as const
@@ -68,7 +71,8 @@ const serverPages = {
   interfacePages: { title: pageLabels.interfacePages, description: "settings.extensions.description" },
   providers: { title: "settings.providers.title", description: "settings.providers.description" },
   models: { title: "settings.models.title", description: "settings.models.description" },
-  extensions: { title: "settings.tab.extensions", description: "settings.extensions.description" },
+  extensions: { title: "settings.desktop.customize", description: undefined },
+  capabilities: { title: "settings.capabilities.tab", description: "settings.extensions.description" },
   projects: { title: "settings.projects.title", description: "settings.projects.description" },
   workspaces: { title: "settings.tab.workspaces", description: "settings.workspaces.description" },
 } as const
@@ -96,6 +100,8 @@ export function SettingsDialog() {
     if (tab === "servers") return language.t("settings.desktop.computers")
 
     if (tab === "extensions") return language.t("settings.desktop.customize")
+
+    if (tab === "capabilities") return language.t("settings.capabilities.tab")
 
     return surface.plugins.pages().find((item) => item.value.id === tab)?.value.title ?? language.t("settings.phone.title")
   }
@@ -296,6 +302,7 @@ function RootSettings(props: { project?: LocalProject }) {
       if (standalone()) {
         const pages: SettingsNavGroup["items"] = [
           { value: "extensions", icon: pageIcons.extensions, label: language.t("settings.desktop.customize") },
+          { value: "capabilities", icon: pageIcons.capabilities, label: language.t("settings.capabilities.tab") },
           { value: "servers", icon: "monitor", label: language.t("settings.desktop.computers") },
           ...pluginTabs((page) => page.id === "pairing"),
         ]
@@ -413,7 +420,7 @@ function RootSettings(props: { project?: LocalProject }) {
                     <SettingsServerUnavailable
                       entry={entry()}
                       title={language.t(serverPages[item.value].title)}
-                      description={language.t(serverPages[item.value].description)}
+                      description={serverPages[item.value].description ? language.t(serverPages[item.value].description!) : ""}
                       headerAction={<SettingsServerSwitcher />}
                       onManage={() => surface.openServers(entry().key)}
                       onServerChange={selectServer}
@@ -463,6 +470,9 @@ function RootSettings(props: { project?: LocalProject }) {
                 onSubtab={(value) => surface.subtab(value)}
               />
             </SettingsPanel>
+            <SettingsPanel value="capabilities">
+              <SettingsCapabilities />
+            </SettingsPanel>
             <SettingsPanel value="projects">
               <Show when={props.project} keyed fallback={
               <SettingsProjects
@@ -510,6 +520,27 @@ function RootSettings(props: { project?: LocalProject }) {
         </Show>
       </SettingsPanel>
     </SettingsNavigation>
+  )
+}
+
+function SettingsCapabilities() {
+  const language = useLanguage()
+  const inventory = createPluginInventory({})
+
+  return (
+    <>
+      <div class="settings-tab-header">
+        <div class="settings-tab-header-row">
+          <h2 class="settings-tab-title">{language.t("settings.capabilities.tab")}</h2>
+          <div class="settings-tab-header-actions"><SettingsServerSwitcher /></div>
+        </div>
+      </div>
+      <div class="settings-tab-body">
+        <InventoryReady inventory={inventory}>
+          <ExtensionCapabilities inventory={inventory} />
+        </InventoryReady>
+      </div>
+    </>
   )
 }
 

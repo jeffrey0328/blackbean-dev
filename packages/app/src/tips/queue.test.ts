@@ -33,6 +33,12 @@ test("handling starts a full day's wait and permanently skips that id", () => {
   expect(selectTip([first], handled, 365 * 24 * hours)).toBeUndefined()
 })
 
+test("a removed current tip does not return and the next eligible tip respects the interval", () => {
+  const previous = { ...fresh, current: "hex", shownAt: hours }
+  expect(selectTip([first], previous, 25 * hours - 1)).toBeUndefined()
+  expect(selectTip([first], previous, 25 * hours)).toBe(first)
+})
+
 test("promo starts inclusively, expires even while shown, and cannot immediately yield to another tip", () => {
   const promo = { ...first, start: hours, end: hours + 1 }
   expect(selectTip([promo], fresh, hours - 1)).toBeUndefined()

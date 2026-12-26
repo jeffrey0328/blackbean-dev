@@ -77,6 +77,32 @@ export async function skills(directory: string): Promise<Skill.Info[]> {
   return loaded.filter((item): item is Skill.Info => item !== undefined)
 }
 
+/** Bounded inventory of ordinary package files; never follow links or expose hidden and sensitive paths. */
+export async function files(directory: string): Promise<string[]> {
+  const result: string[] = []
+  const pending = [""]
+  let visited = 0
+  while (pending.length > 0 && visited < 1000 && result.length < 500) {
+    const current = pending.shift()!
+    visited++
+    const entries = await readdir(path.join(directory, current), { withFileTypes: true }).catch(() => [])
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || /^(node_modules|vendor|dist|build|coverage)$/i.test(entry.name)) continue
+      if (/\.(pem|key|p12|pfx|sqlite|db)$/i.test(entry.name)) continue
+      if (/^(credentials?|secrets?|id_rsa|id_ed25519)(\.|$)/i.test(entry.name)) continue
+      const relative = path.join(current, entry.name)
+      if (entry.isDirectory()) {
+        if (pending.length + visited < 1000) pending.push(relative)
+        continue
+      }
+      if (entry.isFile()) result.push(relative.split(path.sep).join("/"))
+      if (result.length >= 500) break
+    }
+  }
+  return result
+}
+
 async function skill(root: string, folder: string): Promise<Skill.Info | undefined> {
   const filepath = path.join(root, folder, "SKILL.md")
   const content = await readFile(filepath, "utf8").catch(() => undefined)

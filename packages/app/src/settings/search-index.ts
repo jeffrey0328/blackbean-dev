@@ -202,7 +202,7 @@ export function settingsSearchIndex(input: {
           server.key,
         )
 
-      if (desktop && entry.tab !== "projects") return
+      if (desktop && entry.tab !== "projects" && entry.tab !== "extensions" && entry.tab !== "capabilities") return
       add(entry, view(entry.tab, entry.target, entry.subtab), server.name, server.key)
     })
     // Sections on the servers page render with each server's connection.

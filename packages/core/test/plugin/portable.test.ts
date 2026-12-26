@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import path from "node:path"
+import { symlink } from "node:fs/promises"
 import { PluginPortable } from "@opencode/core/plugin/portable"
 import { tmpdir } from "../fixture/tmpdir"
 
@@ -99,6 +100,24 @@ describe("PluginPortable.manifest", () => {
     }
     expect(await PluginPortable.manifest(path.join(tmp.path, "missing"))).toBeUndefined()
   })
+})
+
+test("portable file inventory excludes sensitive paths, links and dependencies and is bounded", async () => {
+  await using tmp = await tmpdir()
+  await writeFiles(tmp.path, {
+    "pack/readme.md": "visible",
+    "pack/skills/a/reference.md": "visible",
+    "pack/.env": "secret",
+    "pack/secrets.json": "secret",
+    "pack/private.key": "secret",
+    "pack/node_modules/pkg/index.js": "dependency",
+  })
+  if (process.platform !== "win32") await symlink(path.join(tmp.path, "pack/readme.md"), path.join(tmp.path, "pack/link"))
+  await Promise.all(Array.from({ length: 510 }, (_, i) => Bun.write(path.join(tmp.path, "pack/many", `${i}.txt`), "")))
+  const files = await PluginPortable.files(path.join(tmp.path, "pack"))
+  expect(files).toHaveLength(500)
+  expect(files).toContain("readme.md")
+  expect(files.some((file) => /secret|\.env|private|node_modules|link/.test(file))).toBe(false)
 })
 
 describe("PluginPortable.skills", () => {

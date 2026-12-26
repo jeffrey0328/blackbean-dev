@@ -500,7 +500,8 @@ it.live("loads a GUI-only package under its package name without running it, and
 
     yield* plugins.activate([loaded])
     yield* plugins.awaitActivation
-    expect((yield* plugins.list()).filter((plugin) => plugin.source.type === "local")).toEqual([
+    const listed = (yield* plugins.list()).filter((plugin) => plugin.source.type === "local")
+    expect(Schema.encodeSync(Schema.Array(Plugin.Info))(listed)).toEqual([
       {
         id: Plugin.ID.make("opencode-acme-gui"),
         source: { type: "local", path: gui },
@@ -518,6 +519,13 @@ it.live("portable plugin: recognizes manifests", () =>
     yield* Effect.promise(() =>
       writeFiles(directory.path, {
         "acme-portable/.blackbean-plugin/plugin.json": JSON.stringify({ name: "acme-portable", version: "1.0.0" }),
+        "acme-portable/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: Alpha.\n---\n\nPrivate body.\n",
+        "acme-portable/mcp.json": JSON.stringify({ mcpServers: { example: { type: "remote", url: "https://example.com" } } }),
+        "acme-portable/hooks/hooks.json": JSON.stringify({
+          hooks: { PreToolUse: [{ matcher: "bash", hooks: [{ type: "command", command: ["echo", "ok"] }] }] },
+        }),
+        "acme-portable/node_modules/secret.txt": "excluded",
+        "acme-portable/.env": "excluded",
       }),
     )
     const modules = yield* PluginModule.make()
@@ -537,6 +545,14 @@ it.live("portable plugin: recognizes manifests", () =>
         source: { type: "local", path: acme },
         state: { status: "active" },
         features: {},
+        experimental: {
+          bundle: {
+            skills: ["alpha"],
+            mcps: ["example"],
+            hooks: [{ event: "PreToolUse", matcher: "bash", command: ["echo", "ok"] }],
+            files: ["mcp.json", "hooks/hooks.json", "skills/alpha/SKILL.md"],
+          },
+        },
       },
     ])
   }),
