@@ -11,7 +11,7 @@ import "@/settings/settings.css"
 
 export const experimentalSettingsAvailable = true
 
-export const SettingsExperimental: Component = () => {
+export const SettingsExperimental: Component<{ embedded?: boolean }> = (props) => {
   const language = useLanguage()
   const settings = useSettings()
 
@@ -40,6 +40,7 @@ export const SettingsExperimental: Component = () => {
 
   return (
     <>
+      <Show when={!props.embedded}>
       <div class="settings-tab-header">
         <div class="settings-tab-header-row">
           <div class="flex flex-col gap-1">
@@ -50,8 +51,9 @@ export const SettingsExperimental: Component = () => {
           </div>
         </div>
       </div>
+      </Show>
 
-      <div class="settings-tab-body">
+      <div class={props.embedded ? "settings-section" : "settings-tab-body"}>
         <div class="settings-section">
           <SettingsList>
             <Show when={settings.general.newNavigationAvailable}>

@@ -101,7 +101,11 @@ export function settingsSearchIndex(input: {
     })
 
   clientSettings.forEach((entry) => {
-    if (desktop && entry.tab === "experimental") return
+    if (desktop && entry.tab === "experimental") {
+      if (!entry.target) return
+
+      return add({ ...entry, tab: "general" }, { type: "root", tab: "general", target: entry.target }, "")
+    }
 
     if (desktop && entry.tab === "general" && entry.target && !desktopPreferences.has(entry.target)) return
 
@@ -187,6 +191,9 @@ export function settingsSearchIndex(input: {
     }
 
     serverSettings.forEach((entry) => {
+      if (desktop && entry.target === "settings-title-model")
+        return add({ ...entry, tab: "providers" }, view("providers", entry.target), server.name, server.key)
+
       if (desktop && entry.target === "settings-shell")
         return add(
           { ...entry, tab: "general" },

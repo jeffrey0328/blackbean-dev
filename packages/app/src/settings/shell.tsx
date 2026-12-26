@@ -183,7 +183,9 @@ export function SettingsScreen() {
     if (surface.desktop()) {
       if (view.type === "root" && view.tab === "models") return surface.replace({ ...view, tab: "providers" })
 
-      if (view.tab === "workspaces" || view.tab === "experimental")
+      if (view.tab === "experimental") return surface.replace({ ...view, tab: "general" })
+
+      if (view.tab === "workspaces")
         return surface.replace({ ...view, tab: "general", target: undefined })
     }
 
@@ -362,9 +364,23 @@ function RootSettings(props: { project?: LocalProject }) {
     surface.select(value)
   }
 
+  // Tabs select their first item when the current value has no trigger. Show the destination immediately while the
+  // legacy URL is replaced, so that fallback cannot overwrite it during the initial mount.
+  const selected = () => {
+    const view = surface.view()
+
+    if (view.type === "project") return "projects"
+
+    if (surface.desktop() && view.tab === "models") return "providers"
+
+    if (surface.desktop() && (view.tab === "experimental" || view.tab === "workspaces")) return "general"
+
+    return view.tab
+  }
+
   return (
     <SettingsNavigation
-      value={surface.view().type === "project" ? "projects" : surface.view().tab}
+      value={selected()}
       groups={groups()}
       backLabel={language.t("settings.backToApp")}
       hideBack={platform.settingsWindow}
@@ -384,9 +400,11 @@ function RootSettings(props: { project?: LocalProject }) {
         <SettingsKeybinds active={surface.view().tab === "shortcuts"} />
       </SettingsPanel>
       <PluginSettingsPages />
-      <SettingsPanel value="experimental">
-        <SettingsExperimental />
-      </SettingsPanel>
+      <Show when={!surface.desktop()}>
+        <SettingsPanel value="experimental">
+          <SettingsExperimental />
+        </SettingsPanel>
+      </Show>
       <SettingsPanel value="about" class="settings-about">
         <SettingsAbout active={surface.view().tab === "about"} desktop={surface.desktop()} />
       </SettingsPanel>
@@ -396,7 +414,7 @@ function RootSettings(props: { project?: LocalProject }) {
         fallback={
           <Show when={surface.server()}>
             {(entry) => (
-              <For each={surface.desktop() ? [...serverTabs, { value: "archives" as const }, { value: "interfacePages" as const }] : serverTabs}>
+              <For each={surface.desktop() ? [...serverTabs.filter((item) => item.value !== "models"), { value: "archives" as const }, { value: "interfacePages" as const }] : serverTabs}>
                 {(item) => (
                   <SettingsPanel value={item.value}>
                     <SettingsServerUnavailable
@@ -432,6 +450,7 @@ function RootSettings(props: { project?: LocalProject }) {
               />
               </Show>
             </SettingsPanel>
+            <Show when={!surface.desktop()}>
             <SettingsPanel value="models">
               <SettingsModels
                 active={surface.view().tab === "models"}
@@ -441,6 +460,7 @@ function RootSettings(props: { project?: LocalProject }) {
                 onConsumeTarget={() => setState("modelProvider", undefined)}
               />
             </SettingsPanel>
+            </Show>
             <SettingsPanel value="extensions">
               <SettingsExtensions
                 customize={surface.desktop()}

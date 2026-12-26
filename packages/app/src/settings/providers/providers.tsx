@@ -32,6 +32,7 @@ import { connectMethods } from "@/providers/connect/machine"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { useModels } from "@/providers/models/models"
 import { SettingsList } from "@/settings/list"
+import { TitleModelSetting } from "@/settings/models/title-model-setting"
 import { createExtensionLoad } from "@/settings/extension-load"
 import {
   activeProviderAccount,
@@ -884,6 +885,11 @@ export const SettingsProviders: Component<{
             </Button>
           </Show>
           <Show when={combinedPage().type === "list"}>
+            <section class="settings-section settings-models-preferences">
+              <SettingsList>
+                <TitleModelSetting directory={props.directory} />
+              </SettingsList>
+            </section>
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
