@@ -60,6 +60,9 @@ export const SkillPart = Persistence.struct({
 
 export type SkillPart = typeof SkillPart.Type
 
+// Plugin names are atomic in a draft, but travel as ordinary prompt text.
+const PluginPart = Persistence.struct({ type: Schema.Literal("plugin"), ...PartBase })
+
 export const SessionPart = Persistence.struct({
   type: Schema.Literal("session"),
   ...PartBase,
@@ -130,6 +133,7 @@ export const ContentPart = Schema.Union([
   FileAttachmentPart,
   AgentPart,
   SkillPart,
+  PluginPart,
   SessionPart,
   ImageAttachmentPart,
   PathAttachmentPart,

@@ -2,9 +2,13 @@
   content: "\200B";
 }
 
-/* Transcript session references match this (packages/session-ui/src/components/markdown.css). */
-[data-component="composer-editor"] [data-mention="session"] {
-  color: var(--v2-text-text-muted);
+[data-component="composer-editor"] [data-mention] {
+  color: color-mix(in srgb, var(--v2-text-text-accent) 72%, var(--v2-text-text-base));
+  background-color: color-mix(in srgb, var(--v2-text-text-accent) 13%, transparent);
+  border-radius: 4px;
+  padding-inline: 3px;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
   font-weight: var(--font-weight-medium);
 }
 

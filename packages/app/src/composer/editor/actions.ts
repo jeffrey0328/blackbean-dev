@@ -1,13 +1,6 @@
 import { batch, untrack, type Accessor } from "solid-js"
 import type { SetStoreFunction, Store } from "solid-js/store"
-import type {
-  ComposerAgentPart,
-  ComposerFilePart,
-  ComposerSkillPart,
-  ComposerSessionPart,
-  ComposerPersistedState,
-  ComposerPrompt,
-} from "../types"
+import type { ComposerMention, ComposerPersistedState, ComposerPrompt } from "../types"
 import { isAttachment, promptLength } from "../prompt-parts"
 
 type ComposerStateStore = [
@@ -74,10 +67,7 @@ export function createComposerEditorActions(input: ComposerStateStoreInput) {
     removeContext(key: string) {
       setStore()("context", "items", (items) => items.filter((item) => item.key !== key))
     },
-    addMention(
-      mention: ComposerFilePart | ComposerAgentPart | ComposerSkillPart | ComposerSessionPart,
-      range?: { start: number; end: number },
-    ) {
+    addMention(mention: ComposerMention, range?: { start: number; end: number }) {
       const prompt = withOffsets(store().prompt)
       const length = promptLength(prompt)
       const end = range?.end ?? Math.min(store().cursor ?? length, length)
@@ -143,7 +133,7 @@ function insertMention(
   prompt: ComposerPrompt,
   start: number,
   end: number,
-  mention: ComposerFilePart | ComposerAgentPart | ComposerSkillPart | ComposerSessionPart,
+  mention: ComposerMention,
 ): ComposerPrompt {
   let position = 0
   let inserted = false

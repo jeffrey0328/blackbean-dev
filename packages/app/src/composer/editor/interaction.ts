@@ -194,7 +194,7 @@ export function createComposerEditor(input: {
   function addPart(part: ComposerPersistedState["prompt"][number]) {
     if (isAttachment(part)) return false
 
-    if (part.type === "file" || part.type === "agent") {
+    if (part.type !== "text") {
       draft.addMention(part)
 
       return true
@@ -316,8 +316,9 @@ export function createComposerEditor(input: {
       // Only session titles contain spaces; fuzzy matches elsewhere would keep the popover over prose.
       if (/\s/.test(query)) return sessions
 
-      const fixed = input.context().filter((item) => item.kind !== "file")
-      const recent = input.context().filter((item) => item.kind === "file" && item.recent)
+      const context = input.context()
+      const fixed = context.filter((item) => item.kind !== "file")
+      const recent = context.filter((item) => item.kind === "file" && item.recent)
 
       const seen = new Set(recent.map((item) => item.id))
 
@@ -325,24 +326,10 @@ export function createComposerEditor(input: {
     },
     key: (item) => item.id,
     filterKeys: ["label"],
-    skipFilter: (item) => item.kind === "session" || (item.kind === "file" && !item.recent),
-    groupBy: (item) => {
-      if (item.kind === "session") return "session"
-
-      if (item.kind === "reference") return "reference"
-
-      if (item.kind === "skill") return "skill"
-
-      if (item.kind === "agent") return "agent"
-
-      if (item.kind === "resource") return "resource"
-
-      if (item.recent) return "recent"
-
-      return "file"
-    },
+    skipFilter: (item) => item.kind === "session" || item.kind === "folder" || (item.kind === "file" && !item.recent),
+    groupBy: (item) => item.kind,
     sortGroupsBy: (a, b) => {
-      const order = ["skill", "agent", "session", "reference", "resource", "recent", "file"]
+      const order = ["skill", "plugin", "agent", "session", "reference", "resource", "folder", "file"]
 
       return order.indexOf(a.category) - order.indexOf(b.category)
     },
@@ -369,7 +356,7 @@ export function createComposerEditor(input: {
   // Files from the previous query stay listed while the next search runs, but the keyboard can't highlight or pick them.
   const stale = (item: ComposerSuggestion) =>
     state.popover.type === "context" &&
-    item.kind === "file" &&
+    (item.kind === "file" || item.kind === "folder") &&
     !item.recent &&
     isMentionFileStale(mentionSearch(), state.popover.query)
 

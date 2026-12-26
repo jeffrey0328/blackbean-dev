@@ -46,6 +46,7 @@ import type {
   ComposerAttachment,
   ComposerComment,
   ComposerFilePart,
+  ComposerMention,
   ComposerOption,
   ComposerPrompt,
   ComposerSkillPart,
@@ -339,6 +340,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           id={suggestionsID}
           emptyLabel={i18n.t("ui.promptInput.noMatchingItems")}
           items={props.controller.suggestions()}
+          context={state.popover.type === "context"}
           boundary={props.suggestionBoundary}
           activeID={composerPopoverActiveID(state)}
           search={search()}
@@ -419,7 +421,14 @@ export function ComposerEditor(props: ComposerEditorProps) {
               role="textbox"
               aria-multiline="true"
               aria-label={i18n.t("ui.promptInput.label")}
-              aria-controls={state.popover.type === "history" ? suggestionsID : undefined}
+              aria-controls={
+                state.popover.type === "history" || state.popover.type === "context" ? suggestionsID : undefined
+              }
+              aria-activedescendant={
+                state.popover.type === "context" && state.popover.activeID
+                  ? `${suggestionsID}-${state.popover.activeID}`
+                  : undefined
+              }
               dir={mode() === "normal" ? "auto" : "ltr"}
               contenteditable={!props.disabled && !props.readOnly}
               autocapitalize={mode() === "normal" ? "sentences" : "off"}
@@ -428,7 +437,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
               spellcheck={mode() === "normal"}
               // @ts-expect-error
               autocomplete="off"
-              class="relative z-10 block w-full whitespace-pre-wrap bg-transparent ps-4 pe-[var(--composer-scroll-end)] pt-4 pb-2 text-[13px] font-[440] leading-5 text-v2-text-text-base focus:outline-none [&_[data-mention=file]]:text-syntax-property [&_[data-mention=agent]]:text-syntax-type [&_[data-mention=reference]]:text-v2-text-text-muted"
+              class="relative z-10 block w-full whitespace-pre-wrap bg-transparent ps-4 pe-[var(--composer-scroll-end)] pt-4 pb-2 text-[13px] font-[440] leading-5 text-v2-text-text-base focus:outline-none"
               classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell", "opacity-50": props.disabled }}
               style={{
                 "unicode-bidi": mode() === "normal" ? "plaintext" : undefined,
@@ -754,7 +763,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   )
 }
 
-const mentionParts = new WeakMap<HTMLElement, Exclude<ComposerPrompt[number], ComposerAttachment | { type: "text" }>>()
+const mentionParts = new WeakMap<HTMLElement, ComposerMention>()
 
 function renderComposerEditor(editor: HTMLDivElement, prompt: ComposerPrompt) {
   const active = document.activeElement === editor
@@ -820,6 +829,13 @@ function parseComposerEditor(editor: HTMLDivElement) {
     flush()
     const content = element.textContent ?? ""
     const original = mentionParts.get(element)
+
+    if (element.dataset.mention === "plugin") {
+      parts.push({ type: "plugin", content, start: position, end: position + content.length })
+      position += content.length
+
+      return
+    }
 
     if (original?.type === "session") {
       parts.push({ ...original, content, start: position, end: position + content.length })
@@ -1429,10 +1445,22 @@ function ComposerEditorSelect(props: {
   )
 }
 
+const mentionTypes = {
+  skill: { title: "settings.extensions.tab.skills", icon: "post-skill" },
+  plugin: { title: "settings.extensions.tab.plugins", icon: "cube" },
+  agent: { title: "command.category.agent", icon: "brain" },
+  session: { title: "sidebar.sessions", icon: "comment" },
+  reference: { title: "prompt.mention.references", icon: "branch" },
+  resource: { title: "session.permission.resources", icon: "server" },
+  folder: { title: "prompt.mention.folders", icon: "folder" },
+  file: { title: "palette.group.files", icon: "file-document" },
+} as const
+
 function ComposerEditorPopover(props: {
   id?: string
   emptyLabel: string
   items: ComposerSuggestion[]
+  context: boolean
   activeID?: string
   history?: ComposerMode
   /** A pointer or focus outside the list, at `target`. */
@@ -1449,6 +1477,7 @@ function ComposerEditorPopover(props: {
   onSelect: (item: ComposerSuggestion) => void
 }) {
   const i18n = useI18n()
+  const language = useLanguage()
   const listID = props.id ?? createUniqueId()
   const active = createSelector(() => props.activeID)
   let container: HTMLDivElement | undefined
@@ -1501,6 +1530,9 @@ function ComposerEditorPopover(props: {
     <div
       ref={container}
       data-component="composer-suggestions"
+      id={props.context ? listID : undefined}
+      role={props.context ? "listbox" : undefined}
+      aria-label={props.context ? i18n.t("ui.promptInput.label") : undefined}
       class="absolute inset-x-0 -top-2 z-40 flex -translate-y-full scroll-pb-[18px] flex-col rounded-xl bg-v2-background-bg-base p-1.5 shadow-[var(--v2-elevation-raised)] no-scrollbar"
       classList={{ "overflow-auto": !props.history, "overflow-hidden": !!props.history }}
       style={{ "max-height": `${store.maxHeight}px` }}
@@ -1595,32 +1627,61 @@ function ComposerEditorPopover(props: {
           fallback={<div class="px-2 py-1 text-v2-text-text-muted">{props.emptyLabel}</div>}
         >
           <Key each={props.items} by="id">
-            {(item) => (
-              <button
-                type="button"
-                data-suggestion-id={item().id}
-                data-active={active(item().id) ? "" : undefined}
-                class="flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 py-1 text-start"
-                classList={{ "bg-v2-overlay-simple-overlay-hover": active(item().id) }}
-                onPointerMove={(event) => {
-                  if (event.movementX || event.movementY) props.onActiveChange(item())
-                }}
-                onClick={() => props.onSelect(item())}
-              >
-                <div class="flex min-w-0 flex-1 items-center gap-2">
-                  <ComposerSuggestionIcon item={item()} />
-                  <bdi dir="auto" class="shrink-0 text-v2-text-text-base">
-                    {item().label}
-                  </bdi>
-                  <Show when={item().description}>
-                    <span class="min-w-0 truncate text-v2-text-text-muted">{item().description}</span>
+            {(item, index) => {
+              const type = () => {
+                const kind = item().kind
+
+                if (kind !== "command" && kind !== "history") return mentionTypes[kind]
+              }
+
+              const heading = () => props.context && props.items[index() - 1]?.kind !== item().kind && type()
+
+              return (
+                <>
+                  <Show when={heading()}>
+                    {(group) => (
+                      <div
+                        role="presentation"
+                        class="flex h-7 shrink-0 items-center px-2 text-[12px] font-medium leading-[16px] text-v2-text-text-muted"
+                        classList={{ "mt-1 border-t border-v2-border-border-base": index() > 0 }}
+                      >
+                        {language.t(group().title)}
+                      </div>
+                    )}
                   </Show>
-                </div>
-                <Show when={item().keybind?.length}>
-                  <span class="shrink-0 text-v2-text-text-muted">{item().keybind?.join("+")}</span>
-                </Show>
-              </button>
-            )}
+                  <button
+                    type="button"
+                    id={props.context ? `${listID}-${item().id}` : undefined}
+                    role={props.context ? "option" : undefined}
+                    aria-selected={props.context ? active(item().id) : undefined}
+                    tabindex={props.context ? -1 : undefined}
+                    data-suggestion-id={item().id}
+                    data-active={active(item().id) ? "" : undefined}
+                    class="flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 py-1 text-start"
+                    classList={{ "bg-v2-overlay-simple-overlay-hover": active(item().id), "scroll-mt-8": !!heading() }}
+                    onPointerMove={(event) => {
+                      if (event.movementX || event.movementY) props.onActiveChange(item())
+                    }}
+                    onClick={() => props.onSelect(item())}
+                  >
+                    <Show when={type()}>
+                      {(group) => <Icon name={group().icon} class="size-4 shrink-0 text-v2-icon-icon-base" />}
+                    </Show>
+                    <div class="flex min-w-0 flex-1 items-center gap-2">
+                      <bdi dir="auto" class="max-w-full shrink-0 truncate text-v2-text-text-base">
+                        {item().label}
+                      </bdi>
+                      <Show when={item().description}>
+                        <span class="min-w-0 truncate text-v2-text-text-muted">{item().description}</span>
+                      </Show>
+                    </div>
+                    <Show when={item().keybind?.length}>
+                      <span class="shrink-0 text-v2-text-text-muted">{item().keybind?.join("+")}</span>
+                    </Show>
+                  </button>
+                </>
+              )
+            }}
           </Key>
         </Show>
       </Show>
@@ -1956,22 +2017,5 @@ function ComposerEditorTouchBar(props: {
         </Button>
       </Show>
     </div>
-  )
-}
-
-function ComposerSuggestionIcon(props: { item: ComposerSuggestion }) {
-  if (props.item.kind === "session") return <Icon name="comment" class="shrink-0" />
-
-  if (props.item.kind === "agent") return <Icon name="brain" size="small" class="shrink-0 text-icon-info-active" />
-
-  if (props.item.kind === "skill") return <Icon name="post-skill" class="shrink-0" />
-
-  if (props.item.kind === "command") return null
-
-  return (
-    <FileIcon
-      node={{ path: props.item.path ?? props.item.label, type: props.item.kind === "reference" ? "directory" : "file" }}
-      class="size-4 shrink-0"
-    />
   )
 }
