@@ -127,6 +127,7 @@ export type PatchProviders = typeof PatchProviders.Type
 
 export const Patch = Schema.Struct({
   experimental: Schema.Struct({
+    extensions: Schema.Record(Schema.String, ConfigExperimental.Extension).pipe(optional),
     model_list: Schema.Record(
       Schema.String,
       Schema.Record(Schema.String, Schema.NullOr(ConfigProvider.ModelEntry)),
