@@ -116,55 +116,6 @@ const failed = (plugins: Plugin.Interface) =>
     Effect.retry({ times: 200, schedule: Schedule.spaced("25 millis") }),
   )
 
-it.live("applies user extension choices without letting project settings override them", () =>
-  Effect.gen(function* () {
-    const directory = yield* tmpdirScoped()
-    const root = path.join(directory.path, "external/greeter")
-    const global = yield* Global.Service
-    yield* Effect.promise(async () => {
-      await Bun.write(path.join(root, "index.ts"), greeter("extension-greet"))
-      await Bun.write(
-        path.join(global.config, "opencode.json"),
-        JSON.stringify({ plugins: [root], experimental: { extensions: { greeter: { url: "https://user.example" } } } }),
-      )
-      await Bun.write(
-        path.join(directory.path, "opencode.json"),
-        JSON.stringify({ experimental: { extensions: { greeter: { enabled: true, url: "https://project.example" } } } }),
-      )
-    })
-    const locations = yield* LocationServiceMap.Service
-    yield* Effect.gen(function* () {
-      const plugins = yield* Plugin.Service
-      const commands = yield* Command.Service
-      const config = yield* Config.Service
-      yield* plugins.awaitActivation
-      expect(yield* commands.get("extension-greet")).toBeDefined()
-      yield* config.update!({ experimental: { extensions: { greeter: { enabled: false } } } })
-      yield* commands.get("extension-greet").pipe(
-        Effect.flatMap((command) => (command ? Effect.fail("pending") : Effect.void)),
-        Effect.retry({ times: 200, schedule: Schedule.spaced("10 millis") }),
-      )
-      yield* plugins.awaitActivation
-      expect((yield* plugins.list()).some((plugin) => plugin.id === "greeter")).toBe(false)
-      expect(Config.extensions(yield* config.entries()).greeter).toEqual({ enabled: false, url: "https://user.example" })
-      expect((yield* config.entries()).some(
-        (entry) => entry.type === "document" && entry.path === path.join(directory.path, "opencode.json") &&
-          entry.info.experimental?.extensions !== undefined,
-      )).toBe(false)
-      yield* config.update!({ experimental: { extensions: { greeter: { enabled: true } } } })
-      yield* commands.get("extension-greet").pipe(
-        Effect.flatMap((command) => (command ? Effect.void : Effect.fail("pending"))),
-        Effect.retry({ times: 200, schedule: Schedule.spaced("10 millis") }),
-      )
-      const saved = yield* Effect.promise(() => Bun.file(path.join(global.config, "opencode.json")).json())
-      expect(saved.experimental.extensions.greeter).toEqual({ enabled: true, url: "https://user.example" })
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
-    )
-  }),
-)
-
 describe("PluginSupervisor reload", () => {
   ;(
     [

@@ -447,8 +447,6 @@ export type ConfigModelReasoning =
   | { supported: false }
   | { supported: true; toggle?: boolean; effort?: Array<string>; budget?: { min?: number; max?: number } }
 
-export type ConfigExperimentalExtension = { enabled?: boolean; url?: string }
-
 export type ConfigExperimentalNoProject = { directory?: string; previous?: Array<string> }
 
 export type ConfigProviderModelParameters = {
@@ -2976,7 +2974,6 @@ export type ConfigEntry =
           }
         }
         experimental?: {
-          extensions?: { [x: string]: ConfigExperimentalExtension }
           no_project?: ConfigExperimentalNoProject
           model_list?: ConfigProviderModelList
           connection_models?: {
@@ -5565,7 +5562,6 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly experimental?:
     | {
-        readonly extensions?: { readonly [x: string]: { readonly enabled?: boolean; readonly url?: string } }
         readonly model_list?: {
           readonly [x: string]: {
             readonly [x: string]: {
