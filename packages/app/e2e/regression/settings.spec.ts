@@ -24,6 +24,21 @@ const contributors = "https://api.github.com/repos/anomalyco/opencode/contributo
 
 test.use({ serviceWorkers: "block" })
 
+for (const item of [
+  { old: "models", tab: "Providers and models", action: "settings-title-model" },
+  { old: "experimental", tab: "Preferences", action: "settings-new-timeline" },
+]) {
+  test(`restores the old desktop ${item.old} link`, async ({ page }) => {
+    await page.setViewportSize({ width: 1286, height: 852 })
+    await mockWorkspace(page, { name: "Settings demo", directory, sessions: [], seed: { tabs: [] } })
+    await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: `/settings?tab=${item.old}` })}`)
+
+    const settings = page.getByTestId("settings-screen")
+    await expect(settings.getByRole("tab", { name: item.tab, exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(settings.locator(`[data-action="${item.action}"]`)).toBeVisible()
+  })
+}
+
 test("prototype desktop settings navigation and draft return", async ({ page }) => {
   await page.setViewportSize({ width: 1286, height: 852 })
   await mockWorkspace(page, { name: "Settings demo", directory, sessions: [], seed: { tabs: [] } })

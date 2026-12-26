@@ -357,9 +357,23 @@ function RootSettings(props: { project?: LocalProject }) {
     surface.select(value)
   }
 
+  // Tabs select their first item when the current value has no trigger. Show the destination immediately while the
+  // legacy URL is replaced, so that fallback cannot overwrite it during the initial mount.
+  const selected = () => {
+    const view = surface.view()
+
+    if (view.type === "project") return "projects"
+
+    if (surface.desktop() && view.tab === "models") return "providers"
+
+    if (surface.desktop() && (view.tab === "experimental" || view.tab === "workspaces")) return "general"
+
+    return view.tab
+  }
+
   return (
     <SettingsNavigation
-      value={surface.view().type === "project" ? "projects" : surface.view().tab}
+      value={selected()}
       groups={groups()}
       backLabel={language.t("settings.backToApp")}
       hideBack={platform.settingsWindow}
