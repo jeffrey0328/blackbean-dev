@@ -38,7 +38,7 @@ export function TitleModelSetting(props: { directory?: string }) {
   })
 
   const openTitleModelPicker = () => {
-    void dialog.show(() => (
+    void dialog.push(() => (
       <SettingsServerDataScope server={server.conn} directory={props.directory}>
         <LocationProvider directory={props.directory ?? ""}>
           <DialogSelectModel model={titleModelSelection} selectVariant />
