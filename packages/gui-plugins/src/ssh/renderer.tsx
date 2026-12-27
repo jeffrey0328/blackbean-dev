@@ -1,11 +1,11 @@
 import { showToast } from "@opencode/ui/toast"
 import { createMemo, createRoot, createSignal, lazy, on, onCleanup, Suspense, untrack, type JSX } from "solid-js"
 import { Command, createKeyed, MenuItem, Server, Style, type ServerEntry, type Plugin } from "@opencode/plugin/gui"
-import { onIdle } from "@opencode/plugin/gui/builtin"
+import { builtinContext, onIdle } from "@opencode/plugin/gui/builtin"
 import { Ssh, type SshConfig, type SshItem } from "./contract"
 import { SshCover } from "./cover"
 import type definition from "./index"
-import { sshName, sshServerState } from "./name"
+import { sshHostname, sshName, sshServerState } from "./name"
 import { createSshController } from "./state"
 import {
   initialSshAdd,
@@ -24,7 +24,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   if (ctx.app.platform !== "desktop") return
   const router = ctx.router
   const ipc = ctx.use(Ssh)
-  const layout = ctx.layout
+  const layout = builtinContext(ctx).layout
   const dialog = ctx.dialogs
   const Row = lazy(() => import("./row"))
   // Settings rows are small; load them while idle so settings opens without a blank row.
@@ -120,23 +120,31 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     open(module, () => (
       <module.DialogSsh
         ssh={ssh}
-        onOpenProject={
-          effect.openProject
-            ? (id) => {
-                const item = ssh.item(id)
+        onConnected={(id) => {
+          if (ctx.signal.aborted) return
+          const item = ssh.item(id)
 
-                if (!item) return
-                layout.project(`ssh:${id}`, ctx.t("project", { host: sshName(item.config) }))
-              }
-            : undefined
-        }
+          if (!item || item.stage !== "ready") return
+          // Never copy a raw ProxyCommand, key path or authentication exchange into chat.
+          const target = item.config.target.trim()
+
+          const address = /^(?:ssh\s+)?(?:-[pl]\s*[\w.-]+\s+)*[\w@.:[\]%-]+$/.test(target)
+            ? target
+            : { host: sshHostname(target), destination: item.destination }
+
+          layout.startLocalTask({
+            title: ctx.t("setupTitle", { host: sshName(item.config) }),
+            text: ctx.t("setupTask", { target: JSON.stringify(address) }),
+            skill: "ssh-setup",
+          })
+        }}
       />
     ))
   }
 
   onCleanup(() => dispatchAdd({ type: "disposed" }))
 
-  const add = (openProject: boolean) => dispatchAdd({ type: "add.requested", openProject })
+  const add = () => dispatchAdd({ type: "add.requested" })
 
   const entry = (item: SshItem): ServerEntry => {
     const id = item.config.id
@@ -179,7 +187,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(
     MenuItem,
-    (): MenuItem => ({ menu: "server.add", id: "add", title: ctx.t("add"), order: 1, run: () => add(false) }),
+    (): MenuItem => ({ menu: "server.add", id: "add", title: ctx.t("add"), order: 1, run: add }),
   )
   ctx.add(
     Command,
@@ -187,7 +195,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       id: "add",
       title: ctx.t("add"),
       group: ctx.t("command.category.server"),
-      run: () => add(true),
+      run: add,
     }),
   )
   ctx.add(

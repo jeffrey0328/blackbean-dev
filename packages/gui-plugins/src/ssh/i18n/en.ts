@@ -2,6 +2,8 @@ export default {
   label: "SSH",
   placeholder: "ssh user@example.com",
   add: "Add SSH server",
+  setupTitle: "Set up remote development · {{host}}",
+  setupTask: "Use SSH from this computer to configure and verify remote development on {{target}}. Check the workspace, shell, Git and BlackBean service. Reuse the existing setup and ask before elevating privileges or replacing services.",
   "server.menu.label": "SSH server",
   target: "Host or SSH command",
   connect: "Connect",

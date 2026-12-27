@@ -401,6 +401,7 @@ when the agent uses the tab. `close` returns true only for a tab closed now; a p
 | `BuiltinPromptGate`                                     | Work the host waits for, for at most one second, before it sends a prompt or a command           |
 | `BuiltinStore`, `BuiltinStoreFrom`                      | Window stores imported from parts of the app's own keys                                          |
 | `builtinContext(ctx)`                                   | `ctx.desktop.forceFocus`, `ctx.locale.setDirection`, `ctx.provideFor` for per-consumer contracts |
+| `builtinContext(ctx).layout.startLocalTask`             | After explicit confirmation, open a local no-project conversation with a first task and skill   |
 | `builtinMainContext(ctx)`, `MainStoreFrom`, `Lifecycle` | Main stores imported from settings files or other namespaces, and `lifecycle.restart(handoff)`   |
 | `builtinCatalog(catalog)`, `BuiltinCatalog`             | Locales other than English as loaders, loaded when the user picks the locale                     |
 

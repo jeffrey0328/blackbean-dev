@@ -43,6 +43,7 @@ import { startDragOut } from "@/runtime/platform/drag-out"
 import { same } from "@/runtime/persistence/equality"
 import { Persist, persisted, removePersisted } from "@/runtime/persistence/storage"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
+import { useLocalTask } from "@/new-session/local-task"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerIncompatible } from "@/runtime/server/health-machine"
 import { useDirectoryPicker } from "@/workspaces/selection/picker"
@@ -118,6 +119,7 @@ type Attached = {
   }
   settings: (page?: string) => void
   project: (server: string, title: string) => void
+  startLocalTask: ReturnType<typeof useLocalTask>
   draft: Layout["draft"]
   command: (id: string) => void
   run: (id: string) => boolean
@@ -589,6 +591,7 @@ export function createHostApis() {
         },
         settings: (page) => write((value) => value.settings(page)),
         project: (server, title) => write((value) => value.project(server, title)),
+        startLocalTask: (input) => write((value) => value.startLocalTask(input)),
         draft: (input) => write((value) => value.draft(input)),
         command: (id) => write((value) => value.command(id)),
       }
@@ -658,6 +661,7 @@ export { PluginAttachmentProvider, usePluginAttachment } from "./attachment"
 /** Builds the session and layout attachment before readiness; its `attach` connects HostApis as the routes render. */
 export function createPluginAttachment(apis: HostApis) {
   const global = useGlobal()
+  const startLocalTask = useLocalTask()
   const tabs = useTabs()
   const layout = useLayout()
   const route = useCurrentRoute()
@@ -1326,6 +1330,7 @@ export function createPluginAttachment(apis: HostApis) {
     screen,
     scope,
     scoped: layout.sessionState.track,
+    startLocalTask,
     project: (server, title) =>
       dispatchProject({ type: "request", server, title, listed: !!untrack(() => listedServer(server)) }),
     draft: (input) => {

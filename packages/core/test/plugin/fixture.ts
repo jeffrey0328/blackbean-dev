@@ -10,6 +10,7 @@ import { Credential } from "@opencode/core/credential"
 import { Database } from "@opencode/core/database/database"
 import { Environment } from "@opencode/core/environment/index"
 import { FileAccess } from "@opencode/core/file-access"
+import { Project } from "@opencode/core/project"
 import { Flag } from "@opencode/core/flag"
 import { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
 import { AppProcess } from "@opencode/util/process"
@@ -124,6 +125,7 @@ export const makePluginTestLayer = (
       Database.node,
       Environment.node,
       FileAccess.node,
+      Project.node,
       Global.node,
       Bus.node,
       Form.node,

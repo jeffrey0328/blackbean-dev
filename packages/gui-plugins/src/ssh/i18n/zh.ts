@@ -2,6 +2,8 @@ export default {
   label: "SSH",
   placeholder: "ssh user@example.com",
   add: "添加 SSH 服务器",
+  setupTitle: "配置远程开发 · {{host}}",
+  setupTask: "请从本机通过 SSH 连接 {{target}}，配置并验证远程开发环境。检查工作目录、命令行环境、Git 和黑豆服务。复用已有配置，需要提权或替换服务时先问我。",
   "server.menu.label": "SSH 服务器",
   target: "主机或 SSH 命令",
   connect: "连接",

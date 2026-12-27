@@ -25,15 +25,13 @@ export function DialogSsh(props: {
   config?: SshConfig
   connect?: boolean
   promptOnly?: boolean
-  /** Runs with the server id once it connects. Only the palette entry point opens a project. */
-  onOpenProject?: (id: string) => void
-  onConnected?: () => void
+  onConnected?: (id: string) => void
 }) {
   const dialog = useDialog()
   const plugin = usePlugin()
   const ssh = props.ssh
   // Entry-point behavior is fixed for the lifetime of this dialog.
-  const openProject = props.onOpenProject
+  const connected = props.onConnected
   const id = props.config?.id ?? uuid()
   let cancelButton: HTMLButtonElement | undefined
 
@@ -72,9 +70,7 @@ export function DialogSsh(props: {
     if (effect.type === "cancel") return ssh.cancel(id)
     dialog.close()
 
-    if (openProject) queueMicrotask(() => openProject(id))
-
-    if (props.onConnected) queueMicrotask(props.onConnected)
+    if (connected) queueMicrotask(() => connected(id))
   }
 
   const submit = () => dispatch({ type: "submitted", snapshot: untrack(snapshot) })

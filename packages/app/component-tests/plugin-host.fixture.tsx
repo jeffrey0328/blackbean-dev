@@ -134,6 +134,7 @@ const layout: BuiltinLayout = {
   settings() {},
   project() {},
   draft() {},
+  startLocalTask() {},
   command() {},
 }
 
@@ -432,6 +433,7 @@ function standIn(overrides: Partial<Interface>): Interface {
     settings() {},
     project() {},
     draft() {},
+    startLocalTask() {},
     command() {},
     run: () => false,
     notify: async () => ({ notification: false, sound: false }),

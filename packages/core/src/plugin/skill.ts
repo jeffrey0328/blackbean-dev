@@ -15,6 +15,8 @@ import os from "os"
 import opencodeContent from "./skill/opencode.md" with { type: "text" }
 import reportContent from "./skill/report.md" with { type: "text" }
 import extendContent from "./skill/extend.md" with { type: "text" }
+import conversationContent from "./skill/new-conversation.md" with { type: "text" }
+import setupContent from "./skill/ssh-setup.md" with { type: "text" }
 import apiContent from "./skill/opencode-api.md" with { type: "text" }
 import { files } from "./skill/opencode/api.js"
 
@@ -39,6 +41,28 @@ export const Plugin = define({
     const skills = yield* Skill.Service
     // Skill.Service rather than ctx.skill, whose editor can't add a skill's files.
     yield* skills.transform((editor) => {
+      if (environment.local) {
+        editor.add(
+          Skill.Info.make({
+            id: Skill.ID.make("new-conversation"),
+            name: Skill.Name.make("New conversation"),
+            description:
+              "Create an independent BlackBean conversation when the user asks to start a new chat, optionally in another project or with a first task. 创建新对话、新开对话、另开一个对话、无项目对话。",
+            path: AbsolutePath.make("skill://new-conversation/SKILL.md"),
+            content: conversationContent,
+          }),
+        )
+        editor.add(
+          Skill.Info.make({
+            id: Skill.ID.make("ssh-setup"),
+            name: Skill.Name.make("SSH setup"),
+            description:
+              "Configure and verify an SSH server from BlackBean after adding it for request forwarding or remote development. 配置转发服务器、远程开发环境。",
+            path: AbsolutePath.make("skill://ssh-setup/SKILL.md"),
+            content: setupContent,
+          }),
+        )
+      }
       editor.add(
         Skill.Info.make({
           id: Skill.ID.make("opencode"),
