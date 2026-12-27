@@ -204,6 +204,21 @@ export default { path: file, sha256: ${JSON.stringify(ripgrep.sha256)} }`
     entrypoints: ["./src/index.ts", "./src/photon-worker.ts", "./src/claude-folder-worker.ts"],
     tsconfig: "./tsconfig.json",
     plugins: [
+      // A compiled Windows __filename is not an absolute path on Linux.
+      // The node adapter only needs an absolute base for its builtin imports.
+      {
+        name: "cross-platform-node-http",
+        setup(build) {
+          if (process.platform !== "win32" || item.os !== "linux") return
+          build.onLoad({ filter: /platform-node[/\\]dist[/\\]internal[/\\]http\.js$/ }, async (args) => ({
+            loader: "js",
+            contents: (await Bun.file(args.path).text()).replace(
+              'createRequire(typeof __filename === "string" ? __filename : import.meta.url)',
+              "createRequire(process.execPath)",
+            ),
+          }))
+        },
+      },
       appAssetsPlugin,
       solidPlugin,
       parcelWatcherPlugin,

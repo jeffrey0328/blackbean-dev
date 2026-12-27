@@ -2,6 +2,7 @@ import { $ } from "bun"
 import { readdir, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { Schema } from "effect"
+import { remoteName } from "./remote-release"
 
 // Ships the checked-out commit to the self-hosted update site (latest package only) and to GitHub releases (every
 // version kept), reads both back, and leaves the checkout as it found it. Committing, merging and carrying the
@@ -115,7 +116,11 @@ async function verify(version: string) {
     .split(/\r?\n/)
     .map((line) => line.trim())
 
-  const missing = [installer].filter((name) => !assets.includes(name))
+  const missing = [installer, remoteName(version)].filter((name) => !assets.includes(name))
+
+  if (!(await fetch(`${feed}${remoteName(version)}`, { method: "HEAD" })).ok) {
+    throw new Error(`The update site does not serve ${remoteName(version)}.`)
+  }
 
   if (missing.length > 0) throw new Error(`GitHub release v${version} lacks assets: ${missing.join(", ")}`)
 }

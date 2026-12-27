@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, open, rm } from "node:fs/promises"
 import { basename, join } from "node:path"
 import desktop from "../package.json"
 import { buildRelease } from "./release-build"
+import { buildRemote, remoteName } from "./remote-release"
 import { parseChecksums, shellQuote, stagingPath, swapScript, treeProblems } from "./relay-web-copy"
 
 // Publishes one release to the self-hosted update site (latest package only) and to GitHub releases
@@ -38,20 +39,24 @@ try {
 
     try {
       const ssh = ["-i", config.key, "-o", "BatchMode=yes"]
+      const remote = await buildRemote(release.output, release.version)
+      const archive = remoteName(release.version)
 
       // The immutable installer lands first; the manifest moves into place only after it is complete.
       await $`scp ${ssh} ${release.installer} ${`${config.host}:${config.dir}/${release.installerName}`}`
+      await $`scp ${ssh} ${remote} ${`${config.host}:${config.dir}/${archive}`}`
       await $`scp ${ssh} ${release.manifest} ${`${config.host}:${config.dir}/latest.yml.tmp`}`
       await $`ssh ${ssh} ${config.host} ${`mv -f ${config.dir}/latest.yml.tmp ${config.dir}/latest.yml`}`
 
       // The site keeps only the newest package; GitHub releases below keep the history.
       await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -type f '(' -name 'blackbean-*.exe' -o -name 'opencode-*.exe' ')' ! -name ${release.installerName} -delete`}`
+      await $`ssh ${ssh} ${config.host} ${`find ${config.dir} -maxdepth 1 -type f -name 'blackbean-linux-x64-baseline-*.tgz' ! -name ${archive} -delete`}`
 
       // The relay web bundle (archive + version manifest) lands under web/, latest only, and the
       // relay's nginx static copy is replaced in place as the offline fallback.
       await publishWebBundle(config, release.web)
 
-      await $`gh release create ${`v${release.version}`} ${release.installer} --repo ${repo} --title ${`v${release.version}`} --notes ${await releaseNotes(release.version)}`
+      await $`gh release create ${`v${release.version}`} ${release.installer} ${remote} --repo ${repo} --title ${`v${release.version}`} --notes ${await releaseNotes(release.version)}`
 
       const published = await fetchManifest(config.feed)
 
@@ -60,7 +65,7 @@ try {
       }
 
       const assets = await githubAssets(release.version)
-      const missing = [release.installerName].filter((name) => !assets.includes(name))
+      const missing = [release.installerName, archive].filter((name) => !assets.includes(name))
 
       if (missing.length > 0) throw new Error(`GitHub release v${release.version} lacks assets: ${missing.join(", ")}`)
 
@@ -255,10 +260,21 @@ async function repairFromSite(config: { feed: string }, version: string, manifes
 
     await Bun.write(installer, await response.arrayBuffer())
 
-    await $`gh release create ${`v${version}`} ${installer} --repo ${repo} --title ${`v${version}`} --notes ${await releaseNotes(version)}`
+    const names = [installerName]
+
+    if (Bun.semver.order(version, "1.2.0") >= 0) {
+      const name = remoteName(version)
+      const archive = await fetch(`${config.feed}${name}`)
+
+      if (!archive.ok) throw new Error(`The update site does not serve ${name} for repair.`)
+      await Bun.write(join(scratch, name), archive)
+      names.push(name)
+    }
+
+    await $`gh release create ${`v${version}`} ${names.map((name) => join(scratch, name))} --repo ${repo} --title ${`v${version}`} --notes ${await releaseNotes(version)}`
 
     const assets = await githubAssets(version)
-    const missing = [installerName].filter((name) => !assets.includes(name))
+    const missing = names.filter((name) => !assets.includes(name))
 
     if (missing.length > 0)
       throw new Error(`Repaired GitHub release v${version} still lacks assets: ${missing.join(", ")}`)
