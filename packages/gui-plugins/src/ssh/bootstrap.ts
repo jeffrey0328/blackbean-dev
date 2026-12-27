@@ -8,22 +8,41 @@ import { RemoteCli } from "./remote-cli"
 const registrationScript = `status=$("$cli" service status) || exit 0
 if [ "$status" = stopped ]; then exit 0; fi
 printf 'OPENCODE_SSH_STATUS=%s\\n' "$status"
-for file in "\${XDG_STATE_HOME:-$HOME/.local/state}"/opencode/service*.json; do
+state="$HOME/.blackbean/state"
+if [ -n "\${XDG_STATE_HOME:-}" ]; then state="$XDG_STATE_HOME/opencode"; fi
+for file in "$state"/service*.json "$HOME"/.local/state/opencode/service*.json; do
   if [ ! -f "$file" ]; then continue; fi
   printf 'OPENCODE_SSH_REGISTRATION_BEGIN\\n'
   cat "$file"
   printf '\\nOPENCODE_SSH_REGISTRATION_END\\n'
+  pid=$(sed -n 's/.*"pid"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p' "$file")
+  if [ -n "$pid" ] && [ "/proc/$pid/exe" -ef "$expected" ]; then
+    printf 'BLACKBEAN_SSH_MATCH=%s\\n' "$pid"
+  fi
 done
 `
 
-export const discoverScript = `set -eu
-${RemoteCli.discoverScript({ fromPath: true, cache: { directory: ".opencode/desktop-ssh", prefix: "0.0.0-beta-" } })}
+export function discoverScript(version: string) {
+  return `set -eu
+expected="${binaryPath(version)}"
+cli="$expected"
+if [ ! -x "$cli" ]; then
+  cli=""
+  for binary in "$HOME"/.blackbean/desktop-ssh/*/opencode; do
+    if [ -x "$binary" ]; then cli="$binary"; fi
+  done
+fi
+if [ -z "$cli" ]; then
+${RemoteCli.discoverScript({ fromPath: true, cache: { directory: ".opencode/desktop-ssh", prefix: "" } })}
+fi
 if [ -z "$cli" ]; then exit 0; fi
 ${registrationScript}`
+}
 
 export function startScript(version: string, replace = false) {
   return `set -eu
-cli="${binaryPath(version)}"
+expected="${binaryPath(version)}"
+cli="$expected"
 "$cli" service ${replace ? "restart" : "start"}
 ${registrationScript}`
 }
@@ -50,14 +69,15 @@ export function parseRegistration(output: string) {
   )) {
     const result = Schema.decodeUnknownOption(Registration)(match[1])
 
-    if (Option.isSome(result) && result.value.url === status) return result.value
+    if (Option.isSome(result) && result.value.url === status)
+      return { ...result.value, paired: output.split(/\r?\n/).includes(`BLACKBEAN_SSH_MATCH=${result.value.pid}`) }
   }
 
   return undefined
 }
 
 export function binaryPath(version: string) {
-  return `$HOME/.opencode/desktop-ssh/${RemoteCli.requireVersion(version)}/opencode`
+  return `$HOME/.blackbean/desktop-ssh/${RemoteCli.requireVersion(version)}/opencode`
 }
 
 function connectionAddress(address: string, password: string) {
@@ -87,9 +107,13 @@ export const bootstrap = Effect.fn("Ssh.bootstrap")(function* (input: {
       stdin: script,
     })
 
-  const registered = parseRegistration(yield* run(discoverScript))
+  const discovery = yield* Effect.try({ try: () => discoverScript(input.version), catch: SshFailure.from })
+  const registered = parseRegistration(yield* run(discovery))
 
-  if (registered && (input.development || registered.version === input.version))
+  const matches = (service: NonNullable<typeof registered>) =>
+    service.version === input.version && (!/^\d+\.\d+\.\d+$/.test(input.version) || service.paired)
+
+  if (registered && (input.development || matches(registered)))
     return yield* Effect.try({
       try: () => connectionAddress(registered.url, registered.password),
       catch: SshFailure.from,
@@ -105,7 +129,7 @@ export const bootstrap = Effect.fn("Ssh.bootstrap")(function* (input: {
   const version =
     input.development && !staged ? yield* RemoteCli.latestBeta().pipe(Effect.mapError(SshFailure.from)) : input.version
 
-  const setup = { version, directory: `.opencode/desktop-ssh/${version}` }
+  const setup = { version, directory: `.blackbean/desktop-ssh/${version}` }
 
   if (!staged) {
     const output = yield* run(RemoteCli.probeScript).pipe(Effect.mapError(() => new SshFailure("platform")))
@@ -150,7 +174,7 @@ export const bootstrap = Effect.fn("Ssh.bootstrap")(function* (input: {
 
   if (!registration) return yield* Effect.fail(new SshFailure("service"))
 
-  if (!input.development && registration.version !== input.version)
+  if (!input.development && !matches(registration))
     return yield* Effect.fail(new SshFailure("version", registration.version))
 
   return yield* Effect.try({

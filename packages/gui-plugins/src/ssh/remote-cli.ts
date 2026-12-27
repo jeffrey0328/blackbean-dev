@@ -76,7 +76,15 @@ export function archiveUrl(target: string, version: string) {
   if (!/^(linux|darwin)-(x64-baseline|arm64)(-musl)?$/.test(target))
     throw new Failure({ code: "platform", detail: target })
 
-  return `https://registry.npmjs.org/@opencode/cli-${target}/-/cli-${target}-${requireVersion(version)}.tgz`
+  const release = requireVersion(version)
+
+  if (/^\d+\.\d+\.\d+$/.test(release)) {
+    if (target !== "linux-x64-baseline") throw new Failure({ code: "platform", detail: target })
+
+    return `https://github.com/jeffrey0328/blackbean-dev/releases/download/v${release}/blackbean-${target}-${release}.tgz`
+  }
+
+  return `https://registry.npmjs.org/@opencode/cli-${target}/-/cli-${target}-${release}.tgz`
 }
 
 type Source = { type: "download"; url: string } | { type: "archive" } | { type: "installer"; binary?: string }
