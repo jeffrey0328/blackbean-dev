@@ -8,6 +8,7 @@ import { Credential } from "@opencode/core/credential"
 import { Integration } from "@opencode/core/integration"
 import { Location } from "@opencode/core/location"
 import { Model } from "@opencode/core/model"
+import { ModelRelay } from "@opencode/core/model-relay"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { Bus } from "@opencode/core/bus"
 import { Plugin } from "@opencode/core/plugin"
@@ -400,12 +401,9 @@ describe("OpenAIPlugin", () => {
       })
       const sessionID = Session.ID.make("ses_websocket_hooks")
       const agentID = Agent.ID.make("build")
-      const route = OpenAIResponses.route.with({
-        id: "deployment-responses",
-        provider: Provider.ID.azure,
-      })
-      const prepare = (preference?: Provider.Transport) =>
+      const prepare = (preference?: Provider.Transport, provider: Provider.ID = Provider.ID.azure) =>
         Effect.gen(function* () {
+          const route = OpenAIResponses.route.with({ id: "deployment-responses", provider })
           const model = SessionRunnerModel.resolved(route.model({ id: "gpt-5.5" }), {
             capabilities: { tools: true, input: ["text"], output: ["text"] },
             cost: [],
@@ -442,6 +440,37 @@ describe("OpenAIPlugin", () => {
       expect(prepared.options.http).toBeUndefined()
       expect(defaulted.options.webSocket).toBeUndefined()
       expect(disabled.options.webSocket).toBeUndefined()
+
+      const state = yield* ModelRelay.update({
+        action: "save",
+        relay: { name: "Subscription test", host: "studio", proxyPort: 8000 },
+      })
+      const serverID = required(state.servers.find((item) => item.name === "Subscription test")).id
+      const bind = (enabled: boolean) =>
+        ModelRelay.update({ action: "bind", binding: { enabled, serverID, providerID: Provider.ID.openai } })
+      yield* Effect.addFinalizer(() =>
+        bind(false).pipe(Effect.andThen(ModelRelay.update({ action: "remove", serverID })), Effect.orDie),
+      )
+      yield* bind(true)
+      expect((yield* prepare("websocket", Provider.ID.openai)).options.webSocket).toBeUndefined()
+      yield* credentials.create({
+        integrationID: Integration.ID.make("openai"),
+        value: Credential.OAuth.make({
+          type: "oauth",
+          methodID: Integration.MethodID.make("chatgpt-browser"),
+          access: "test-access",
+          refresh: "test-refresh",
+          expires: Date.now() + 60_000,
+        }),
+      })
+      yield* drain
+      const subscription = yield* prepare("websocket", Provider.ID.openai)
+      expect(subscription.request.model.route.endpoint.baseURL).toBe("https://chatgpt.com/backend-api/codex")
+      expect(subscription.options.http).toBeDefined()
+      expect(subscription.options.webSocket).toBeUndefined()
+      expect((yield* prepare("websocket")).options.webSocket).toBe(executor)
+      yield* bind(false)
+      expect((yield* prepare("websocket", Provider.ID.openai)).options.webSocket).toBe(executor)
     }),
   )
 })

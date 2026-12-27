@@ -111,16 +111,18 @@ import type {
   ExperimentalSessionLogOutput,
   MessageListInput,
   MessageListOutput,
-  ModelListInput,
-  ModelListOutput,
-  ModelDefaultInput,
-  ModelDefaultOutput,
+  ExperimentalModelRelayInput,
+  ExperimentalModelRelayOutput,
   ExperimentalModelDiscoverInput,
   ExperimentalModelDiscoverOutput,
   ExperimentalModelVerifyInput,
   ExperimentalModelVerifyOutput,
   ExperimentalModelSuggestInput,
   ExperimentalModelSuggestOutput,
+  ModelListInput,
+  ModelListOutput,
+  ModelDefaultInput,
+  ModelDefaultOutput,
   ExperimentalGenerateTextInput,
   ExperimentalGenerateTextOutput,
   ExperimentalGenerateImageInput,
@@ -1282,6 +1284,24 @@ export function make(options: ClientOptions) {
           ),
       },
       model: {
+        relay: (input: ExperimentalModelRelayInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalModelRelayOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/model/relay`,
+              query: { location: input["location"] },
+              body: {
+                action: input["action"],
+                serverID: input["serverID"],
+                relay: input["relay"],
+                binding: input["binding"],
+              },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
         discover: (input: ExperimentalModelDiscoverInput, requestOptions?: RequestOptions) =>
           request<ExperimentalModelDiscoverOutput>(
             {

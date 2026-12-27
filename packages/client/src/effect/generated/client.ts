@@ -117,16 +117,18 @@ import type {
   ExperimentalSessionLogOutput,
   MessageListInput,
   MessageListOutput,
-  ModelListInput,
-  ModelListOutput,
-  ModelDefaultInput,
-  ModelDefaultOutput,
+  ExperimentalModelRelayInput,
+  ExperimentalModelRelayOutput,
   ExperimentalModelDiscoverInput,
   ExperimentalModelDiscoverOutput,
   ExperimentalModelVerifyInput,
   ExperimentalModelVerifyOutput,
   ExperimentalModelSuggestInput,
   ExperimentalModelSuggestOutput,
+  ModelListInput,
+  ModelListOutput,
+  ModelDefaultInput,
+  ModelDefaultOutput,
   ExperimentalGenerateTextInput,
   ExperimentalGenerateTextOutput,
   ExperimentalGenerateImageInput,
@@ -1005,22 +1007,18 @@ const EndpointMessageList = (raw: RawClient["server.message"]) => (input: Messag
 
 const adaptGroupMessage = (raw: RawClient["server.message"]) => ({ list: EndpointMessageList(raw) })
 
-const EndpointModelList = (raw: RawClient["server.model"]) => (input?: ModelListInput) =>
-  preserveEffect<ModelListOutput>()(
-    raw["model.list"]({ query: { location: input?.["location"], types: input?.["types"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
+const EndpointExperimentalModelRelay = (raw: RawClient["server.model"]) => (input: ExperimentalModelRelayInput) =>
+  preserveEffect<ExperimentalModelRelayOutput>()(
+    raw["experimental.model.relay"]({
+      query: { location: input["location"] },
+      payload: {
+        action: input["action"],
+        serverID: input["serverID"],
+        relay: input["relay"],
+        binding: input["binding"],
+      },
+    }).pipe(Effect.mapError(mapClientError)),
   )
-
-const EndpointModelDefault = (raw: RawClient["server.model"]) => (input?: ModelDefaultInput) =>
-  preserveEffect<ModelDefaultOutput>()(
-    raw["model.default"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
-  )
-
-const adaptGroupModel = (raw: RawClient["server.model"]) => ({
-  list: EndpointModelList(raw),
-  default: EndpointModelDefault(raw),
-})
 
 const EndpointExperimentalModelDiscover = (raw: RawClient["server.model"]) => (input: ExperimentalModelDiscoverInput) =>
   preserveEffect<ExperimentalModelDiscoverOutput>()(
@@ -1062,9 +1060,27 @@ const EndpointExperimentalModelSuggest = (raw: RawClient["server.model"]) => (in
   )
 
 const adaptGroupExperimentalModel = (raw: RawClient["server.model"]) => ({
+  relay: EndpointExperimentalModelRelay(raw),
   discover: EndpointExperimentalModelDiscover(raw),
   verify: EndpointExperimentalModelVerify(raw),
   suggest: EndpointExperimentalModelSuggest(raw),
+})
+
+const EndpointModelList = (raw: RawClient["server.model"]) => (input?: ModelListInput) =>
+  preserveEffect<ModelListOutput>()(
+    raw["model.list"]({ query: { location: input?.["location"], types: input?.["types"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const EndpointModelDefault = (raw: RawClient["server.model"]) => (input?: ModelDefaultInput) =>
+  preserveEffect<ModelDefaultOutput>()(
+    raw["model.default"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupModel = (raw: RawClient["server.model"]) => ({
+  list: EndpointModelList(raw),
+  default: EndpointModelDefault(raw),
 })
 
 const EndpointExperimentalGenerateText =

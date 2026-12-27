@@ -15,6 +15,27 @@ const ListQuery = Schema.Struct({
 
 export const ModelGroup = HttpApiGroup.make("server.model")
   .add(
+    HttpApiEndpoint.post("experimental.model.relay", "/api/experimental/model/relay", {
+      query: LocationQuery,
+      payload: Schema.Struct({
+        action: Schema.Literals(["read", "verify", "save", "remove", "bind"]),
+        serverID: Schema.optional(Schema.NonEmptyString),
+        relay: Schema.optional(Model.Relay),
+        binding: Schema.optional(Model.RelayBinding),
+      }),
+      success: Model.Relays,
+      error: [InvalidRequestError, ServiceUnavailableError],
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.model.relay",
+          summary: "Manage a provider's model relay",
+          description: "Experimental: may change without compatibility guarantees. Test or configure an SSH relay shared by the provider's connections.",
+        }),
+      ),
+  )
+  .add(
     HttpApiEndpoint.get("model.list", "/api/model", {
       query: ListQuery,
       success: Location.response(Schema.Array(Model.Info)),

@@ -3,6 +3,7 @@ export * as OpenAISubscriptionModels from "./openai-subscription-models.js"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { Effect, Stream } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+import { ModelRelay } from "../../model-relay.js"
 import { App } from "../../app.js"
 import { Bus } from "../../bus.js"
 import { Credential } from "../../credential.js"
@@ -83,7 +84,7 @@ export const live = Effect.fnUntraced(function* (
 ) {
   const cache = yield* SharedCache.Service
   const credentials = yield* Credential.Service
-  const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
+  const http = yield* HttpClient.HttpClient
   return yield* ProviderRefresh.start({
     integrationID: "openai",
     initial: undefined as Readonly<Record<string, readonly string[]>> | undefined,
@@ -100,21 +101,23 @@ export const live = Effect.fnUntraced(function* (
         .get({
           key: `openai-subscription-models:${credential.methodID}:${IntegrationConnection.key(connection)}`,
           ...options,
-          load: http
-            .execute(input.request(credential).pipe(HttpClientRequest.setHeader("User-Agent", App.useragent(ctx.app))))
-            .pipe(
-              Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenAISubscriptionCatalog.Listed)),
-              Effect.flatMap((body) => {
-                const models = OpenAISubscriptionCatalog.eligible(body.models)
-                if (models.length === 0) return Effect.fail(new Error("The account lists no models"))
-                return Effect.succeed(
-                  Object.fromEntries(
-                    models.map((model) => [model.slug, (model.service_tiers ?? []).map((tier) => tier.id).toSorted()]),
-                  ),
-                )
-              }),
-              Effect.timeout("15 seconds"),
-            ),
+          load: ModelRelay.transport("openai")(
+            input.request(credential).pipe(HttpClientRequest.setHeader("User-Agent", App.useragent(ctx.app))),
+            http.execute,
+          ).pipe(
+            Effect.flatMap(HttpClientResponse.filterStatusOk),
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(OpenAISubscriptionCatalog.Listed)),
+            Effect.flatMap((body) => {
+              const models = OpenAISubscriptionCatalog.eligible(body.models)
+              if (models.length === 0) return Effect.fail(new Error("The account lists no models"))
+              return Effect.succeed(
+                Object.fromEntries(
+                  models.map((model) => [model.slug, (model.service_tiers ?? []).map((tier) => tier.id).toSorted()]),
+                ),
+              )
+            }),
+            Effect.timeout("15 seconds"),
+          ),
         })
         .pipe(Effect.orElseSucceed(() => undefined))
       return { connection, value }
