@@ -181,6 +181,7 @@ export function settingsSearchIndex(input: {
 
     if (desktop) {
       add({ tab: "archives", label: pageLabels.archives }, view("archives"), server.name, server.key)
+      add({ tab: "relays", label: pageLabels.relays, keywords: "ssh proxy relay" }, view("relays"), server.name, server.key)
       add(
         { tab: "providers", label: "settings.providerModels.title", keywords: "connect model visibility" },
         view("providers"),

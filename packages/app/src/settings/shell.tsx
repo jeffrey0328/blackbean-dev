@@ -21,6 +21,7 @@ import { SettingsKeybinds } from "./keybinds/keybinds"
 import { SettingsNotifications } from "./notifications/notifications"
 import { SettingsProviders } from "./providers/providers"
 import { SettingsProviderModels } from "./providers/combined"
+import { SettingsRelays } from "./providers/relay"
 import { SettingsArchives } from "./archives/archives"
 import { SettingsInterfacePages } from "./interface-pages"
 import { SettingsModels } from "./models/models"
@@ -69,6 +70,7 @@ const serverTabs = [
 const serverPages = {
   archives: { title: pageLabels.archives, description: "settings.archives.description" },
   providers: { title: "settings.providers.title", description: "settings.providers.description" },
+  relays: { title: "settings.relay.title", description: undefined },
   models: { title: "settings.models.title", description: "settings.models.description" },
   extensions: { title: "settings.desktop.customize", description: undefined },
   capabilities: { title: "settings.capabilities.tab", description: "settings.extensions.description" },
@@ -311,6 +313,7 @@ function RootSettings(props: { project?: LocalProject }) {
         {
           items: [
             { value: "providers", icon: pageIcons.providers, label: language.t("settings.providerModels.title") },
+            { value: "relays", icon: pageIcons.relays, label: language.t(pageLabels.relays) },
             { value: "capabilities", icon: pageIcons.capabilities, label: language.t(pageLabels.capabilities) },
             { value: "projects", icon: pageIcons.projects, label: language.t(pageLabels.projects) },
           ],
@@ -410,7 +413,7 @@ function RootSettings(props: { project?: LocalProject }) {
         fallback={
           <Show when={surface.server()}>
             {(entry) => (
-              <For each={surface.desktop() ? [...serverTabs.filter((item) => item.value !== "models"), { value: "archives" as const }] : serverTabs}>
+              <For each={surface.desktop() ? [...serverTabs.filter((item) => item.value !== "models"), { value: "archives" as const }, { value: "relays" as const }] : serverTabs}>
                 {(item) => (
                   <SettingsPanel value={item.value}>
                     <SettingsServerUnavailable
@@ -433,6 +436,11 @@ function RootSettings(props: { project?: LocalProject }) {
             <SettingsPanel value="archives">
               <SettingsArchives headerAction={<SettingsServerSwitcher />} />
             </SettingsPanel>
+            <Show when={surface.desktop()}>
+              <SettingsPanel value="relays">
+                <SettingsRelays headerAction={<SettingsServerSwitcher />} />
+              </SettingsPanel>
+            </Show>
             <SettingsPanel value="providers">
               <Show when={!surface.desktop()} fallback={
                 <SettingsProviderModels directory={activeDirectory()} headerAction={<SettingsServerSwitcher />} />
