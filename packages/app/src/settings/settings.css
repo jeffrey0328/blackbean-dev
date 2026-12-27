@@ -1083,6 +1083,21 @@
   }
 }
 
+.settings-provider-relay [data-component="settings-row"] {
+  flex-wrap: nowrap;
+}
+
+.settings-provider-relay [data-slot="settings-row-control"] {
+  width: auto;
+  max-width: 60%;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-provider-relay [data-component="select-v2-root"] {
+  min-width: 0;
+}
+
 .settings-provider-row {
   display: flex;
   flex-wrap: wrap;

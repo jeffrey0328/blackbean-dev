@@ -49,6 +49,7 @@ import { useProviderAccountActions } from "./account-actions"
 import { connectionDefinition, customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
 import { CustomProviderForm, DialogCustomProvider } from "./custom-form"
 import { ModelLibrary } from "./model-library"
+import { ProviderRelay } from "./relay"
 import { ConnectionForm, EditConnectionForm } from "./connection-form"
 import { DialogConfirmProviderRemoval } from "./confirm-removal"
 import {
@@ -1294,6 +1295,7 @@ export const SettingsProviders: Component<{
                       />
                     </div>
                   </Show>
+                  <ProviderRelay providerID={item().id} directory={props.directory} />
                 </>
               )}
             </Show>
