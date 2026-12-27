@@ -19,24 +19,24 @@ describe("ssh add dialog machine", () => {
   // A double click used to load the chunk twice and open two dialogs.
   test("a second click joins the dialog loading and opens one", () => {
     const result = replay([
-      { type: "add.requested", openProject: false },
-      { type: "add.requested", openProject: true },
+      { type: "add.requested" },
+      { type: "add.requested" },
       { type: "add.loaded", attempt: 1, module },
       { type: "add.loaded", attempt: 1, module },
     ])
 
     expect(result.effects).toEqual([
       { type: "load", attempt: 1 },
-      { type: "open", module, openProject: true },
+      { type: "open", module },
     ])
   })
 
   // A chunk that failed to load used to leave the click unanswered, with an unhandled rejection.
   test("a chunk that fails or stalls says so and the next click loads again", () => {
     const result = replay([
-      { type: "add.requested", openProject: false },
+      { type: "add.requested" },
       { type: "add.failed", attempt: 1, error: "chunk" },
-      { type: "add.requested", openProject: false },
+      { type: "add.requested" },
     ])
 
     expect(result.effects).toEqual([
@@ -48,10 +48,10 @@ describe("ssh add dialog machine", () => {
 
   test("a chunk that loads after the plugin went away opens nothing", () => {
     const result = replay([
-      { type: "add.requested", openProject: false },
+      { type: "add.requested" },
       { type: "disposed" },
       { type: "add.loaded", attempt: 1, module },
-      { type: "add.requested", openProject: false },
+      { type: "add.requested" },
     ])
 
     expect(result.state).toEqual({ status: "disposed" })

@@ -1510,6 +1510,7 @@ export function mountBrowserRegion(input: RegionHost) {
       settings() {},
       project() {},
       draft() {},
+      startLocalTask() {},
       command() {},
     })
 

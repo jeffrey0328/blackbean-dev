@@ -13,6 +13,7 @@ import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
 import { Git } from "../../git.js"
 import { Permission } from "../../permission.js"
+import { Project } from "../../project.js"
 import { Worktree } from "../../worktree.js"
 import { registerSidebarProjects } from "./sidebar-projects.js"
 
@@ -22,6 +23,27 @@ export const RenameInput = Schema.Struct({
 })
 
 const RenameOutput = Schema.Struct({ sessionID: Session.ID, title: Schema.String })
+
+const CreateInput = Schema.Struct({
+  title: Schema.Trim.check(Schema.isNonEmpty()),
+  directory: Schema.optionalKey(Schema.Trim.check(Schema.isNonEmpty())).annotate({
+    description: "Existing project directory. Defaults to the current directory.",
+  }),
+  unassigned: Schema.optionalKey(Schema.Boolean).annotate({
+    description: "Create a fresh no-project folder instead of using a project. Omit directory.",
+  }),
+  prompt: Schema.optionalKey(Schema.Trim.check(Schema.isNonEmpty())).annotate({
+    description: "First task to submit immediately. Omit for an empty conversation.",
+  }),
+})
+
+const CreateOutput = Schema.Struct({
+  sessionID: Session.ID,
+  title: Schema.String,
+  directory: AbsolutePath,
+  prompted: Schema.Boolean,
+  error: Schema.optionalKey(Schema.String),
+})
 
 export const MoveInput = Schema.Struct({
   sessionID: Schema.optionalKey(Session.ID).annotate({ description: "Omit to move the current session." }),
@@ -100,7 +122,9 @@ export const Plugin = {
   id: "opencode.tools",
   effect: Effect.fn("OpenCodeTools.Plugin")(function* (ctx: Context) {
     const access = yield* FileAccess.Service
+    const fs = yield* FSUtil.Service
     const permission = yield* Permission.Service
+    const projects = yield* Project.Service
     const environment = yield* Environment.Service
     const hook = (event: SessionHooks["context"]) =>
       Effect.sync(() => {
@@ -143,6 +167,64 @@ export const Plugin = {
             )
           },
         })
+        if (environment.local && ctx.location.workspaceID === undefined)
+          draft.add({
+            name: "create",
+            description:
+              "Create an independent top-level BlackBean conversation on this server when the user asks for a new chat. Optionally start its first task. Does not move or fork this session. Return the new ID, not a subagent.",
+            input: CreateInput,
+            output: CreateOutput,
+            options: { namespace: "opencode.session", codemode: { pinned: true } },
+            execute: (input, context) =>
+              Effect.gen(function* () {
+                if (input.directory && input.unassigned)
+                  return yield* new ToolFailure({ message: "Choose either directory or unassigned." })
+                const source = yield* ctx.session.get({ sessionID: context.sessionID })
+                if (source.parentID || source.location.workspaceID)
+                  return yield* new ToolFailure({ message: "Create independent conversations from a local main session." })
+                yield* permission.assert({
+                  action: "opencode_session_create",
+                  resources: [input.title],
+                  save: ["*"],
+                  ...Permission.invocation(context),
+                })
+                const target = input.directory
+                  ? yield* access.resolve({
+                      path: AbsolutePath.make(FileAccess.resolvePath(source.location.directory, input.directory)),
+                      kind: "directory",
+                    })
+                  : undefined
+                if (target) {
+                  yield* access.authorizeExternal([target], context)
+                  if (!(yield* fs.isDir(target.absolute)))
+                    return yield* new ToolFailure({ message: `Directory not found: ${target.absolute}` })
+                }
+                const directory = input.unassigned
+                  ? yield* projects.createUnassigned()
+                  : target?.absolute ?? source.location.directory
+                const created = yield* ctx.session.create({
+                  title: input.title,
+                  location: { directory },
+                  model: source.model,
+                  agent: source.agent,
+                  permissions: source.permissions?.filter((rule) => rule.effect !== "allow"),
+                })
+                const prompted = input.prompt
+                  ? yield* ctx.session.prompt({ sessionID: created.id, text: input.prompt, delivery: "queue" }).pipe(
+                      Effect.as(true),
+                      Effect.orElseSucceed(() => false),
+                    )
+                  : false
+                const output = {
+                  sessionID: created.id,
+                  title: input.title,
+                  directory,
+                  prompted,
+                  ...(input.prompt && !prompted ? { error: "First task not confirmed. Check this session before retrying." } : {}),
+                }
+                return { output, content: JSON.stringify(output) }
+              }).pipe(Effect.mapError(toolFailure("Unable to create conversation"))),
+          })
         // Worktrees and directory-based session moves require the server's local host filesystem,
         // so non-local environments (workspace sandboxes and bare runtimes) never register them.
         if (environment.local) {

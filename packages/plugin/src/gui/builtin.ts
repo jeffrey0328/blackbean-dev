@@ -442,6 +442,20 @@ export interface BuiltinOpenOptions extends OpenOptions {
 /** `Layout` with the abilities only built-ins use. */
 export interface BuiltinLayout extends Layout {
   /**
+   * Creates a no-project conversation on the desktop's own server, submits the first task and shows its tab.
+   * Reports creation or submission failures in the app. Only call after an explicit user action.
+   *
+   * @param input - Local task and the built-in instructions to attach.
+   */
+  startLocalTask(input: {
+    /** Title shown in the session list. */
+    readonly title: string
+    /** First user message, without credentials. */
+    readonly text: string
+    /** Built-in skill ID to attach to the first message. */
+    readonly skill: string
+  }): void
+  /**
    * `Layout.open`, which can also place the tab after another one.
    *
    * @param key - `${plugin}:${tab id}`.

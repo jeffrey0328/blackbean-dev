@@ -46,6 +46,8 @@ describe("SkillPlugin.Plugin", () => {
       ).pipe(Effect.provide(config()), Effect.provide(Flag.testLayer()), Effect.provide(localEnvironment))
       const skills = yield* skill.list()
       const report = skills.find((item) => item.id === "report")
+      expect(skills.find((item) => item.id === "new-conversation")?.content).toContain("tools.opencode.session.create")
+      expect(skills.find((item) => item.id === "ssh-setup")?.content).toContain("127.0.0.1")
 
       expect(skills).toContainEqual(
         expect.objectContaining({
@@ -112,7 +114,9 @@ describe("SkillPlugin.Plugin", () => {
         Effect.provide(Flag.testLayer([], { app: { channel: "local" } })),
         Effect.provide(sandboxEnvironment),
       )
-      const opencode = (yield* skill.list()).find((item) => item.id === "opencode")
+      const skills = yield* skill.list()
+      expect(skills.some((item) => item.id === "new-conversation" || item.id === "ssh-setup")).toBe(false)
+      const opencode = skills.find((item) => item.id === "opencode")
       expect(opencode?.content).toBe(SkillPlugin.OpencodeContent)
       expect(opencode?.content).not.toContain("opencode://")
     }),

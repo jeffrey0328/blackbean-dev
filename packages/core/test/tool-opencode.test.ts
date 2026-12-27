@@ -32,6 +32,42 @@ import { makePluginTestLayer, PluginTestLayer } from "./plugin/fixture"
 
 const it = testEffect(PluginTestLayer)
 
+it.effect("creates a separate main conversation in an existing folder without moving the caller", () =>
+  Effect.gen(function* () {
+    const plugins = yield* Plugin.Service
+    const registry = yield* Tool.Service
+    const sessions = yield* Session.Service
+    const location = yield* Location.Service
+    yield* OpenCodeTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
+    const caller = yield* sessions.create({ title: "Original", location: { directory: location.directory } })
+    const create = (directory: string) =>
+      executeTool(registry, {
+        sessionID: caller.id,
+        ...toolIdentity,
+        call: {
+          type: "tool-call",
+          id: `create-${directory}`,
+          name: "execute",
+          input: { code: `return await tools.opencode.session.create({title:"Review",directory:${JSON.stringify(directory)}})` },
+        },
+      })
+    expect(JSON.stringify(yield* create("missing"))).toContain("Directory not found")
+    const directory = AbsolutePath.make(path.join(location.directory, "project"))
+    yield* Effect.promise(() => fs.mkdir(directory))
+    const result = yield* create("project")
+    const part = result.content?.[0]
+    if (part?.type !== "text") throw new Error("No session result")
+    const output = JSON.parse(part.text)
+    expect(output.prompted).toBe(false)
+    const created = yield* sessions.get(Session.ID.make(output.sessionID))
+    expect(created.id).not.toBe(caller.id)
+    expect(created.title).toBe("Review")
+    expect(created.parentID).toBeUndefined()
+    expect(created.location.directory).toBe(directory)
+    expect(yield* sessions.get(caller.id)).toEqual(caller)
+  }),
+)
+
 it.effect("sidebar tools use one-shot desktop requests, reject foreign replies and expire unattended commands", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
@@ -400,6 +436,7 @@ confined.effect("withholds session moves and worktrees from a confined workspace
     expect(paths).toContain("opencode.session.rename")
     expect(paths).toContain("opencode.models")
     expect(paths).not.toContain("opencode.session.move")
+    expect(paths).not.toContain("opencode.session.create")
     expect(paths).not.toContain("opencode.worktree_create")
     expect(paths).not.toContain("opencode.worktree_list")
     expect(paths).not.toContain("opencode.worktree_remove")
