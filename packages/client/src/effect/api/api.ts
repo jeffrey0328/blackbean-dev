@@ -1517,21 +1517,17 @@ export interface MessageApi<E = never> {
   readonly list: MessageListOperation<E>
 }
 
-export type ModelListInput = {
+export type ExperimentalModelRelayInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly types?: ReadonlyArray<Model.Type> | undefined
+  readonly action: "read" | "verify" | "save" | "remove" | "bind"
+  readonly serverID?: string | undefined
+  readonly relay?: Model.Relay | undefined
+  readonly binding?: Model.RelayBinding | undefined
 }
-export type ModelListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Model.Info> }
-export type ModelListOperation<E = never> = (input?: ModelListInput) => Effect.Effect<ModelListOutput, E>
-
-export type ModelDefaultInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
-export type ModelDefaultOutput = { readonly location: Location.PublicRef; readonly data: Model.Info | undefined }
-export type ModelDefaultOperation<E = never> = (input?: ModelDefaultInput) => Effect.Effect<ModelDefaultOutput, E>
-
-export interface ModelApi<E = never> {
-  readonly list: ModelListOperation<E>
-  readonly default: ModelDefaultOperation<E>
-}
+export type ExperimentalModelRelayOutput = Model.Relays
+export type ExperimentalModelRelayOperation<E = never> = (
+  input: ExperimentalModelRelayInput,
+) => Effect.Effect<ExperimentalModelRelayOutput, E>
 
 export type ExperimentalModelDiscoverInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
@@ -1609,9 +1605,26 @@ export type ExperimentalModelSuggestOperation<E = never> = (
 ) => Effect.Effect<ExperimentalModelSuggestOutput, E>
 
 export interface ExperimentalModelApi<E = never> {
+  readonly relay: ExperimentalModelRelayOperation<E>
   readonly discover: ExperimentalModelDiscoverOperation<E>
   readonly verify: ExperimentalModelVerifyOperation<E>
   readonly suggest: ExperimentalModelSuggestOperation<E>
+}
+
+export type ModelListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly types?: ReadonlyArray<Model.Type> | undefined
+}
+export type ModelListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Model.Info> }
+export type ModelListOperation<E = never> = (input?: ModelListInput) => Effect.Effect<ModelListOutput, E>
+
+export type ModelDefaultInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+export type ModelDefaultOutput = { readonly location: Location.PublicRef; readonly data: Model.Info | undefined }
+export type ModelDefaultOperation<E = never> = (input?: ModelDefaultInput) => Effect.Effect<ModelDefaultOutput, E>
+
+export interface ModelApi<E = never> {
+  readonly list: ModelListOperation<E>
+  readonly default: ModelDefaultOperation<E>
 }
 
 export type ExperimentalGenerateTextInput = { readonly prompt: string; readonly model?: Model.Ref | undefined }

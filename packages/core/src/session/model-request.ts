@@ -36,6 +36,7 @@ import { HttpClientRequest, HttpClientResponse } from "effect/http"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { App } from "../app.js"
 import { Instructions } from "../instructions/index.js"
+import { ModelRelay } from "../model-relay.js"
 import { Permission } from "../permission.js"
 import { PluginHooks } from "../plugin/hooks.js"
 import { QuestionTool } from "../tool/plugin/question.js"
@@ -406,8 +407,11 @@ export const layer = Layer.effect(
         : undefined
       // HTTP hooks wrap every HTTP request, including the WebSocket fallback path. The route decides
       // which transport actually carries the request, so both hook families are always offered.
+      // A subscription normally reuses a direct WebSocket. Relayed requests use
+      // the provider's streaming HTTP transport, including continuations and retries.
+      const relay = yield* Effect.promise(() => ModelRelay.read(model.ref.providerID))
       const webSocket =
-        input.webSocket === "session" && model.transport === "websocket"
+        !relay && input.webSocket === "session" && model.transport === "websocket"
           ? transport.bind(
               session.id,
               {
@@ -435,7 +439,7 @@ export const layer = Layer.effect(
       return {
         event: shaped,
         request,
-        options: { ...(http ? { http } : {}), ...(webSocket ? { webSocket } : {}) },
+        options: { ...(relay ? { http: ModelRelay.middleware(relay, http) } : http ? { http } : {}), ...(webSocket ? { webSocket } : {}) },
         retry: (event: Parameters<Prepared["retry"]>[0]) =>
           hooks.trigger("session", "retry", event).pipe(Effect.asVoid),
         // Permission.assert and the question tool throw declines as defects so tools cannot

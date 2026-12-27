@@ -1,5 +1,7 @@
 export * as AISDK from "./aisdk.js"
 
+import { ModelRelay } from "./model-relay.js"
+
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { httpFetch } from "@opencode/util/effect/app-node-platform"
 import { APICallError } from "@ai-sdk/provider"
@@ -172,10 +174,13 @@ function prepareOptions(model: RuntimeInfo, pkg: string, outbound: Fetch) {
     if (certified) Object.assign(opts, certified.init, { redirect: "error" })
     const send: Fetch = certified ? certified.fetch : isFetch(customFetch) ? customFetch : outbound
     const middleware = httpMiddleware.getStore()
+    const relay = middleware ? undefined : await ModelRelay.read(model.providerID)
     const res = await (
       middleware
         ? throughMiddleware(middleware, send, input, { ...opts, timeout: false })
-        : send(input, { ...opts, timeout: false })
+        : relay
+          ? ModelRelay.forward(relay, input, opts, tls)
+          : send(input, { ...opts, timeout: false })
     ).finally(() => clearTimeout(headerTimer))
     if (timeouts.chunkTimeout === false) return res
     return wrapSSE(res, timeouts.chunkTimeout, chunks)

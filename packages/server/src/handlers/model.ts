@@ -1,5 +1,6 @@
 import { Model } from "@opencode/core/model"
 import { ModelDiscovery } from "@opencode/core/model-discovery"
+import { ModelRelay } from "@opencode/core/model-relay"
 import { GoogleEndpoint } from "@opencode/core/google-endpoint"
 import { OpenAISubscriptionCatalog } from "@opencode/core/openai-subscription-catalog"
 import { ModelsDev } from "@opencode/core/models-dev"
@@ -215,6 +216,44 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       }
     })
     return handlers
+      .handle(
+        "experimental.model.relay",
+        Effect.fnUntraced(function* (ctx) {
+          const input = ctx.payload
+          const failure = () =>
+            new InvalidRequestError({
+              message: "Could not configure server forwarding. Check the SSH host and remote proxy port.",
+              kind: "model_relay",
+              field: "relay",
+            })
+          const state = yield* Effect.tryPromise({ try: ModelRelay.list, catch: failure })
+          if (input.action === "read") return state
+          if (input.action === "remove" && input.serverID)
+            return yield* ModelRelay.update({ action: "remove", serverID: input.serverID }).pipe(Effect.mapError(failure))
+          if (input.action === "bind" && input.binding) {
+            const binding = input.binding
+            const server = state.servers.find((item) => item.id === binding.serverID)
+            if (!server) return yield* failure()
+            if (binding.enabled) {
+              const resolved = yield* resolve({ providerID: binding.providerID })
+              yield* Effect.tryPromise({
+                try: (signal) => ModelRelay.verify(server, resolved.effectiveBaseURL, signal),
+                catch: failure,
+              })
+            }
+            return yield* ModelRelay.update({ action: "bind", binding }).pipe(Effect.mapError(failure))
+          }
+          const relay = input.relay
+          if (!relay || (input.action !== "verify" && input.action !== "save")) return yield* failure()
+          yield* Effect.tryPromise({
+            try: (signal) =>
+              input.serverID ? ModelRelay.verify(relay, undefined, signal) : ModelRelay.login(relay, signal),
+            catch: failure,
+          })
+          if (input.action === "verify") return state
+          return yield* ModelRelay.update({ action: "save", serverID: input.serverID, relay }).pipe(Effect.mapError(failure))
+        }),
+      )
       .handle(
         "experimental.model.discover",
         Effect.fnUntraced(function* (ctx) {

@@ -3,6 +3,7 @@ export * as ModelDiscovery from "./model-discovery.js"
 import { Effect, Option, Schema } from "effect"
 import { ConfigProvider } from "@opencode/schema/config/provider"
 import { ModelsDev } from "./models-dev.js"
+import { ModelRelay } from "./model-relay.js"
 import { OpenAISubscriptionCatalog } from "./openai-subscription-catalog.js"
 
 export type Input = {
@@ -122,7 +123,7 @@ export const discoverWithPath = Effect.fnUntraced(function* (
         const target = new URL(baseURL)
         target.pathname = `${path}${suffix}`
         for (let page = 0; page < 100; page++) {
-          const response = await fetch(target, { headers, redirect: "manual", signal })
+          const response = await ModelRelay.send(input.providerID, target, { headers, redirect: "manual", signal })
           const body: unknown = await response.json().catch(() => undefined)
           const reason = classify(response.status, body)
           if (reason) throw failure(reason)
@@ -388,7 +389,7 @@ export const verify = Effect.fnUntraced(function* (
           }
   const result = yield* Effect.tryPromise({
     try: async (signal) => {
-      const response = await fetch(url, {
+      const response = await ModelRelay.send(input.providerID, url, {
         method: "POST",
         headers,
         body: JSON.stringify(body),

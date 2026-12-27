@@ -25,6 +25,7 @@ import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { aiClient, requestExecutor } from "./effect/app-node-platform.js"
 import { Integration } from "./integration.js"
 import { ModelResolver } from "./model-resolver.js"
+import { ModelRelay } from "./model-relay.js"
 import { Model } from "./model.js"
 import { ModelRetry } from "./model-retry.js"
 
@@ -159,6 +160,7 @@ export const layer = Layer.effect(
           }),
         )
         .pipe(
+          ModelRelay.route(resolved.ref.providerID),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(resolved.ref, error)),
         )
@@ -200,6 +202,7 @@ export const layer = Layer.effect(
           resolution: input.resolution,
         })
         .pipe(
+          ModelRelay.route(input.model.providerID),
           Effect.provideService(AI.Service, llm),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
@@ -241,6 +244,7 @@ export const layer = Layer.effect(
           questions: input.questions,
         })
         .pipe(
+          ModelRelay.route(input.model.providerID),
           Effect.provideService(AI.Service, llm),
           ModelRetry.retryOneShot,
           Effect.mapError((error) => providerError(input.model, error)),
@@ -265,6 +269,7 @@ export const layer = Layer.effect(
         .pipe(Effect.mapError((error) => resolutionError(ref, "video", error)))
       if (!model) return yield* missing(ref, "video")
       return yield* run(model).pipe(
+        ModelRelay.route(ref.providerID),
         Effect.provideService(AI.Service, llm),
         Effect.mapError((error) => providerError(ref, error)),
       )

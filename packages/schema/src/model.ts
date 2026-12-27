@@ -11,6 +11,35 @@ import { ephemeral, inventory } from "./event.js"
 export const ID = Schema.String.pipe(Schema.brand("Model.ID"))
 export type ID = typeof ID.Type
 
+const Port = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))
+
+export interface Relay extends Schema.Schema.Type<typeof Relay> {}
+export const Relay = Schema.Struct({
+  name: Schema.Trimmed.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  host: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_:][a-zA-Z0-9_.:-]{0,252}$/)),
+  user: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}$/)).pipe(optional),
+  port: Port.pipe(optional),
+  proxyPort: Port,
+}).annotate({ identifier: "Model.Relay" })
+
+export const RelayServer = Schema.Struct({ id: Schema.NonEmptyString, ...Relay.fields }).annotate({
+  identifier: "Model.RelayServer",
+})
+export interface RelayServer extends Schema.Schema.Type<typeof RelayServer> {}
+
+export const RelayBinding = Schema.Struct({
+  providerID: Schema.NonEmptyString,
+  serverID: Schema.NonEmptyString,
+  enabled: Schema.Boolean,
+}).annotate({ identifier: "Model.RelayBinding" })
+export interface RelayBinding extends Schema.Schema.Type<typeof RelayBinding> {}
+
+export const Relays = Schema.Struct({
+  servers: Schema.Array(RelayServer),
+  bindings: Schema.Array(RelayBinding),
+}).annotate({ identifier: "Model.Relays" })
+export interface Relays extends Schema.Schema.Type<typeof Relays> {}
+
 const Updated = ephemeral({ type: "model.updated", schema: {} })
 export const Event = { Updated, Definitions: inventory(Updated) }
 

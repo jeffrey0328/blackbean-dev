@@ -178,6 +178,26 @@ export type SessionMessageToolStateRunning1 = {
   metadata: { [x: string]: JsonValue }
 }
 
+export type ModelRelayServer = {
+  id: string
+  name: string
+  host: string
+  user?: string
+  port?: number
+  proxyPort: number
+}
+
+export type ModelRelayBinding = { providerID: string; serverID: string; enabled: boolean }
+
+export type ConfigProviderModelSuggestion = {
+  id: string
+  name?: string
+  context?: number
+  output?: number
+  input?: Array<string>
+  levels?: Array<string>
+}
+
 export type ModelType =
   | "chat"
   | "decision"
@@ -201,15 +221,6 @@ export type ToolFreeformFormat = "text" | "regex" | "lark"
 export type ModelSpeed = { base: string; id: string; faster: boolean }
 
 export type MoneyUSDPerMillionTokens = number
-
-export type ConfigProviderModelSuggestion = {
-  id: string
-  name?: string
-  context?: number
-  output?: number
-  input?: Array<string>
-  levels?: Array<string>
-}
 
 export type GenerateTextResponse = { data: { text: string } }
 
@@ -782,6 +793,8 @@ export type SessionMessageAssistantReasoning1 = {
 }
 
 export type ToolContent1 = ToolTextContent | ToolFileContent1
+
+export type ModelRelays = { servers: Array<ModelRelayServer>; bindings: Array<ModelRelayBinding> }
 
 export type ModelCompatibility = {
   reasoningField?: ModelReasoningField
@@ -4406,20 +4419,27 @@ export type MessageListInput = {
 
 export type MessageListOutput = SessionMessagesResponse
 
-export type ModelListInput = {
+export type ExperimentalModelRelayInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly types?:
-    | ReadonlyArray<
-        "chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription" | (string & {})
-      >
+  readonly action: "read" | "verify" | "save" | "remove" | "bind"
+  readonly serverID?: string | null | undefined
+  readonly relay?:
+    | {
+        readonly name: string
+        readonly host: string
+        readonly user?: string
+        readonly port?: number
+        readonly proxyPort: number
+      }
+    | null
+    | undefined
+  readonly binding?:
+    | { readonly providerID: string; readonly serverID: string; readonly enabled: boolean }
+    | null
     | undefined
 }
 
-export type ModelListOutput = { location: LocationPublicRef; data: Array<ModelInfo> }
-
-export type ModelDefaultInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
-
-export type ModelDefaultOutput = { location: LocationPublicRef; data: ModelInfo | null }
+export type ExperimentalModelRelayOutput = ModelRelays
 
 export type ExperimentalModelDiscoverInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
@@ -4472,6 +4492,21 @@ export type ExperimentalModelSuggestInput = {
 }
 
 export type ExperimentalModelSuggestOutput = { location: LocationPublicRef; data: ConfigProviderModelSuggestion }
+
+export type ModelListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly types?:
+    | ReadonlyArray<
+        "chat" | "decision" | "image" | "video" | "realtime" | "embedding" | "transcription" | (string & {})
+      >
+    | undefined
+}
+
+export type ModelListOutput = { location: LocationPublicRef; data: Array<ModelInfo> }
+
+export type ModelDefaultInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+
+export type ModelDefaultOutput = { location: LocationPublicRef; data: ModelInfo | null }
 
 export type ExperimentalGenerateTextInput = {
   readonly prompt: string
