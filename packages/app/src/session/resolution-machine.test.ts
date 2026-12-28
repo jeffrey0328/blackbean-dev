@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { ClientError } from "@opencode/client"
 import type { ServerHealth } from "@/runtime/server/health-machine"
 import {
   createSessionResolutionState,
@@ -65,6 +66,48 @@ const types = (effects: readonly SessionResolutionEffect<string>[]) => effects.m
 // The SDK rejects with the decoded response body.
 const notFound = (sessionID: string) =>
   JSON.parse(`{"_tag":"SessionNotFoundError","sessionID":"${sessionID}","message":"Session not found"}`)
+
+test("a rate-limited child stays loading, retries the read, and never reopens after leaving", () => {
+  const child = target("ses_child")
+  const error = new ClientError("UnexpectedStatus", { cause: { status: 429 } })
+  const waiting = replay([open(child.sessionID), { type: "sync.failed", target: child, attempt: 1, error }])
+  expect(sessionRouteView(waiting.state, undefined).type).toBe("resolving")
+  expect(waiting.effects).toEqual([{ type: "retry.start", attempt: 1, delayMs: 1000 }])
+  const due = { type: "retry.due", attempt: 1 } as const
+  const retry = transitionSessionResolution(waiting.state, due)
+  expect(retry.effects).toContainEqual({ type: "sync.metadata", target: child, attempt: 2 })
+  const session = info(child.sessionID)
+  const success = { type: "sync.settled", target: child, attempt: 2, session } as const
+  expect(replay([success], retry.state).state.status).toBe("ready")
+
+  for (const leave of [open("ses_parent"), { type: "disposed" } as const]) {
+    const next = transitionSessionResolution(waiting.state, leave)
+    expect(replay([due, success], next.state).state).toBe(next.state)
+  }
+
+  expect(replay([{ type: "cache.changed", target: child, session }], waiting.state).effects).toEqual([
+    { type: "timer.clear" },
+  ])
+})
+
+test("persistent 429 offers an explicit retry after three waits; other failures still surface", () => {
+  const child = target("ses_child")
+  const error = new ClientError("UnexpectedStatus", { cause: { status: 429 } })
+  const events: Event[] = [open(child.sessionID)]
+
+  for (const attempt of [1, 2, 3]) {
+    events.push({ type: "sync.failed", target: child, attempt, error }, { type: "retry.due", attempt })
+  }
+
+  const failed = replay([...events, { type: "sync.failed", target: child, attempt: 4, error }])
+  expect(sessionRouteView(failed.state, undefined).type).toBe("rate-limited")
+  expect(failed.effects).toEqual([{ type: "timer.clear" }])
+  const manual = replay([{ type: "retry.requested" }], failed.state)
+  expect(manual.effects).toContainEqual({ type: "sync.metadata", target: child, attempt: 5 })
+  const other = new ClientError("UnexpectedStatus", { cause: { status: 500 } })
+  const result = replay([{ type: "sync.failed", target: child, attempt: 5, error: other }], manual.state)
+  expect(sessionRouteView(result.state, undefined).type).toBe("error")
+})
 
 // The route used to rethrow these outcomes into an error boundary that every session tab on the
 // server shares, so the next tab kept showing the previous session's error.
