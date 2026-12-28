@@ -4,10 +4,22 @@
  */
 
 :root {
+  /* Wide and narrow web layouts share the web palette. Menus and settings can portal outside the shell. */
+  --action-accent: var(--phone-accent, var(--v2-background-bg-accent));
+  --action-ink: var(--phone-on-accent, var(--v2-text-text-contrast));
   --desk-primary: var(--desktop-light-primary);
   --desk-background: var(--desktop-light-background);
   --desk-highlight: var(--desktop-light-highlight);
   --desk-warning: var(--desktop-light-warning);
+}
+
+:root[data-conversations] {
+  --action-accent: var(--desk-highlight);
+  --action-ink: var(--desktop-light-on-highlight);
+}
+
+:root[data-conversations][data-color-scheme="dark"] {
+  --action-ink: var(--desktop-dark-on-highlight);
 }
 
 [data-color-scheme="dark"] {

@@ -10,7 +10,7 @@
   --phone-accent: var(--phone-light-accent, #3b3b3b);
   --phone-warn: var(--phone-light-warn, #c85a00);
   --phone-fg: #1b1c1e;
-  --phone-on-accent: #ffffff;
+  --phone-on-accent: var(--phone-light-on-accent, #ffffff);
   --phone-on-warn: #ffffff;
   --phone-surface-2: color-mix(in srgb, var(--phone-bg) 93%, var(--phone-fg));
   --phone-line: color-mix(in srgb, var(--phone-bg) 86%, var(--phone-fg));
@@ -23,7 +23,7 @@
   --phone-accent: var(--phone-dark-accent, #5fbf8a);
   --phone-warn: var(--phone-dark-warn, #f0933a);
   --phone-fg: #ececea;
-  --phone-on-accent: #141414;
+  --phone-on-accent: var(--phone-dark-on-accent, #141414);
   --phone-on-warn: #ffffff;
 }
 
@@ -149,7 +149,7 @@
         border: none;
         box-shadow: none;
         background: var(--phone-accent);
-        color: var(--phone-on-accent);
+        color: white;
         font-size: 0;
         gap: 0;
       }

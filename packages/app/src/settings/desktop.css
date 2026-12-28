@@ -413,7 +413,7 @@
     color: var(--bean-ink);
 
     input {
-      accent-color: var(--v2-text-text-base);
+      accent-color: var(--action-accent);
     }
 
     bdi {
@@ -490,8 +490,8 @@
 
     &[data-variant="contrast"] {
       padding-inline: 17px;
-      background: light-dark(#292a2d, var(--v2-text-text-base));
-      color: var(--v2-background-bg-base);
+      background: var(--action-accent);
+      color: var(--action-ink);
 
       &:hover {
         opacity: 0.9;
