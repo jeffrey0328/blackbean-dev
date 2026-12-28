@@ -19,6 +19,7 @@ const cases = [
     requires: ["OPENROUTER_API_KEY"],
     cassette: "openrouter-reasoning",
     structured: true,
+    cache: undefined,
   },
   {
     name: "Vercel AI Gateway",
@@ -31,6 +32,8 @@ const cases = [
     requires: ["AI_GATEWAY_API_KEY"],
     cassette: "vercel-ai-gateway-reasoning",
     structured: true,
+    // Recorded without cache markers; the Claude-on-Chat default would add them and break replay.
+    cache: "none",
   },
 ] as const
 
@@ -57,6 +60,7 @@ for (const item of cases) {
               prompt: "What is 173 multiplied by 219?",
               maxTokens: 1536,
               temperature: 0,
+              cache: item.cache,
             }),
           )
 
@@ -82,7 +86,9 @@ for (const item of cases) {
             ),
           ).toBe(true)
 
-          const replay = yield* compileRequest(ai.request({ model: item.model, messages: [response.message] }))
+          const replay = yield* compileRequest(
+            ai.request({ model: item.model, messages: [response.message], cache: item.cache }),
+          )
           expect(replay.body.messages).toMatchObject([
             {
               role: "assistant",

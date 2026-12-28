@@ -234,9 +234,14 @@ export const placesMarkers = (request: LLMRequest) => {
   return Boolean(policy.tools || policy.system || policy.messages)
 }
 
-// A declared cache format overrides the route allowlist and its model-ID heuristics.
+// Claude behind an OpenAI-compatible endpoint caches nothing without Anthropic's markers.
+export const cacheFormat = (model: LLMRequest["model"]) =>
+  model.compatibility?.cacheFormat ??
+  (model.route.id === "openai-compatible-chat" && /claude|anthropic/i.test(model.id) ? "anthropic" : undefined)
+
+// A cache format (declared, or the Claude default above) overrides the route allowlist and its model-ID heuristics.
 const selectPolicy = (request: LLMRequest): CachePolicyObject => {
-  const format = request.model.compatibility?.cacheFormat
+  const format = cacheFormat(request.model)
   const route = request.model.route.id
   const auto = isAuto(request.cache)
   if (format === "alibaba") return auto ? QWEN : { ...resolve(request.cache), tools: false }

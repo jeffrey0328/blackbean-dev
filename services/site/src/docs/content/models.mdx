@@ -284,9 +284,12 @@ the model. See [Compatibility](#compatibility) for the related `requireReasoning
 
 ## Prompt caching
 
-OpenCode places prompt-cache breakpoints automatically on routes that are known to need them, such as Anthropic. When
-Claude models are served through an OpenAI-compatible proxy such as LiteLLM, OpenCode cannot tell that they need
-Anthropic-style `cache_control` breakpoints. Set `compatibility.cacheFormat` on those Claude models:
+OpenCode places prompt-cache breakpoints automatically on routes that are known to need them, such as Anthropic. Claude
+models on an OpenAI-compatible Chat provider, such as LiteLLM, get the same Anthropic-style `cache_control` breakpoints
+automatically when their model ID contains `claude` or `anthropic`.
+
+For other cases, such as a model ID that does not name Claude or an Alibaba model, set `compatibility.cacheFormat` on the
+model, as the `proxy-opus` entry does below.
 
 ```jsonc title="opencode.jsonc"
 {
@@ -295,10 +298,9 @@ Anthropic-style `cache_control` breakpoints. Set `compatibility.cacheFormat` on 
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": { "baseURL": "https://litellm.example.com/v1" },
       "models": {
-        "claude-sonnet-5-5": {
-          "compatibility": { "cacheFormat": "anthropic" },
-        },
-        "claude-opus-5-5": {
+        // Claude model IDs get the breakpoints without a setting.
+        "claude-sonnet-5-5": {},
+        "proxy-opus": {
           "compatibility": { "cacheFormat": "anthropic" },
         },
         // Other models on the same proxy cache automatically and need no setting.
