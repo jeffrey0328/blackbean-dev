@@ -226,7 +226,7 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    color: var(--v2-icon-icon-base);
+    color: var(--action-accent);
   }
 
   [data-slot="model-dialog-name"] {

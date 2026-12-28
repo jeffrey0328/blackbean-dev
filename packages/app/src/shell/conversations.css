@@ -48,8 +48,6 @@ html[data-desk] [data-slot="session-panel-frame"] {
   --bean-field-shadow: transparent;
   --bean-compose-control: var(--bean-muted);
   --bean-compose-hover: var(--bean-hover);
-  --bean-submit: var(--bean-text);
-  --bean-submit-hover: var(--v2-text-text-strong, var(--bean-text));
   --bean-submit-disabled: color-mix(in srgb, var(--bean-base) 78%, var(--bean-text));
   --bean-search: color-mix(in srgb, var(--bean-base) 91%, var(--bean-text));
   --bean-search-text: var(--bean-muted);
@@ -329,12 +327,12 @@ html[data-desk] [data-slot="session-panel-frame"] {
         font-size: 13px;
         font-weight: 400;
         line-height: 19.5px;
-        background: var(--bean-submit);
-        color: var(--bean-base);
+        background: var(--action-accent);
+        color: white;
         box-shadow: none;
 
         &:hover:not(:disabled) {
-          background: var(--bean-submit-hover);
+          background: color-mix(in srgb, var(--action-accent), black 10%);
         }
 
         &:disabled {
@@ -448,8 +446,6 @@ html[data-desk][data-color-scheme="light"] [data-conversations] {
   --bean-field-shadow: #17181d05;
   --bean-compose-control: #47494f;
   --bean-compose-hover: #eaeaed;
-  --bean-submit: #343538;
-  --bean-submit-hover: #151619;
   --bean-submit-disabled: #c7c8cc;
   --bean-search: #ececef;
   --bean-side: var(--v2-background-bg-deep);

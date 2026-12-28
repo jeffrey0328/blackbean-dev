@@ -101,7 +101,7 @@
       margin-top: -7px;
       border: 1px solid var(--v2-border-border-strong);
       border-radius: 50%;
-      background: var(--v2-background-bg-accent);
+      background: var(--action-accent);
     }
 
     &::-moz-range-track {
@@ -115,7 +115,7 @@
       height: 16px;
       border: 1px solid var(--v2-border-border-strong);
       border-radius: 50%;
-      background: var(--v2-background-bg-accent);
+      background: var(--action-accent);
     }
   }
 

@@ -579,6 +579,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         root.style.setProperty(`--phone-${mode}-primary`, colors.primary)
         root.style.setProperty(`--phone-${mode}-bg`, colors.background)
         root.style.setProperty(`--phone-${mode}-accent`, colors.accent)
+        root.style.setProperty(`--phone-${mode}-on-accent`, readableOn(colors.accent))
         root.style.setProperty(`--phone-${mode}-warn`, colors.warning)
       }
 

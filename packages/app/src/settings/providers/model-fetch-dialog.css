@@ -69,16 +69,16 @@
   }
 
   .settings-model-fetch-choice input:checked {
-    background: var(--v2-text-text-base);
-    border-color: var(--v2-text-text-base);
+    background: var(--action-accent);
+    border-color: var(--action-accent);
   }
 
   .settings-model-fetch-choice input:checked::after {
     content: "";
     width: 8px;
     height: 5px;
-    border-inline-start: 1.5px solid var(--v2-background-bg-base);
-    border-block-end: 1.5px solid var(--v2-background-bg-base);
+    border-inline-start: 1.5px solid var(--action-ink);
+    border-block-end: 1.5px solid var(--action-ink);
     transform: rotate(-45deg);
   }
 
