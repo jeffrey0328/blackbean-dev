@@ -68,7 +68,7 @@ export function hub(options: {
   enrollPerHour?: number
   /** Devices one source IP may hold. */
   maxDevicesPerIp?: number
-  /** Requests one device may hold forwarded at once; its single socket already caps concurrent connections. */
+  /** Per-device concurrency for each of API reads/writes, event feeds and browser attachments. */
   maxForwardsPerDevice?: number
   /** How often the hub re-reads the device table so a governance revoke drops the live connection. */
   reconcileMs?: number
@@ -94,6 +94,10 @@ export function hub(options: {
   // Enrollment limiting lives in this process: a restart clears the windows, which still blunts one-IP abuse.
   const enrolls = new Map<string, number[]>()
   const forwards = new Map<string, number>()
+  // Each desktop browser pane holds both an event feed and a silent attach RPC for its lifetime.
+  // Neither should consume the slots a phone needs to reconnect and read a conversation.
+  const feeds = new Map<string, number>()
+  const attachments = new Map<string, number>()
 
   // Pairing requests wait in this process too: a restart ends them, and the phone's next poll reads the loss.
   const pairRequests = new Map<string, PairRequest>()
@@ -145,11 +149,17 @@ export function hub(options: {
   }, reconcileMs)
   reconcile.unref()
 
-  function forward(socket: Device, phone: string, req: Request, path: string, body: string) {
+  function forward(socket: Device, phone: string, req: Request, path: string, query: string, body: string) {
     const device = socket.data.device
-    const active = forwards.get(device) ?? 0
+    const pool =
+      req.method === "GET" && path === "/api/event"
+        ? feeds
+        : req.method === "POST" && path === "/api/rpc/experimental.browser/attach"
+          ? attachments
+          : forwards
+    const active = pool.get(device) ?? 0
     if (active >= maxForwardsPerDevice) return Promise.resolve(refusal(429, "forward-limit"))
-    forwards.set(device, active + 1)
+    pool.set(device, active + 1)
     const id = crypto.randomUUID()
     const response = Promise.withResolvers<Response>()
     const stream = new ReadableStream<Uint8Array>({
@@ -158,7 +168,9 @@ export function hub(options: {
         const abort = () => stop(499)
         function stop(status: number) {
           if (!pending.delete(id)) return
-          forwards.set(device, Math.max(0, (forwards.get(device) ?? 1) - 1))
+          const remaining = (pool.get(device) ?? 1) - 1
+          if (remaining) pool.set(device, remaining)
+          else pool.delete(device)
           clearTimeout(timeout)
           req.signal.removeEventListener("abort", abort)
           if (status === 200) return controller.close()
@@ -206,7 +218,7 @@ export function hub(options: {
           "x-opencode-directory",
           "x-opencode-workspace",
         ])
-        if (socket.send(JSON.stringify({ type: "request", id, method: req.method, path, headers, body })) === 0)
+        if (socket.send(JSON.stringify({ type: "request", id, method: req.method, path: path + query, headers, body })) === 0)
           stop(503)
       },
       cancel: () => pending.get(id)?.stop(499),
@@ -341,7 +353,7 @@ export function hub(options: {
       const socket = sockets.get(device)
       if (!socket) return failure(503)
       server.timeout(req, 0)
-      return forward(socket, phone, req, route[3] + url.search, body)
+      return forward(socket, phone, req, route[3], url.search, body)
     },
     websocket: {
       data: {} as { device: string },
