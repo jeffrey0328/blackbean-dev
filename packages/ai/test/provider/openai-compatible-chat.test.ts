@@ -144,21 +144,22 @@ describe("OpenAI-compatible Chat route", () => {
     }),
   )
 
-  it.effect("places cache breakpoints only when compatibility declares the format", () =>
+  it.effect("places cache breakpoints for Claude models by default and honors declared formats", () =>
     Effect.gen(function* () {
-      const prepare = (cacheFormat: "anthropic" | "alibaba" | undefined) =>
+      const prepare = (id: string, cacheFormat?: "anthropic" | "alibaba", cache?: "none") =>
         compileRequest(
           ai.request({
             model: OpenAICompatibleChat.route
               .with({ provider: "custom", endpoint: { baseURL: "https://api.custom.test/v1" } })
-              .model({ id: "claude-sonnet-5", compatibility: cacheFormat === undefined ? undefined : { cacheFormat } }),
+              .model({ id, compatibility: cacheFormat === undefined ? undefined : { cacheFormat } }),
             system: "You are concise.",
             prompt: "Say hello.",
             tools: [ToolDefinition.make({ name: "lookup", description: "Lookup data", inputSchema: {} })],
+            cache,
           }),
         )
 
-      const declared = yield* prepare("anthropic")
+      const declared = yield* prepare("claude-sonnet-5", "anthropic")
       expect(declared.body).toMatchObject({
         messages: [
           {
@@ -171,7 +172,16 @@ describe("OpenAI-compatible Chat route", () => {
       })
       expect(JSON.stringify(declared.body)).not.toContain('"ttl"')
 
-      const alibaba = yield* prepare("alibaba")
+      expect((yield* prepare("claude-sonnet-5")).body).toEqual(declared.body)
+
+      const namespaced = yield* prepare("anthropic/claude-opus-5")
+      expect(JSON.stringify(namespaced.body)).toContain("cache_control")
+      expect(namespaced.body).toEqual((yield* prepare("anthropic/claude-opus-5", "anthropic")).body)
+
+      expect(JSON.stringify((yield* prepare("gpt-6.1-sol")).body)).not.toContain("cache_control")
+      expect(JSON.stringify((yield* prepare("claude-sonnet-5", undefined, "none")).body)).not.toContain("cache_control")
+
+      const alibaba = yield* prepare("claude-sonnet-5", "alibaba")
       expect(alibaba.body).toMatchObject({
         messages: [
           {
@@ -182,8 +192,6 @@ describe("OpenAI-compatible Chat route", () => {
         ],
       })
       expect(alibaba.body.tools?.[0]?.cache_control).toBeUndefined()
-
-      expect(JSON.stringify((yield* prepare(undefined)).body)).not.toContain("cache_control")
     }),
   )
 

@@ -269,7 +269,9 @@ OpenCode 能识别 `reasoning`、`reasoning_content` 和 `reasoning_text`，也�
 
 ## 提示词缓存
 
-对于已知需要缓存断点的路由（例如 Anthropic），OpenCode 会自动设置提示词缓存断点。如果 Claude 模型通过 LiteLLM 等 OpenAI 兼容代理提供服务，OpenCode 就无法判断它们需要 Anthropic 风格的 `cache_control` 断点。此时请在这些 Claude 模型上设置 `compatibility.cacheFormat`：
+对于已知需要缓存断点的路由（例如 Anthropic），OpenCode 会自动设置提示词缓存断点。经 LiteLLM 等 OpenAI 兼容 Chat 提供商使用的 Claude 模型，只要模型 ID 包含 `claude` 或 `anthropic`，也会自动设置 Anthropic 风格的 `cache_control` 断点。
+
+其他情况，例如模型 ID 中没有 Claude 的模型或阿里云百炼模型，请在该模型上设置 `compatibility.cacheFormat`，如下方的 `proxy-opus` 所示。
 
 ```jsonc title="opencode.jsonc"
 {
@@ -278,10 +280,9 @@ OpenCode 能识别 `reasoning`、`reasoning_content` 和 `reasoning_text`，也�
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": { "baseURL": "https://litellm.example.com/v1" },
       "models": {
-        "claude-sonnet-5-5": {
-          "compatibility": { "cacheFormat": "anthropic" },
-        },
-        "claude-opus-5-5": {
+        // Claude model IDs get the breakpoints without a setting.
+        "claude-sonnet-5-5": {},
+        "proxy-opus": {
           "compatibility": { "cacheFormat": "anthropic" },
         },
         // Other models on the same proxy cache automatically and need no setting.
