@@ -43,11 +43,11 @@ export function createSessionResolution<T, P = never>(
       return
     }
 
-    if (effect.type === "timer.start") {
+    if (effect.type === "timer.start" || effect.type === "retry.start") {
       clearTimeout(timer)
       timer = setTimeout(() => {
         timer = undefined
-        dispatch({ type: "resolve.timed-out", attempt: effect.attempt })
+        dispatch({ type: effect.type === "retry.start" ? "retry.due" : "resolve.timed-out", attempt: effect.attempt })
       }, effect.delayMs)
 
       return
@@ -137,5 +137,5 @@ export function createSessionResolution<T, P = never>(
     }),
   )
 
-  return state
+  return Object.assign(state, { retry: () => dispatch({ type: "retry.requested" }) })
 }

@@ -88,13 +88,6 @@ export function SessionUIProvider(
   }
 
   function runNavigation(effect: SessionUINavigateEffect) {
-    if (effect.type === "child.sync") {
-      const settled = () => dispatchNavigation({ type: "child.synced", attempt: effect.attempt })
-      void Promise.try(() => data.session.sync(effect.targetSessionID)).then(settled, settled)
-
-      return
-    }
-
     if (effect.type === "child.navigate") {
       // The tab remembers the child only when the screen goes there, so it never disagrees with the route.
       const tab = effect.origin.sessionID ? tabs.sessionTab(effect.origin.server, effect.origin.sessionID) : undefined

@@ -6,6 +6,8 @@ import { makeEventListener } from "@solid-primitives/event-listener"
 import { DataProvider } from "@opencode/session-ui/context"
 import { SessionUserMessage } from "@opencode/session-ui/message"
 import { TextShimmer } from "@opencode/ui/text-shimmer"
+import { Button } from "@opencode/ui/button"
+import { Loader } from "@opencode/ui/loader"
 import { CommentsProvider } from "@/composer/comments"
 import { readPromptPresentation } from "@/composer/comment-note"
 import { FileProvider } from "@/workspaces/files/model"
@@ -131,8 +133,12 @@ export function TargetSessionRouteContent() {
                   <ServerUnavailablePanel reason="unreachable" onClose={closeTab} />
                 </SessionStatePanel>
               </Match>
-              <Match when={view().type === "resolving"}>
-                <PendingSessionState sessionID={params.id} />
+              <Match when={view().type === "resolving" || view().type === "rate-limited"}>
+                <PendingSessionState
+                  sessionID={params.id}
+                  limited={view().type === "rate-limited"}
+                  retry={resolution.retry}
+                />
               </Match>
             </Switch>
           </ComposerFocusProvider>
@@ -214,10 +220,28 @@ function SessionRouteErrorBoundary(props: ParentProps<{ sessionID?: string; serv
   )
 }
 
-function PendingSessionState(props: { sessionID: string }) {
+function PendingSessionState(props: { sessionID: string; limited: boolean; retry: () => void }) {
+  const language = useLanguage()
+
   return (
     <SessionStatePanel>
       <SessionIdentityHeader sessionID={props.sessionID} />
+      <div class="flex flex-1 items-center justify-center gap-2 text-13-regular text-v2-text-text-muted" role="status">
+        <Show
+          when={props.limited}
+          fallback={
+            <>
+              <Loader class="size-4" />
+              {language.t("session.messages.loading")}
+            </>
+          }
+        >
+          {language.t("settings.modelVerification.rate_limit")}
+          <Button variant="neutral" onClick={props.retry}>
+            {language.t("common.retry")}
+          </Button>
+        </Show>
+      </div>
     </SessionStatePanel>
   )
 }

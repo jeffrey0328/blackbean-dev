@@ -1,9 +1,12 @@
 import { isFallbackTitle } from "@opencode/util/session-title-fallback"
 import { isSessionNotFoundError } from "@/runtime/server/errors"
 import type { ServerHealth } from "@/runtime/server/health-machine"
+import { errorStatus } from "@/shell/errors/description"
 
 /** How long an uncached session may wait for a connection or its metadata before the route calls the server unreachable. */
 export const SESSION_RESOLUTION_TIMEOUT_MS = 30_000
+
+const retryDelays = [1000, 2000, 4000]
 
 // One routed session: its ID within the session store that resolves it. A replaced store is a new target.
 export type SessionTarget<Scope> = {
@@ -23,7 +26,19 @@ export type SessionResolutionState<T, Scope, P = never> =
       readonly pending: P
       readonly attempt: number
     }
-  | { readonly status: "resolving"; readonly target: SessionTarget<Scope>; readonly attempt: number }
+  | {
+      readonly status: "resolving"
+      readonly target: SessionTarget<Scope>
+      readonly attempt: number
+      readonly retries?: number
+    }
+  | {
+      readonly status: "backoff"
+      readonly target: SessionTarget<Scope>
+      readonly attempt: number
+      readonly retries: number
+    }
+  | { readonly status: "rate-limited"; readonly target: SessionTarget<Scope>; readonly attempt: number }
   | { readonly status: "unreachable"; readonly target: SessionTarget<Scope>; readonly attempt: number }
   | { readonly status: "ready"; readonly target: SessionTarget<Scope>; readonly session: T; readonly attempt: number }
   | { readonly status: "not-found"; readonly target: SessionTarget<Scope>; readonly attempt: number }
@@ -66,12 +81,15 @@ export type SessionResolutionEvent<T, Scope, P = never> =
       readonly error: unknown
     }
   | { readonly type: "resolve.timed-out"; readonly attempt: number }
+  | { readonly type: "retry.due"; readonly attempt: number }
+  | { readonly type: "retry.requested" }
   | { readonly type: "disposed" }
 
 export type SessionResolutionEffect<Scope> =
   | { readonly type: "sync.transcript"; readonly target: SessionTarget<Scope> }
   | { readonly type: "sync.metadata"; readonly target: SessionTarget<Scope>; readonly attempt: number }
   | { readonly type: "timer.start"; readonly attempt: number; readonly delayMs: number }
+  | { readonly type: "retry.start"; readonly attempt: number; readonly delayMs: number }
   | { readonly type: "timer.clear" }
 
 export type SessionResolutionTransition<T, Scope, P = never> = {
@@ -86,6 +104,7 @@ export type SessionRouteView<T, P = never> =
   | { readonly type: "signed-out"; readonly sessionID: string }
   | { readonly type: "unreachable"; readonly sessionID: string }
   | { readonly type: "resolving"; readonly sessionID: string }
+  | { readonly type: "rate-limited"; readonly sessionID: string }
   | { readonly type: "ready"; readonly sessionID: string; readonly session: T }
   | { readonly type: "not-found"; readonly sessionID: string }
   | { readonly type: "error"; readonly sessionID: string; readonly error: unknown }
@@ -107,6 +126,17 @@ export function transitionSessionResolution<T, Scope, P = never>(
   if (event.type === "disposed") return released(state)
 
   if (event.type === "target.changed") return targetChanged(state, event)
+
+  if (event.type === "retry.requested") {
+    return state.status === "rate-limited" ? reconnected(state, true) : unchanged(state)
+  }
+
+  if (event.type === "retry.due") {
+    if (state.status !== "backoff" || state.attempt !== event.attempt) return unchanged(state)
+    const attempt = state.attempt + 1
+
+    return changed(state, { ...state, status: "resolving", attempt }, syncs(state.target, attempt, true))
+  }
 
   if (event.type === "resolve.timed-out") {
     if (state.status !== "resolving" || state.attempt !== event.attempt) return unchanged(state)
@@ -145,6 +175,20 @@ export function transitionSessionResolution<T, Scope, P = never>(
     return changed(state, { status: "not-found", target: state.target, attempt: state.attempt })
   }
 
+  if (errorStatus(event.error) === 429) {
+    const retries = state.status === "resolving" ? (state.retries ?? 0) : retryDelays.length
+    const delayMs = retryDelays[retries]
+
+    if (delayMs === undefined) {
+      return changed(state, { status: "rate-limited", target: state.target, attempt: state.attempt })
+    }
+
+    return {
+      state: { status: "backoff", target: state.target, attempt: state.attempt, retries: retries + 1 },
+      effects: [{ type: "retry.start", attempt: state.attempt, delayMs }],
+    }
+  }
+
   return changed(state, { status: "error", target: state.target, error: event.error, attempt: state.attempt })
 }
 
@@ -165,6 +209,8 @@ export function sessionRouteView<T, Scope, P = never>(
   if (state.status === "not-found") return { type: "not-found", sessionID }
 
   if (state.status === "error") return { type: "error", sessionID, error: state.error }
+
+  if (state.status === "rate-limited") return { type: "rate-limited", sessionID }
 
   // Nothing is cached and a server waiting for sign-in cannot resolve the session until the user signs in.
   if (health?.type === "auth" || health?.type === "unauthorized") return { type: "signed-out", sessionID }
@@ -320,7 +366,9 @@ function changed<T, Scope, P>(
     }
   }
 
-  if (previous.status === "resolving") return { state: next, effects: [...effects, { type: "timer.clear" }] }
+  if (previous.status === "resolving" || previous.status === "backoff") {
+    return { state: next, effects: [...effects, { type: "timer.clear" }] }
+  }
 
   return { state: next, effects }
 }

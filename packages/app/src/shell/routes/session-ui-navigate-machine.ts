@@ -8,15 +8,13 @@ export type SessionNavigateOrigin = {
 }
 
 /**
- * Opening a session from the timeline: a subagent card syncs the child before it navigates, so the parent stays on
- * screen meanwhile; a session ID in Markdown is looked up on this server before it opens a tab. One at a time: the
- * latest click wins, and leaving the screen drops it.
+ * A subagent opens directly: the route owns loading and retrying it. A session ID in Markdown must first
+ * be looked up on this server; leaving the screen or clicking another target cancels that lookup.
  */
 export type SessionUINavigateState =
   | { readonly status: "idle"; readonly attempt: number }
   | {
       readonly status: "resolving"
-      readonly kind: "child" | "referenced"
       readonly attempt: number
       readonly origin: SessionNavigateOrigin
       readonly targetSessionID: string
@@ -25,8 +23,6 @@ export type SessionUINavigateState =
 
 export type SessionUINavigateEvent =
   | { readonly type: "child.requested"; readonly origin: SessionNavigateOrigin; readonly targetSessionID: string }
-  /** The sync settled, either way: the session route shows the child, or its error, from there. */
-  | { readonly type: "child.synced"; readonly attempt: number }
   | { readonly type: "referenced.requested"; readonly origin: SessionNavigateOrigin; readonly targetSessionID: string }
   | { readonly type: "referenced.resolved"; readonly attempt: number; readonly session: SessionInfo }
   | { readonly type: "referenced.missing"; readonly attempt: number }
@@ -35,7 +31,6 @@ export type SessionUINavigateEvent =
   | { readonly type: "disposed" }
 
 export type SessionUINavigateEffect =
-  | { readonly type: "child.sync"; readonly attempt: number; readonly targetSessionID: string }
   | { readonly type: "child.navigate"; readonly origin: SessionNavigateOrigin; readonly targetSessionID: string }
   | { readonly type: "referenced.lookup"; readonly attempt: number; readonly targetSessionID: string }
   | { readonly type: "referenced.abort"; readonly attempt: number }
@@ -68,15 +63,18 @@ export function transitionSessionUINavigate(
     return { state: { status: "idle", attempt: state.attempt }, effects: abort(state) }
   }
 
-  if (event.type === "child.requested" || event.type === "referenced.requested") {
-    const kind = event.type === "child.requested" ? "child" : "referenced"
+  if (event.type === "child.requested") {
+    if (event.origin.sessionID === event.targetSessionID) return { state, effects: NO_EFFECTS }
 
-    // The session on screen needs no opening, and a repeat click joins the one in flight.
-    if (kind === "child" && event.origin.sessionID === event.targetSessionID) return { state, effects: NO_EFFECTS }
+    return {
+      state: { status: "idle", attempt: state.attempt },
+      effects: [...abort(state), { type: "child.navigate", origin: event.origin, targetSessionID: event.targetSessionID }],
+    }
+  }
 
+  if (event.type === "referenced.requested") {
     if (
       state.status === "resolving" &&
-      state.kind === kind &&
       state.targetSessionID === event.targetSessionID &&
       sameOrigin(state.origin, event.origin)
     )
@@ -84,29 +82,14 @@ export function transitionSessionUINavigate(
     const attempt = state.attempt + 1
 
     return {
-      state: { status: "resolving", kind, attempt, origin: event.origin, targetSessionID: event.targetSessionID },
-      effects: [
-        ...abort(state),
-        kind === "child"
-          ? { type: "child.sync", attempt, targetSessionID: event.targetSessionID }
-          : { type: "referenced.lookup", attempt, targetSessionID: event.targetSessionID },
-      ],
+      state: { status: "resolving", attempt, origin: event.origin, targetSessionID: event.targetSessionID },
+      effects: [...abort(state), { type: "referenced.lookup", attempt, targetSessionID: event.targetSessionID }],
     }
   }
 
   if (state.status !== "resolving" || state.attempt !== event.attempt) return { state, effects: NO_EFFECTS }
 
   const idle: SessionUINavigateState = { status: "idle", attempt: state.attempt }
-
-  if (event.type === "child.synced")
-    return state.kind === "child"
-      ? {
-          state: idle,
-          effects: [{ type: "child.navigate", origin: state.origin, targetSessionID: state.targetSessionID }],
-        }
-      : { state, effects: NO_EFFECTS }
-
-  if (state.kind !== "referenced") return { state, effects: NO_EFFECTS }
 
   if (event.type === "referenced.resolved")
     return { state: idle, effects: [{ type: "referenced.open", server: state.origin.server, session: event.session }] }
@@ -121,7 +104,5 @@ function sameOrigin(a: SessionNavigateOrigin, b: SessionNavigateOrigin) {
 }
 
 function abort(state: SessionUINavigateState): readonly SessionUINavigateEffect[] {
-  return state.status === "resolving" && state.kind === "referenced"
-    ? [{ type: "referenced.abort", attempt: state.attempt }]
-    : NO_EFFECTS
+  return state.status === "resolving" ? [{ type: "referenced.abort", attempt: state.attempt }] : NO_EFFECTS
 }
