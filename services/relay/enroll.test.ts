@@ -152,6 +152,58 @@ test("revoking a device drops its live connection and its credential stops ident
   })
 })
 
+test("desktop browser attachments and their event feeds leave room for a paired phone", async () => {
+  await relayTest({ maxForwardsPerDevice: 2 }, async (relay, db) => {
+    const code = db.enroll("laptop")
+    const device = db.identify(code)!
+    const desktop = { cookie: `oc_phone=${db.redeem(db.invite(device), "")}`, origin: "http://localhost" }
+    const phone = { cookie: `oc_phone=${db.redeem(db.invite(device), "")}` }
+    const api = new URL(`/hub/d/${device}/api/`, relay.url)
+    const socket = new WebSocket(`ws://127.0.0.1:${relay.port}/hub/connect`, {
+      headers: { authorization: `Bearer ${code}` },
+    })
+    await new Promise<void>((resolve, reject) => {
+      socket.onopen = () => resolve()
+      socket.onerror = reject
+    })
+    const attached = Promise.withResolvers<string>()
+    socket.onmessage = (event) => {
+      const frame = JSON.parse(event.data as string)
+      if (frame.type !== "request") return
+      const id = frame.id
+      if (frame.path.startsWith("/api/rpc/experimental.browser/attach")) return attached.resolve(id)
+      const stream = frame.path.startsWith("/api/event")
+      const headers = stream ? { "content-type": "text/event-stream" } : {}
+      socket.send(JSON.stringify({ type: "head", id, status: 200, headers }))
+      socket.send(JSON.stringify({ type: "chunk", id, data: btoa(frame.path) }))
+      if (!stream) socket.send(JSON.stringify({ type: "end", id }))
+    }
+    const feed = await fetch(new URL("event?scope=desktop", api), { headers: desktop })
+    const request = fetch(new URL("rpc/experimental.browser/attach?directory=x", api), {
+      method: "POST",
+      headers: desktop,
+    })
+    const id = await attached.promise
+    try {
+      for (const path of ["info", "session/ses_child"]) {
+        const response = await fetch(new URL(path, api), { headers: phone })
+        expect(response.status).toBe(200)
+        expect(await response.text()).toBe(`/api/${path}`)
+      }
+      const events = await fetch(new URL("event", api), { headers: phone })
+      expect(events.status).toBe(200)
+      expect((await fetch(new URL("event", api), { headers: desktop })).status).toBe(429)
+      await events.body?.cancel()
+    } finally {
+      socket.send(JSON.stringify({ type: "head", id, status: 204, headers: {} }))
+      socket.send(JSON.stringify({ type: "end", id }))
+      await request
+      await feed.body?.cancel()
+      socket.close()
+    }
+  })
+})
+
 test("one device cannot hold more forwarded requests than its quota", async () => {
   await relayTest({ maxForwardsPerDevice: 1 }, async (relay, db) => {
     const code = db.enroll("desktop")
