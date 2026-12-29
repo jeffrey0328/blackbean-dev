@@ -21,6 +21,7 @@ import {
   type LibraryOperation,
   type LibraryState,
 } from "./model-library-machine"
+import { modelListPatch } from "@/providers/models/list-patch"
 import { modelDiscoveryReason } from "./model-verification"
 import { ModelFetchDialog } from "./model-fetch-dialog"
 import { ModelContextSlider } from "./model-context-slider"
@@ -94,6 +95,12 @@ export function ModelLibrary(props: {
 
   const readonly = (id: string) => props.catalog?.some((item) => item.id === id && item.builtinFree) ?? false
   const added = (id: string) => readonly(id) || Object.hasOwn(list(), id) || Object.hasOwn(configuredModels() ?? {}, id)
+
+  // The models the picker lists now, without the ones a write names. A list nobody saved lists every model, so a write
+  // that starts it names these visible instead of hiding them.
+  const shownOthers = (ids: readonly string[]) =>
+    (props.catalog ?? []).map((item) => item.id).filter((id) => !ids.includes(id) && !readonly(id))
+
   const [machine, setMachine] = createSignal<LibraryState>({ status: "idle", next: 1 })
 
   const [form, setForm] = createStore<{
@@ -200,23 +207,26 @@ export function ModelLibrary(props: {
       }
 
       if (operation.type === "models.save") {
-        await sdk.api.experimental.config.update({
-          experimental: {
-            model_credential: target.credentialID,
-            model_list: { [operation.providerID]: operation.models },
-          },
-        })
+        await sdk.api.experimental.config.update(
+          modelListPatch({
+            providerID: operation.providerID,
+            credentialID: target.credentialID,
+            models: operation.models,
+            shown: operation.shown,
+          }),
+        )
 
         return
       }
 
       if (operation.type === "models.delete") {
-        await sdk.api.experimental.config.update({
-          experimental: {
-            model_credential: target.credentialID,
-            model_list: { [operation.providerID]: { [operation.id]: null } },
-          },
-        })
+        await sdk.api.experimental.config.update(
+          modelListPatch({
+            providerID: operation.providerID,
+            credentialID: target.credentialID,
+            models: { [operation.id]: null },
+          }),
+        )
 
         return
       }
@@ -251,12 +261,12 @@ export function ModelLibrary(props: {
 
         if (models.length) {
           await sdk.api.experimental.config.update(
-            {
-              experimental: {
-                model_credential: target.credentialID,
-                model_list: { [operation.providerID]: Object.fromEntries(models) },
-              },
-            },
+            modelListPatch({
+              providerID: operation.providerID,
+              credentialID: target.credentialID,
+              models: Object.fromEntries(models),
+              shown: operation.shown,
+            }),
             { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) },
           )
         }
@@ -423,6 +433,7 @@ export function ModelLibrary(props: {
     start({
       type: "models.resolve",
       providerID: props.providerID,
+      shown: shownOthers([id]),
       models: {
         [id]: {
           visible: list()[id]?.visible ?? true,
@@ -470,13 +481,13 @@ export function ModelLibrary(props: {
     const providerID = props.providerID
 
     if (!providerID) return
+    const applied = form.suggestions.filter((item) => form.selected.includes(item.id) && !added(item.id))
     start({
       type: "models.resolve",
       providerID,
+      shown: shownOthers(applied.map((item) => item.id)),
       models: Object.fromEntries(
-        form.suggestions
-          .filter((item) => form.selected.includes(item.id) && !added(item.id))
-          .map((item) => [item.id, { visible: true, personal: library()[item.id], discovered: item }]),
+        applied.map((item) => [item.id, { visible: true, personal: library()[item.id], discovered: item }]),
       ),
     })
   }
@@ -719,7 +730,13 @@ export function ModelLibrary(props: {
                     onChange={(visible) => {
                       const providerID = props.providerID
 
-                      if (providerID) start({ type: "models.save", providerID, models: { [row.id]: { visible } } })
+                      if (providerID)
+                        start({
+                          type: "models.save",
+                          providerID,
+                          models: { [row.id]: { visible } },
+                          shown: shownOthers([row.id]),
+                        })
                     }}
                     hideLabel
                   >

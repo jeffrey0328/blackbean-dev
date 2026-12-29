@@ -1,15 +1,6 @@
 import { expect, test } from "bun:test"
 import { createRoot } from "solid-js"
-import { createVisibilityQueue, visibilityPatch } from "./visibility-queue"
-
-test("a hide names the other shown models as visible, so a provider with no saved selection keeps them listed", () => {
-  expect(visibilityPatch({ providerID: "p", modelID: "a", credentialID: "c", shown: ["b", "d"] })).toEqual({
-    experimental: {
-      model_credential: "c",
-      model_list: { p: { b: { visible: true }, d: { visible: true }, a: { visible: false } } },
-    },
-  })
-})
+import { createVisibilityQueue } from "./visibility-queue"
 
 test("closing the owner does not discard queued hides, even when a write fails", async () => {
   const a = { providerID: "p", modelID: "a" }

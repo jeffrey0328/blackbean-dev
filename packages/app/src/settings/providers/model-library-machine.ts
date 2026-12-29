@@ -5,7 +5,13 @@ type Parameters = ConfigProvider.ModelParameters
 export type LibraryOperation =
   | { type: "discover"; providerID: string }
   | { type: "suggest"; providerID: string; id: string }
-  | { type: "models.save"; providerID: string; models: Readonly<Record<string, ConfigProvider.ModelEntry>> }
+  | {
+      type: "models.save"
+      providerID: string
+      models: Readonly<Record<string, ConfigProvider.ModelEntry>>
+      /** The other models the picker lists now; see `modelListPatch`. */
+      shown?: readonly string[]
+    }
   | { type: "models.delete"; providerID: string; id: string }
   | {
       type: "models.resolve"
@@ -13,6 +19,7 @@ export type LibraryOperation =
       models: Readonly<
         Record<string, { manual?: Parameters; personal?: Parameters; discovered?: Parameters; visible: boolean }>
       >
+      shown?: readonly string[]
     }
   | { type: "library.save"; id: string; parameters: Parameters | null }
 

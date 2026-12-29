@@ -592,6 +592,9 @@ export function createLabFetch(
 
     if (pathname === "/api/location") return jsonResponse(location)
 
+    if (pathname === "/api/experimental/project/unassigned")
+      return jsonResponse({ directory: directory, defaultDirectory: directory, roots: [] })
+
     if (pathname === "/api/project") return jsonResponse(LAB_PROJECTS)
 
     if (pathname === "/api/worktree") {
