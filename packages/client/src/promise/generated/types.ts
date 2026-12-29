@@ -2993,7 +2993,7 @@ export type ConfigEntry =
           connection_models?: {
             [x: string]: {
               [x: string]: {
-                list: { [x: string]: ConfigProviderModelEntry }
+                list?: { [x: string]: ConfigProviderModelEntry }
                 models?: {
                   [x: string]: {
                     modelID?: string

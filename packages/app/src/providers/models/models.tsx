@@ -10,7 +10,7 @@ import { useSettings } from "@/settings/model"
 import { useData } from "@/runtime/server/current"
 import { useLanguage } from "@/runtime/i18n/language"
 import { showToast } from "@/shell/notifications/toast"
-import { createVisibilityQueue } from "./visibility-queue"
+import { createVisibilityQueue, visibilityPatch } from "./visibility-queue"
 import { hiddenOrRemoved } from "./hidden-model"
 import { activeProviderAccount } from "@/settings/providers/accounts"
 
@@ -74,15 +74,7 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
 
   const queue = createVisibilityQueue({
     write: async (key) => {
-      await server.api.experimental.config.update(
-        {
-          experimental: {
-            model_credential: key.credentialID,
-            model_list: { [key.providerID]: { [key.modelID]: { visible: false } } },
-          },
-        },
-        { signal: AbortSignal.timeout(30_000) },
-      )
+      await server.api.experimental.config.update(visibilityPatch(key), { signal: AbortSignal.timeout(30_000) })
     },
     sync: async () => {
       const dir = directory()
@@ -261,7 +253,19 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
     if (find(model)?.builtinFree) return
 
     if (find(model)?.listed) {
-      if (!state) queue.hide(visibilityKey(model))
+      if (!state)
+        queue.hide({
+          ...visibilityKey(model),
+          shown: listed()
+            .filter(
+              (item) =>
+                item.provider.id === model.providerID &&
+                item.id !== model.modelID &&
+                !item.builtinFree &&
+                visible({ providerID: item.provider.id, modelID: item.id }),
+            )
+            .map((item) => item.id),
+        })
 
       return
     }

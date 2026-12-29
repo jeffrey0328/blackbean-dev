@@ -26,7 +26,10 @@ export class Info extends Schema.Class<Info>("ConfigExperimental.Info")({
     Schema.Record(
       Schema.String,
       Schema.Struct({
-        list: Schema.Record(Schema.String, ConfigProvider.ModelEntry),
+        list: Schema.Record(Schema.String, ConfigProvider.ModelEntry).pipe(optional).annotate({
+          description:
+            "The connection's model visibility. Absent when the connection never chose models, so every model is listed; an empty object lists none.",
+        }),
         models: ConfigProvider.Info.fields.models,
         base_url: Schema.String.pipe(optional),
       }),
