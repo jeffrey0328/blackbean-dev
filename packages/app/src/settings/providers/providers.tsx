@@ -1349,9 +1349,11 @@ export const SettingsProviders: Component<{
                             {language.t("common.edit")}
                           </Button>
                         </Show>
-                        <Button variant="ghost-muted" size="normal" onClick={() => manageModels(item())}>
-                          {language.t("settings.providers.connections.manageModels")}
-                        </Button>
+                        <Show when={item().id !== CLAUDE_AGENT_INTEGRATION}>
+                          <Button variant="ghost-muted" size="normal" onClick={() => manageModels(item())}>
+                            {language.t("settings.providers.connections.manageModels")}
+                          </Button>
+                        </Show>
                         <Show when={canRemove(item())}>
                           <Button
                             variant="ghost-muted"

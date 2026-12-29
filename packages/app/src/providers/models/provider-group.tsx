@@ -7,6 +7,7 @@ import { ProviderIcon } from "@opencode/ui/provider-icon"
 import type { JSX } from "solid-js"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { consoleProviderGroup, consoleProviderName } from "@/providers/catalog/console"
+import { CLAUDE_AGENT_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { OpenCodeLogo } from "@/providers/opencode-logo"
 import { useLanguage } from "@/runtime/i18n/language"
 import { pickerSections, splitFreeModels, type PickerSection } from "@/providers/models/picker-sections"
@@ -58,6 +59,12 @@ export function ProviderModelIcon(props: { provider: ModelProvider; class?: stri
 export function consoleModelGroup<T extends ModelItem>(items: readonly T[]) {
   return consoleProviderGroup([...new Map(items.map((item) => [item.provider.id, item.provider])).values()])
 }
+
+/**
+ * Claude Agent's models are the list Claude Code reports, so nobody picks them by hand: its rows have no switch and its
+ * section has no enable or disable menu.
+ */
+export const visibilityIsFixed = (providerID: string) => providerID === CLAUDE_AGENT_INTEGRATION
 
 /**
  * Provider sections for a model list, with Console workspace providers nested under one OpenCode Console section and
@@ -184,7 +191,11 @@ export function ProviderModelSections<T extends ModelItem>(
                             when={props.action}
                             fallback={
                               <Show
-                                when={group().items.some((item) => !item.builtinFree) && props.onSetVisibility}
+                                when={
+                                  group().items.some((item) => !item.builtinFree) &&
+                                  !visibilityIsFixed(group().items[0].provider.id) &&
+                                  props.onSetVisibility
+                                }
                                 keyed
                               >
                                 {(setVisibility) => (
@@ -212,7 +223,9 @@ export function ProviderModelSections<T extends ModelItem>(
                     expanded={props.expanded(group().category)}
                     disabled={props.disabled}
                     onSetVisibility={
-                      props.onSetVisibility && group().items.some((item) => !item.builtinFree)
+                      props.onSetVisibility &&
+                      group().items.some((item) => !item.builtinFree) &&
+                      !visibilityIsFixed(group().items[0].provider.id)
                         ? (visible) => props.onSetVisibility?.(group().items[0].provider.id, visible, !!section.free)
                         : undefined
                     }
@@ -261,7 +274,7 @@ export function ProviderModelSections<T extends ModelItem>(
                         expanded={props.expanded(group.category)}
                         disabled={props.disabled}
                         onSetVisibility={
-                          props.onSetVisibility
+                          props.onSetVisibility && !visibilityIsFixed(group.category)
                             ? (visible) => props.onSetVisibility?.(group.category, visible, false)
                             : undefined
                         }

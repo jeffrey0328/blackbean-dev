@@ -191,8 +191,22 @@ function SelectorLab(props: {
   workspace?: boolean
   selectVariant?: boolean
   chatgpt?: boolean
+  claude?: boolean
 }) {
-  const all = props.chatgpt
+  const all = props.claude
+    ? [
+        makeModel({
+          id: "opus",
+          name: "Claude Opus 5",
+          providerID: "claude-agent",
+          providerName: "Claude Agent",
+          integrationID: "claude-agent",
+          family: "claude-opus",
+          inputCost: 0,
+          outputCost: 0,
+        }),
+      ]
+    : props.chatgpt
     ? [
         ...models,
         makeModel({
@@ -294,6 +308,35 @@ export const TitleModel = {
   render: () => (
     <DialogLabRuntime>
       <SelectorLab selectVariant />
+    </DialogLabRuntime>
+  ),
+}
+
+/** Claude Agent's models come from Claude Code: its connection is a sign-in, not a list to edit by hand. */
+export const ClaudeAgent = {
+  render: () => (
+    <DialogLabRuntime
+      integrations={[
+        {
+          id: "claude-agent",
+          name: "Claude Agent",
+          methods: [
+            { type: "external", id: "claude-account", label: "Claude account" },
+            { type: "external", id: "claude-settings", label: "Claude settings file" },
+          ],
+          connections: [
+            {
+              type: "credential",
+              id: "cred_claude",
+              label: "Work account",
+              method: "external",
+              methodID: "claude-account",
+            },
+          ],
+        },
+      ]}
+    >
+      <SelectorLab claude />
     </DialogLabRuntime>
   ),
 }

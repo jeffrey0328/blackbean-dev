@@ -22,7 +22,12 @@ import { popularProviders } from "@/providers/catalog/providers"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
-import { CONSOLE_GROUP_KEY, consoleModelGroup, ProviderModelSections } from "@/providers/models/provider-group"
+import {
+  CONSOLE_GROUP_KEY,
+  consoleModelGroup,
+  ProviderModelSections,
+  visibilityIsFixed,
+} from "@/providers/models/provider-group"
 import { SettingsSearchEmpty } from "@/settings/search-empty"
 import { SettingsSearchField } from "@/settings/search-field"
 import { settingsScroller } from "@/settings/scroller"
@@ -112,7 +117,7 @@ export const SettingsModels: Component<{
             return (
               <SettingsRow title={item.name} description="">
                 <div data-model-paint-key={modelPaintKey(key)}>
-                  <Show when={!item.builtinFree}>
+                  <Show when={!item.builtinFree && !visibilityIsFixed(item.provider.id)}>
                     <Switch
                       checked={models.visible(key)}
                       onChange={(checked) => models.setVisibility(key, checked)}
