@@ -30,6 +30,7 @@ export const make = (io: ClaudeIO.Interface, registry = ClaudeSessions.registry(
         io,
         () => ClaudeProvider.connection(ctx),
         () => ClaudeProvider.configDirs(ctx),
+        () => ClaudeIntegration.mode(ctx),
       )
       const sessions = yield* registry.attach({ io, status, storage: ctx.storage, directory: ctx.location.directory })
       yield* ctx.event

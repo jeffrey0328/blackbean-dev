@@ -79,6 +79,46 @@ describe("launch env", () => {
     expect(options.env?.MODEL).toBe("file")
   })
 
+  const relay = {
+    env: {
+      ANTHROPIC_API_KEY: "system-key",
+      ANTHROPIC_SMALL_FAST_MODEL: "system-model",
+      CLAUDE_CODE_USE_BEDROCK: "1",
+      HTTPS_PROXY: "http://system-proxy.test",
+    },
+    settings: {
+      ANTHROPIC_BASE_URL: "https://file.test",
+      ANTHROPIC_DEFAULT_OPUS_MODEL: "file-model",
+      CLAUDE_CODE_USE_VERTEX: "1",
+      MODEL: "m",
+    },
+  }
+
+  test("an account connection drops the relay and its model names from the system and settings", () => {
+    const io = FakeIO.make({ claude, ...relay })
+    const options = ClaudeQueryOptions.base({
+      executable: FakeIO.EXECUTABLE,
+      io,
+      connection: ClaudeQueryOptions.launchEnv({}, io, "account"),
+    })
+    expect(options.env).toMatchObject({ HTTPS_PROXY: "http://system-proxy.test", MODEL: "m" })
+    expect(
+      Object.entries(options.env ?? {}).flatMap(([key, value]) =>
+        value !== undefined && (key.startsWith("ANTHROPIC_") || key.startsWith("CLAUDE_CODE_USE_")) ? [key] : [],
+      ),
+    ).toEqual([])
+  })
+
+  test("a settings connection takes the relay from settings.json alone", () => {
+    const io = FakeIO.make({ claude, ...relay })
+    expect(ClaudeQueryOptions.launchEnv({}, io, "settings")).toEqual({
+      ...relay.settings,
+      ANTHROPIC_API_KEY: undefined,
+      ANTHROPIC_SMALL_FAST_MODEL: undefined,
+      CLAUDE_CODE_USE_BEDROCK: undefined,
+    })
+  })
+
   test("a connection address drops the settings address, key and token", () => {
     const io = FakeIO.make({
       claude,

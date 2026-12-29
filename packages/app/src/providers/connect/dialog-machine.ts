@@ -15,6 +15,23 @@ export const CONSOLE_INTEGRATION = "opencode"
 
 export const CLAUDE_AGENT_INTEGRATION = "claude-agent"
 
+export const CLAUDE_SETTINGS_METHOD = "claude-settings"
+
+/** The copy of Claude Agent's two connections; the server's method labels are English only. */
+export function claudeAgentMethodCopy(id: string) {
+  if (id === "claude-account")
+    return {
+      label: "provider.connect.claudeAgent.method.account",
+      description: "provider.connect.claudeAgent.method.account.description",
+    } as const
+
+  if (id === CLAUDE_SETTINGS_METHOD)
+    return {
+      label: "provider.connect.claudeAgent.method.settings",
+      description: "provider.connect.claudeAgent.method.settings.description",
+    } as const
+}
+
 // The server allows 30 seconds for `claude` to start and 30 more to read each model's context size.
 export const CLAUDE_CHECK_TIMEOUT_MS = 65_000
 
@@ -49,6 +66,8 @@ export type ProviderDialogStep =
   | {
       readonly kind: "claude"
       readonly returnTo: ProviderReturnTarget
+      /** The ID of the method the person chose. A server with a single method needs no choice. */
+      readonly method?: string
       readonly phase: ClaudeStepPhase
       readonly connect: ProviderConnectState
     }
@@ -132,6 +151,7 @@ export type ProviderDialogEvent =
   | { readonly type: "account.remove.settled"; readonly session: number; readonly attempt: number }
   | { readonly type: "account.activate.requested"; readonly accountID: string }
   | { readonly type: "account.activate.settled"; readonly session: number; readonly attempt: number }
+  | { readonly type: "claude.method.selected"; readonly method: string }
   | { readonly type: "claude.check"; readonly replacing: readonly string[] }
   | { readonly type: "claude.status.changed"; readonly hasProblem: boolean; readonly hasModels: boolean }
   | { readonly type: "claude.timed-out"; readonly session: number; readonly check: number }
@@ -316,7 +336,11 @@ export function providerBackTarget(state: ProviderDialogState): ProviderBackTarg
 
   if (step.kind === "no-models") return "methods"
 
-  if (step.kind === "claude") return step.returnTo === "accounts" && state.accounts.count > 0 ? "accounts" : picker
+  if (step.kind === "claude") {
+    if (step.method !== undefined && selectProviderConnectView(step.connect).methods.length > 1) return "methods"
+
+    return step.returnTo === "accounts" && state.accounts.count > 0 ? "accounts" : picker
+  }
 
   const view = selectProviderConnectView(step.connect)
 
@@ -351,7 +375,14 @@ export type ProviderDialogBody =
       readonly activeID: string | undefined
       readonly canAdd: boolean
     }
-  | { readonly kind: "claude"; readonly checking: boolean; readonly canCheck: boolean; readonly timedOut: boolean }
+  | { readonly kind: "claude-methods" }
+  | {
+      readonly kind: "claude"
+      readonly method: string | undefined
+      readonly checking: boolean
+      readonly canCheck: boolean
+      readonly timedOut: boolean
+    }
   | { readonly kind: "no-models"; readonly refreshing: boolean }
   | { readonly kind: "console-sign-in"; readonly copy: "idle" | "copied" | "failed" }
   /** OpenCode's first screen: the account sign-in, with its API key as the way out. Values are method indexes. */
@@ -425,8 +456,14 @@ function selectBody(
   if (step.kind === "claude") {
     const phase = step.phase.status
 
+    if (connect.methods.length > 1 && !claudeMethod(step)) return { kind: "claude-methods" }
+
+    // The server's methods decide between the choice and a setup, so neither shows before they load.
+    if (connect.status === "loading" && !step.method) return { kind: "busy" }
+
     return {
       kind: "claude",
+      method: claudeMethod(step)?.id ?? step.method,
       checking:
         phase === "checking" ||
         phase === "confirming" ||
@@ -455,6 +492,18 @@ function selectBody(
   }
 
   return { kind: connect.screen }
+}
+
+// The method a Claude Agent check connects with: the chosen one, or the only one the server offers.
+function claudeMethod(step: Extract<ProviderDialogStep, { kind: "claude" }>) {
+  const methods = selectProviderConnectView(step.connect).methods
+
+  const index =
+    methods.length === 1 ? 0 : methods.findIndex((method) => method.type !== "key" && method.id === step.method)
+
+  const method = methods[index]
+
+  return method && { index, id: method.type === "key" ? undefined : method.id }
 }
 
 // The first step for a provider. A healthy connected provider picked from the list shows its accounts first.
@@ -493,6 +542,12 @@ function back(state: ProviderState): ProviderDialogTransition {
   if (target === "accounts")
     return {
       state: { ...state, step: { kind: "accounts", action: { type: "idle" }, connect: result.state } },
+      effects,
+    }
+
+  if (step.kind === "claude")
+    return {
+      state: { ...state, step: { ...step, method: undefined, phase: { status: "idle" }, connect: result.state } },
       effects,
     }
 
@@ -642,13 +697,20 @@ function claude(
     effects,
   })
 
+  if (event.type === "claude.method.selected") {
+    if (phase.status !== "idle" || step.method === event.method) return unchanged(state)
+
+    return unchanged({ ...state, step: { ...step, method: event.method } })
+  }
+
   // Connecting again is what makes the server check `claude` again.
   if (event.type === "claude.check") {
     const body = selectBody(state, selectProviderConnectView(step.connect))
 
     if (body.kind !== "claude" || body.checking || !body.canCheck) return unchanged(state)
     const check = state.attempt + 1
-    const result = transitionProviderConnect(step.connect, { type: "method.selected", index: 0 })
+    const index = claudeMethod(step)?.index ?? -1
+    const result = transitionProviderConnect(step.connect, { type: "method.selected", index })
 
     if (result.state === step.connect) return unchanged(state)
 

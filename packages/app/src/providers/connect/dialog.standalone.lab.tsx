@@ -58,16 +58,19 @@ const REMOTE_SERVER: ServerConnection.Http = {
   http: { url: "http://devbox.local:4096" },
 }
 
-const claudeWithProblem = (message: string): IntegrationInfo[] => [
+const claudeWithProblem = (message: string, label = "Claude account"): IntegrationInfo[] => [
   {
     id: "claude-agent",
     name: "Claude Agent",
-    methods: [{ type: "external", id: "claude-login", label: "Claude Code login (claude auth login)" }],
+    methods: [
+      { type: "external", id: "claude-account", label: "Claude account" },
+      { type: "external", id: "claude-settings", label: "Claude settings file" },
+    ],
     connections: [
       {
         type: "credential",
         id: "cred_claude",
-        label: "Claude Code",
+        label,
         method: "external",
         status: { status: "needs_auth", message, url: "https://code.claude.com/docs/en/setup" },
       },
@@ -126,6 +129,15 @@ export const ClaudeAgentNotInstalled = {
 export const ClaudeAgentNotSignedIn = {
   render: renderConnection("claude-agent", {
     integrations: claudeWithProblem("Claude Code is not logged in. Run `claude auth login` in a terminal."),
+  }),
+}
+
+export const ClaudeAgentSettingsWithoutRelay = {
+  render: renderConnection("claude-agent", {
+    integrations: claudeWithProblem(
+      "The Claude settings file has no relay address or key. Add one to `env` in settings.json, or connect with your Claude account.",
+      "Claude settings file",
+    ),
   }),
 }
 

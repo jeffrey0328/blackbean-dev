@@ -324,6 +324,61 @@ test("a Claude Agent check that outlives its timeout still finishes", () => {
   expect(types(done.effects)).toEqual(["models.reveal", "toast.connected"])
 })
 
+const claudeAccount: ProviderConnectMethod = { id: "claude-account", type: "external", label: "Claude account" }
+
+const claudeSettings: ProviderConnectMethod = { id: "claude-settings", type: "external", label: "Claude settings file" }
+
+test("Claude Agent asks which connection to use and connects with the chosen method", () => {
+  const picked = replay([selected("claude-agent", true)])
+  const choosing = replay([loaded(picked.state, [claudeAccount, claudeSettings])], picked.state)
+  expect(selectProviderDialogView(choosing.state).body).toEqual({ kind: "claude-methods" })
+  expect(replay([{ type: "claude.check", replacing: [] }], choosing.state).state).toBe(choosing.state)
+
+  const chosen = replay([{ type: "claude.method.selected", method: "claude-settings" }], choosing.state)
+  expect(selectProviderDialogView(chosen.state).body).toMatchObject({ kind: "claude", method: "claude-settings" })
+
+  const started = replay([{ type: "claude.check", replacing: [] }], chosen.state)
+  expect(connectEffect(started.effects, "start").method).toEqual(claudeSettings)
+})
+
+test("a method chosen before the server's methods load opens its setup", () => {
+  const picked = replay([
+    selected("claude-agent", false),
+    { type: "claude.method.selected", method: "claude-settings" },
+  ])
+
+  const ready = replay([loaded(picked.state, [claudeAccount, claudeSettings])], picked.state)
+
+  expect(selectProviderDialogView(ready.state).body).toMatchObject({
+    kind: "claude",
+    method: "claude-settings",
+    canCheck: true,
+  })
+})
+
+test("Back from a Claude Agent method returns to the choice, then to the accounts", () => {
+  const picked = replay([selected("claude-agent", true, accounts(1))])
+  const added = replay([loaded(picked.state, [claudeAccount, claudeSettings]), { type: "account.add" }], picked.state)
+
+  const started = replay(
+    [
+      { type: "claude.method.selected", method: "claude-account" },
+      { type: "claude.check", replacing: [] },
+    ],
+    added.state,
+  )
+
+  const start = connectEffect(started.effects, "start")
+
+  const choice = replay([goBack(started.state)], started.state)
+  expect(selectProviderDialogView(choice.state).body).toEqual({ kind: "claude-methods" })
+
+  const late = replay([result(choice.state, { type: "external.saved", attempt: start.attempt })], choice.state)
+  expect(late.state).toBe(choice.state)
+  expect(types(late.effects)).toEqual(["connect.sync"])
+  expect(selectProviderDialogView(replay([goBack(choice.state)], choice.state).state).frame).toBe("accounts")
+})
+
 test("a second Remove click sends one request, and a late final removal after Back does not close the dialog", () => {
   const picked = replay([selected("openai", true, accounts(2))])
   const listed = replay([loaded(picked.state, [key])], picked.state)
@@ -684,10 +739,12 @@ test("an embedded key-only form completes without emitting a dialog close", () =
   )
 
   const entering = replay([loaded(opened.state, [oauth, key])], opened.state)
+
   const submitting = replay(
     [{ type: "connect.input", event: { type: "entry.submitted", value: "sk-1" } }],
     entering.state,
   )
+
   const refreshing = replay(
     [
       result(submitting.state, {
@@ -697,6 +754,7 @@ test("an embedded key-only form completes without emitting a dialog close", () =
     ],
     submitting.state,
   )
+
   const done = replay(
     [
       result(

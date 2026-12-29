@@ -5,13 +5,28 @@ import { Effect, Stream, SubscriptionRef } from "effect"
 import type { IntegrationConnection } from "../../../integration/connection.js"
 import { ProviderRefresh } from "../refresh.js"
 import { ClaudeProbe } from "./claude/probe.js"
+import type { ClaudeQueryOptions } from "./claude/query-options.js"
 import type { ClaudeStatus } from "./claude/status.js"
 import { ClaudeProvider } from "./provider.js"
 
-export const METHOD_ID = "claude-login"
+export const ACCOUNT_METHOD_ID = "claude-account"
+export const SETTINGS_METHOD_ID = "claude-settings"
 
-// The login method only records that the user chose Claude Code. The login itself belongs to `claude`, and the plugin
-// never sees a token (specs/v2/claude-agent-provider.md, "Login").
+// Connections saved as `claude-login`, from before there were two methods, take whatever Claude Code finds.
+export const mode = Effect.fn("ClaudeIntegration.mode")(function* (
+  ctx: Context,
+): Effect.fn.Return<ClaudeQueryOptions.Mode> {
+  const connection = yield* ctx.integration.connection.active(ClaudeProvider.ID)
+  if (!connection) return "auto"
+  const credential = yield* ctx.integration.connection.resolve(connection).pipe(Effect.orDie)
+  if (credential?.type !== "external") return "auto"
+  if (credential.methodID === ACCOUNT_METHOD_ID) return "account"
+  if (credential.methodID === SETTINGS_METHOD_ID) return "settings"
+  return "auto"
+})
+
+// A method only records which connection the user chose. The login itself belongs to `claude`, and the plugin never
+// sees a token (specs/v2/claude-agent-provider.md, "Login").
 export const register = Effect.fn("ClaudeIntegration.register")(function* (
   ctx: Context,
   status: ClaudeStatus.Interface,
@@ -22,7 +37,11 @@ export const register = Effect.fn("ClaudeIntegration.register")(function* (
     })
     editor.method.update({
       integrationID: ClaudeProvider.ID,
-      method: { id: METHOD_ID, type: "external", label: "Claude Code login (claude auth login)" },
+      method: { id: ACCOUNT_METHOD_ID, type: "external", label: "Claude account" },
+    })
+    editor.method.update({
+      integrationID: ClaudeProvider.ID,
+      method: { id: SETTINGS_METHOD_ID, type: "external", label: "Claude settings file" },
     })
   })
 

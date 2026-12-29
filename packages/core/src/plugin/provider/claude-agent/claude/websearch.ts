@@ -28,7 +28,7 @@ const Output = Schema.Struct({
 export const search = Effect.fn("ClaudeWebSearch.search")(function* (input: {
   readonly executable: string
   readonly io: ClaudeIO.Interface
-  readonly connection?: Readonly<Record<string, string>>
+  readonly connection?: Readonly<Record<string, string | undefined>>
   readonly query: string
 }) {
   return yield* Effect.acquireUseRelease(

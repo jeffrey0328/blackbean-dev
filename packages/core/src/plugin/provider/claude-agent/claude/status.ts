@@ -18,6 +18,8 @@ export type State =
 
 export interface Interface {
   readonly state: SubscriptionRef.SubscriptionRef<State>
+  // Read for every launch, so switching the connection takes effect on the next request
+  readonly mode: () => Effect.Effect<ClaudeQueryOptions.Mode>
   readonly refresh: () => Effect.Effect<void>
   // What a chat's own process found when it started
   readonly report: (next: State) => Effect.Effect<void>
@@ -27,6 +29,7 @@ export const make = Effect.fn("ClaudeStatus.make")(function* (
   io: ClaudeIO.Interface,
   connection: () => Effect.Effect<Record<string, string>>,
   configDirs: () => Effect.Effect<readonly string[]> = () => Effect.succeed([]),
+  mode: () => Effect.Effect<ClaudeQueryOptions.Mode> = () => Effect.succeed("auto"),
 ) {
   const state = yield* SubscriptionRef.make<State>({ type: "checking" })
   const lock = yield* Semaphore.make(1)
@@ -35,7 +38,11 @@ export const make = Effect.fn("ClaudeStatus.make")(function* (
   const refresh = Effect.fn("ClaudeStatus.refresh")(function* () {
     const executable = io.which()
     if (!executable) return yield* SubscriptionRef.set(state, { type: "missing" })
-    const env = ClaudeQueryOptions.launchEnv(yield* connection(), io)
+    const current = yield* mode()
+    const env = ClaudeQueryOptions.launchEnv(yield* connection(), io, current)
+    // Without a relay, `claude` would fall back to the Claude login, which this connection did not choose
+    if (current === "settings" && !ClaudeQueryOptions.hasRelay(env))
+      return yield* SubscriptionRef.set(state, { type: "failed", message: ClaudeQueryOptions.NO_RELAY })
     const next = yield* ClaudeProbe.run(ClaudeQueryOptions.base({ executable, io, connection: env })).pipe(
       Effect.map((probe): State => ({ type: "ready", probe, configDir: env.CLAUDE_CONFIG_DIR })),
       Effect.catch((error) =>
@@ -62,5 +69,5 @@ export const make = Effect.fn("ClaudeStatus.make")(function* (
     yield* SubscriptionRef.set(state, next)
   })
 
-  return { state, refresh, report } satisfies Interface
+  return { state, mode, refresh, report } satisfies Interface
 })

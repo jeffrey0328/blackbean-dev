@@ -6,6 +6,7 @@ import { createEffect, createMemo, createSignal, For, Match, Show, Switch } from
 import { createProviderDialogController } from "@/providers/connect/controller"
 import {
   ProviderSteps,
+  providerConnectMethodDescription,
   providerConnectMethodIcon,
   providerConnectMethodLabel,
 } from "@/providers/connect/dialog"
@@ -262,6 +263,9 @@ function PresetMethodRow(props: { choice: PresetSetupChoice; muted?: boolean; on
       ? language.t("provider.connect.method.env")
       : providerConnectMethodLabel(language, props.choice.method)
 
+  const description = () =>
+    props.choice.method.type === "env" ? undefined : providerConnectMethodDescription(language, props.choice.method)
+
   return (
     <button
       type="button"
@@ -270,14 +274,19 @@ function PresetMethodRow(props: { choice: PresetSetupChoice; muted?: boolean; on
       onClick={props.onSelect}
     >
       <Icon name={icon()} class="shrink-0 text-v2-icon-icon-muted" />
-      <span
-        class="min-w-0 flex-1 truncate font-[530]"
-        classList={{
-          "text-v2-text-text-base": !props.muted,
-          "text-v2-text-text-muted": !!props.muted,
-        }}
-      >
-        {label()}
+      <span class="min-w-0 flex-1">
+        <span
+          class="block truncate font-[530]"
+          classList={{
+            "text-v2-text-text-base": !props.muted,
+            "text-v2-text-text-muted": !!props.muted,
+          }}
+        >
+          {label()}
+        </span>
+        <Show when={description()}>
+          {(text) => <span class="block font-[440] text-v2-text-text-muted">{text()}</span>}
+        </Show>
       </span>
       <Icon
         name="chevron-right"
@@ -310,6 +319,10 @@ function PresetSignIn(props: {
 
   // Claude Agent has its own setup step instead of a sign-in method list.
   const [ready, setReady] = createSignal(props.providerID === CLAUDE_AGENT_INTEGRATION)
+
+  // That step still asks which connection to use, which the preset's method list already answered.
+  if (props.providerID === CLAUDE_AGENT_INTEGRATION && props.method.type !== "key")
+    controller.dispatch({ type: "claude.method.selected", method: props.method.id })
 
   createEffect(() => {
     if (ready()) return

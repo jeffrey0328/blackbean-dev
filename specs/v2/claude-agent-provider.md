@@ -15,8 +15,24 @@ The provider is called "Claude Agent", with the ID `claude-agent`. The SDK's [br
 ### Login
 
 - opencode runs the user's own `claude`, found on `PATH` or set with `OPENCODE_CLAUDE_PATH`. It only uses the public SDK. It never sits between Claude Code and Anthropic or changes Claude Code's requests.
-- opencode never reads Claude Code's saved login. Users sign in with `claude` in their terminal. `/connect` only records that they chose this login method.
+- opencode never reads Claude Code's saved login. Users sign in with `claude` in their terminal. `/connect` only records which connection they chose.
 - Any existing login works: a subscription, an API key or a cloud account.
+
+### Connections
+
+There are two `external` methods, and the active connection's method decides what `claude` is started with. The login check, chats, web search and pricing all follow it, from the next request after a switch.
+
+A "relay variable" below is an address or key (`ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`) or a cloud switch (`CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`).
+
+| Method                           | Shell and `settings.json` `env`                                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `claude-account`                 | Relay variables, `ANTHROPIC_MODEL`, `ANTHROPIC_SMALL_FAST_MODEL` and `ANTHROPIC_DEFAULT_*` are removed from both. The rest of `env`, such as a proxy, stays. |
+| `claude-settings`                | Those variables come from `env` only. The shell's are removed.                                                                                               |
+| `claude-login`, or no connection | Both apply. This is the single method of earlier releases, which is no longer offered.                                                                       |
+
+- opencode config wins in every mode.
+- With `claude-settings`, when neither `env` nor opencode config has a relay variable, the connection is `needs_auth` and requests fail. It never falls back to the Claude login.
+- A turn waiting for tool results finishes on the process it started with, like any other change of connection settings.
 
 ## What Claude Sees
 
@@ -49,7 +65,7 @@ The provider is called "Claude Agent", with the ID `claude-agent`. The SDK's [br
 
 ## Claude Code Settings
 
-Claude Code reads only the `env` in its folder's `settings.json`, which is the folder the chat's account uses. The plugin passes every other setting directly when it starts Claude.
+Claude Code reads only the `env` in its folder's `settings.json`, which is the folder the chat's account uses, filtered by the [connection](#connections). The plugin passes every other setting directly when it starts Claude.
 
 ### Turned Off
 
@@ -125,7 +141,7 @@ Users can configure the `claude-agent` provider and its models in opencode confi
 - A subagent's process stops as soon as its session goes idle with no background work left, its own or a descendant's. A later message picks up the saved Claude session.
 - While opencode runs Claude's tool calls, the process is not idle, however long the tools take. Subagents, permission prompts and questions can easily take more than 5 minutes, and stopping the process then would record the call as cancelled by the user. If opencode stops running the session before sending the results, for example because the user interrupted a tool, the 5 minutes start then.
 - Why: the SDK starts one process per conversation and cannot share a process between sessions. Claude Code in a terminal works the same way.
-- The process restarts when the system prompt, tools, connection settings or output limit change.
+- The process restarts when the system prompt, tools, connection, connection settings or output limit change.
 
 ### Errors and Usage
 

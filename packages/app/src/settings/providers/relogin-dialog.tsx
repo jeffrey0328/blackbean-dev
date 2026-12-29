@@ -3,6 +3,7 @@ import { Dialog, DialogBody, DialogHeader, DialogTitleGroup } from "@opencode/ui
 import { createEffect } from "solid-js"
 import { createProviderDialogController } from "@/providers/connect/controller"
 import { ProviderSteps } from "@/providers/connect/dialog"
+import { CLAUDE_AGENT_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { useLanguage } from "@/runtime/i18n/language"
 
 /**
@@ -44,6 +45,9 @@ export function ProviderReloginDialog(props: {
     const connect = controller.view().connect
 
     if (connect?.screen !== "methods") return
+
+    // Claude Agent's two methods are different connections, and a saved one does not say which it used.
+    if (props.integrationID === CLAUDE_AGENT_INTEGRATION && connect.methods.length > 1) return
 
     const index = connect.methods.findIndex((method) => method.type === props.method)
 
