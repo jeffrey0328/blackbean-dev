@@ -13,7 +13,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { DialogConnectProvider } from "@/providers/connect/dialog"
 import { decode64 } from "@/runtime/persistence/base64"
-import { consoleModelGroup, ProviderModelSections } from "@/providers/models/provider-group"
+import { consoleModelGroup, ProviderModelSections, visibilityIsFixed } from "@/providers/models/provider-group"
 import { createModelPaint, modelPaintKey } from "./paint"
 import "@/settings/settings.css"
 import "@/shell/search-list.css"
@@ -90,13 +90,15 @@ export const DialogManageModels: Component = () => {
                 class="search-list-row"
                 data-model-paint-key={modelPaintKey(key)}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => !item.builtinFree && setModelVisibility(item, !visible(item))}
+                onClick={() =>
+                  !item.builtinFree && !visibilityIsFixed(item.provider.id) && setModelVisibility(item, !visible(item))
+                }
               >
                 <div class="search-list-row-text">
                   <span class="search-list-title">{item.name}</span>
                 </div>
                 <div class="search-list-trailing" onClick={(event) => event.stopPropagation()}>
-                  <Show when={!item.builtinFree}>
+                  <Show when={!item.builtinFree && !visibilityIsFixed(item.provider.id)}>
                     <Switch checked={visible(item)} onChange={(checked) => setModelVisibility(item, checked)} hideLabel>
                       {item.name}
                     </Switch>

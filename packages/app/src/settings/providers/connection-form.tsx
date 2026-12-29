@@ -5,6 +5,7 @@ import { TextInput } from "@opencode/ui/text-input"
 import { createSignal, For, onCleanup, Show, untrack } from "solid-js"
 import { createProviderDialogController } from "@/providers/connect/controller"
 import { ProviderSteps } from "@/providers/connect/dialog"
+import { CLAUDE_AGENT_INTEGRATION } from "@/providers/connect/dialog-machine"
 import type { useModels } from "@/providers/models/models"
 import type { ConfigEntry } from "@opencode/client/promise"
 import { useIntegrations } from "@/providers/catalog/integrations"
@@ -17,11 +18,12 @@ import {
   type ConnectionSetupEvent,
   type ConnectionSetupState,
 } from "./connection-form-machine"
+import { ClaudeEditForm } from "./claude-edit"
 import { CustomProviderForm } from "./custom-form"
 import type { CustomProviderInfo } from "./custom"
 import { connectionDefinition, customProviderDefinition, customProviderIDs } from "./custom"
 
-export function EditConnectionForm(props: {
+type EditConnectionProps = {
   directory?: string
   integrationID: string
   providerID: string
@@ -30,7 +32,63 @@ export function EditConnectionForm(props: {
   name: string
   onCancel: () => void
   onSaved: () => void
-} & ({ account: ProviderAccount; env?: never } | { env: string; account?: never })) {
+} & ({ account: ProviderAccount; env?: never } | { env: string; account?: never })
+
+export function EditConnectionForm(props: EditConnectionProps) {
+  // Claude Agent's models are the list Claude Code reports. Its account edits on the Claude page everywhere, because the
+  // custom form would add fetched models as rows the person can edit.
+  if (props.integrationID === CLAUDE_AGENT_INTEGRATION && props.account)
+    return (
+      <ClaudeAccountEdit
+        directory={props.directory}
+        integrationID={props.integrationID}
+        providerID={props.providerID}
+        catalog={props.catalog}
+        name={props.name}
+        account={props.account}
+        onCancel={props.onCancel}
+        onSaved={props.onSaved}
+      />
+    )
+
+  return <CustomEditConnectionForm {...props} />
+}
+
+function ClaudeAccountEdit(props: {
+  directory?: string
+  integrationID: string
+  providerID: string
+  catalog: ReturnType<ReturnType<typeof useModels>["listed"]>
+  name: string
+  account: ProviderAccount
+  onCancel: () => void
+  onSaved: () => void
+}) {
+  const integrations = useIntegrations(() => props.directory)
+
+  const methods = () =>
+    integrations
+      .list()
+      .find((item) => item.id === props.integrationID)
+      ?.methods.flatMap((method) => (method.type === "external" ? [method.id] : [])) ?? []
+
+  const models = () =>
+    props.catalog.filter((model) => model.provider.id === props.providerID && model.status !== "deprecated")
+
+  return (
+    <ClaudeEditForm
+      directory={props.directory}
+      account={props.account}
+      name={props.name}
+      methods={methods()}
+      models={models()}
+      onCancel={props.onCancel}
+      onSaved={props.onSaved}
+    />
+  )
+}
+
+function CustomEditConnectionForm(props: EditConnectionProps) {
   const language = useLanguage()
   const [busy, setBusy] = createSignal(false)
 

@@ -127,6 +127,20 @@ test("another computer without models says to add a provider there", async ({ mo
   await expect(picker.getByRole("button", { name: "Manage added providers", exact: true })).toHaveCount(0)
 })
 
+test("Claude Agent's account opens its own read-only edit page, not the editable custom form", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--claude-agent")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await picker.getByRole("button", { name: "Manage added providers", exact: true }).click()
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await manage.getByRole("button", { name: "Claude Agent", exact: true }).click()
+  await manage.getByRole("button", { name: "Work account options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+  await expect(page.locator('[data-component="claude-agent-edit"]')).toBeVisible()
+  await expect(page.getByRole("textbox", { name: /^Max context for model/ })).toHaveAttribute("readonly", "")
+  await expect(page.getByRole("button", { name: "Add model", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /^Remove model/ })).toHaveCount(0)
+})
+
 test("the subscription footer follows the picker content column", async ({ mount, page }) => {
   await mount("app-dialog-model-selector--chatgpt-plan")
   const picker = page.getByRole("dialog", { name: "Select model", exact: true })
