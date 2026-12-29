@@ -157,7 +157,7 @@ test("a discovered model saves its displayed parameters and honors a cleared con
   expect(customProviderModelListPatch(cleared.draft.models, {}).new.parameters?.context).toBeUndefined()
 })
 
-test("account editing preserves its identity, visibility and address-key binding", () => {
+test("account editing keeps the saved key across an address change and takes a typed one", () => {
   const initial = createCustomProviderFormState({
     mode: "edit",
     providerID: "acme",
@@ -184,17 +184,17 @@ test("account editing preserves its identity, visibility and address-key binding
     loaded,
   )
 
-  const rejected = transitionCustomProviderForm(renamed, { type: "submitted" })
+  // A save with the key field left empty sends no key, so the server keeps the saved one for the new address.
+  const kept = transitionCustomProviderForm(renamed, { type: "submitted" })
 
-  expect(rejected.effects).toEqual([])
-  expect(customProviderFormView(rejected.state).errors.apiKey).toBe("settings.providers.custom.error.keyRequired")
+  expect(kept.effects).toMatchObject([{ type: "save", apiKey: undefined, draft: { baseURL: "https://new.test" } }])
 
   const changed = replay(
     [
       { type: "field.changed", field: "apiKey", value: "new-key" },
       { type: "model.visibility", index: 0, visible: true },
     ],
-    rejected.state,
+    renamed,
   )
 
   expect(changed.draft.id).toBe("acme")
@@ -699,17 +699,17 @@ test("an edit keeps the id it started from", () => {
   })
 })
 
-test("a saved key makes discovery available only at the unchanged address", () => {
-  const url = "https://acme.test/v1"
-
+test("a saved key makes discovery available at any valid address", () => {
   const edit = createCustomProviderFormState({
     mode: "edit",
     providerID: "acme",
-    definition: { settings: { baseURL: url } },
+    definition: { settings: { baseURL: "https://acme.test" } },
   })
 
-  expect(customProviderFetchReady(edit.draft, url)).toBeTrue()
-  expect(customProviderFetchReady({ ...edit.draft, baseURL: `${url}/other` }, url)).toBeFalse()
+  expect(customProviderFetchReady(edit.draft, true)).toBeTrue()
+  expect(customProviderFetchReady({ ...edit.draft, baseURL: "https://other.test/v1" }, true)).toBeTrue()
+  expect(customProviderFetchReady({ ...edit.draft, baseURL: "other.test" }, true)).toBeFalse()
+  expect(customProviderFetchReady(edit.draft, false)).toBeFalse()
 })
 
 test("a submit with problems stays editable and starts nothing", () => {
@@ -1537,7 +1537,7 @@ test("google endpoint mode validates custom URLs, ignores stale invalid URLs on 
   expect(transitionCustomProviderForm(customValid, { type: "submitted" }).state.status).toBe("saving")
 })
 
-test("google account edit hydrates endpoint mode and requires a new API key when changing the endpoint", () => {
+test("google account edit hydrates endpoint mode and keeps the saved key when changing the endpoint", () => {
   const initial = createCustomProviderFormState({
     mode: "edit",
     providerID: "google",
@@ -1590,9 +1590,8 @@ test("google account edit hydrates endpoint mode and requires a new API key when
   }).state
 
   expect(customProviderAccountConfigChanged(changedToOfficial)).toBe(true)
-  const rejected = transitionCustomProviderForm(changedToOfficial, { type: "submitted" })
-  expect(rejected.effects).toEqual([])
-  expect(customProviderFormView(rejected.state).errors.apiKey).toBe("settings.providers.custom.error.keyRequired")
+  const kept = transitionCustomProviderForm(changedToOfficial, { type: "submitted" })
+  expect(kept.effects).toMatchObject([{ type: "save", apiKey: undefined }])
 
   const withKey = replay([{ type: "field.changed", field: "apiKey", value: "AIza-new" }], changedToOfficial)
   const accepted = transitionCustomProviderForm(withKey, { type: "submitted" })
@@ -1630,7 +1629,7 @@ test("google account retains its endpoint controls when only a saved URL is conf
   expect(reopened.draft.endpointMode).toBe("custom")
 })
 
-test("account protocol changes save the provider package and require a key only for an endpoint change", () => {
+test("account protocol and endpoint changes save the provider package without a new key", () => {
   const definition = { name: "Local", package: "@ai-sdk/anthropic", settings: { baseURL: "http://127.0.0.1:8788" }, models: { claude: { name: "Claude", limit: { context: 100000 } } } }
   const initial = createCustomProviderFormState({ mode: "edit", providerID: "local", definition, accountEdit: true })
   const loading = transitionCustomProviderForm(initial, { type: "edit.loading" }).state
@@ -1639,7 +1638,7 @@ test("account protocol changes save the provider package and require a key only 
   expect(customProviderAccountConfigChanged(changed)).toBe(true)
   expect(transitionCustomProviderForm(changed, { type: "submitted" }).effects[0]).toMatchObject({ type: "save", draft: { package: "@ai-sdk/openai-compatible" } })
   const moved = transitionCustomProviderForm(changed, { type: "field.changed", field: "baseURL", value: "http://127.0.0.1:8788/v1" }).state
-  expect(customProviderFormView(transitionCustomProviderForm(moved, { type: "submitted" }).state).errors.apiKey).toBe("settings.providers.custom.error.keyRequired")
+  expect(transitionCustomProviderForm(moved, { type: "submitted" }).effects[0]).toMatchObject({ type: "save", apiKey: undefined })
   const keyed = transitionCustomProviderForm(moved, { type: "field.changed", field: "apiKey", value: "fake" }).state
   expect(transitionCustomProviderForm(keyed, { type: "submitted" }).effects[0]).toMatchObject({ type: "save", apiKey: "fake" })
   const entry = customProviderEditedEntry(changed.draft, definition, { claude: { visible: true } })

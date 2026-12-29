@@ -631,7 +631,7 @@ it.live("uses only the saved custom provider's key at its globally saved address
   }),
 )
 
-it.live("keeps explicitly selected connection keys at their own discovery and verification endpoints", () =>
+it.live("uses an explicitly selected connection's key at its own address and at one a request names", () =>
   Effect.gen(function* () {
     const global = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-scoped-global-")))
     const project = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-scoped-project-")))
@@ -700,21 +700,24 @@ it.live("keeps explicitly selected connection keys at their own discovery and ve
       expect(response.status).toBe(200)
     }
     expect(seen).toEqual(["/a/models Bearer secret-a", "/a/chat/completions Bearer secret-a"])
-    const rejected = yield* Effect.promise(() =>
-      post("/api/experimental/model/verify", {
-        providerID: "custom",
-        id: "model",
-        protocol: "openai",
-        credentialID: "cred_a",
-        baseURL: b,
-      }),
-    )
-    expect((yield* Effect.promise(() => rejected.json())).data).toEqual({ status: "authentication" })
-    expect(seen).toHaveLength(2)
+    // The address changed in the form and the key field was left empty
+    for (const action of ["discover", "verify"]) {
+      const response = yield* Effect.promise(() =>
+        post(`/api/experimental/model/${action}`, {
+          providerID: "custom",
+          id: "model",
+          protocol: "openai",
+          credentialID: "cred_a",
+          baseURL: b,
+        }),
+      )
+      expect(response.status).toBe(200)
+    }
+    expect(seen.slice(2)).toEqual(["/b/models Bearer secret-a", "/b/chat/completions Bearer secret-a"])
   }),
 )
 
-it.live("verifies the selected Google connection using its version marker after checking its bound URL", () =>
+it.live("verifies the selected Google connection with its version marker, and its key at a new address", () =>
   Effect.gen(function* () {
     const global = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("model-google-scoped-")))
     const seen: string[] = []
@@ -747,11 +750,14 @@ it.live("verifies the selected Google connection using its version marker after 
       providerID: "google", id: "gemini-4-neon", credentialID: "cred_google", baseURL: address,
     }))
     expect((yield* Effect.promise(() => verified.json())).data).toEqual({ status: "ok" })
-    const rejected = yield* Effect.promise(() => post("/api/experimental/model/verify", {
+    const moved = yield* Effect.promise(() => post("/api/experimental/model/verify", {
       providerID: "google", id: "gemini-4-neon", credentialID: "cred_google", baseURL: `${address}/other`,
     }))
-    expect((yield* Effect.promise(() => rejected.json())).data).toEqual({ status: "authentication" })
-    expect(seen).toEqual(["/antigravity/v1beta/models/gemini-4-neon:generateContent scoped-secret"])
+    expect((yield* Effect.promise(() => moved.json())).data).toEqual({ status: "ok" })
+    expect(seen).toEqual([
+      "/antigravity/v1beta/models/gemini-4-neon:generateContent scoped-secret",
+      "/antigravity/other/models/gemini-4-neon:generateContent scoped-secret",
+    ])
   }),
 )
 
@@ -879,6 +885,17 @@ it.live("discovers and verifies with an OAuth connection's resolved token, and f
     expect((yield* Effect.promise(() => revokedVerify.json())).data).toEqual({ status: "authentication" })
     expect(seen).toHaveLength(2)
 
+    // An OAuth grant still goes only to the configured address
+    yield* Effect.promise(() =>
+      post("/api/experimental/model/discover", {
+        providerID: "custom",
+        protocol: "openai",
+        credentialID: "cred_oauth",
+        baseURL: `${address}/elsewhere`,
+      }),
+    )
+    expect(seen.slice(2)).toEqual([null])
+
     // A key credential keeps its own endpoint checks: a bound address that disagrees is a configuration failure.
     const boundCreated = yield* Effect.promise(() =>
       post("/api/credential", {
@@ -895,7 +912,7 @@ it.live("discovers and verifies with an OAuth connection's resolved token, and f
     )
     expect(mismatched.status).toBe(400)
     expect((yield* Effect.promise(() => mismatched.json()))).toMatchObject({ kind: "model_discovery", field: "configuration" })
-    expect(seen).toHaveLength(2)
+    expect(seen).toHaveLength(3)
   }),
 )
 

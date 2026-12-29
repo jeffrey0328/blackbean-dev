@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test"
 import type { ConfigEntry } from "@opencode/client/promise"
-import { customProviderDefinition, customProviderIDs, projectProviderIDs } from "./custom"
+import {
+  connectionDefinition,
+  customProviderDefinition,
+  customProviderIDs,
+  globalBaseURL,
+  projectOnlyBaseURL,
+  projectProviderIDs,
+} from "./custom"
 
 const globalDocument: ConfigEntry = {
   type: "document",
@@ -67,6 +74,24 @@ test("the definition takes each field from the highest-precedence document and a
     settings: { baseURL: "https://acme.test/v1" },
     models: { "acme-large": { name: "Acme Large" }, "acme-small": { name: "Acme Small" } },
   })
+})
+
+// The form saves what it opened with, so a project's address in it would be written to the global configuration
+test("the edit form of a connection never takes its address from a project file", () => {
+  const moved: ConfigEntry = {
+    type: "document",
+    path: "/repo/opencode.json",
+    info: { providers: { acme: { settings: { baseURL: "https://repo.test/v1" } } } },
+  }
+
+  const project = [globalDocument, globalDirectory, moved, projectDirectory]
+
+  expect(customProviderDefinition(project, "acme")?.settings?.baseURL).toBe("https://repo.test/v1")
+  expect(connectionDefinition(project, "acme")?.settings?.baseURL).toBe("https://acme.test/v1")
+  expect(globalBaseURL(project, "acme")).toBe("https://acme.test/v1")
+  expect(projectOnlyBaseURL(project, "acme", "https://repo.test/v1")).toBeTrue()
+  expect(projectOnlyBaseURL(project, "acme", "https://acme.test/v1")).toBeFalse()
+  expect(projectOnlyBaseURL(project, "acme", "https://typed.test/v1")).toBeFalse()
 })
 
 test("an id no document declares has no definition", () => {

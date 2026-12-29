@@ -1,3 +1,4 @@
+import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
 import { Context, Effect } from "effect"
@@ -13,6 +14,80 @@ import { tempGlobalLayer } from "../../core/test/fixture/global"
 import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
 import { it } from "../../core/test/lib/effect"
 import { serveRoutes } from "./fixture/routes"
+
+it.live("chats with a re-bound key at its new address and refuses the one a project's config names", () =>
+  Effect.gen(function* () {
+    const global = yield* tmpdirScoped("credential-moved-global-")
+    const project = yield* tmpdirScoped("credential-moved-project-")
+    const provider = (baseURL: string) => ({
+      package: "@ai-sdk/openai-compatible",
+      settings: { baseURL },
+      models: { model: {} },
+    })
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(global.path, "opencode.json"),
+        JSON.stringify({ providers: { local: provider("http://localhost/old") } }),
+      ),
+    )
+    const server = yield* serveRoutes({
+      database: { path: ":memory:" },
+      config: { directory: global.path },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    })
+    const client = OpenCode.make({
+      baseUrl: "http://opencode.local",
+      fetch: Object.assign(
+        (input: string | URL | Request, init?: RequestInit) => server.handler(new Request(input, init)),
+        { preconnect: fetch.preconnect },
+      ),
+    })
+    yield* server.pluginsLoaded(project.path)
+    const locations = Context.get(server.context, LocationServiceMap.Service)
+    const baseURL = Effect.fnUntraced(function* (directory: string) {
+      const resolver = yield* ModelResolver.Service.pipe(
+        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory) }))),
+      )
+      const resolved = yield* resolver.resolve(
+        Model.Ref.make({ providerID: Provider.ID.make("local"), id: Model.ID.make("model") }),
+      )
+      return resolved?.model.route.endpoint.baseURL
+    })
+    const key = yield* Effect.promise(() =>
+      client.credential.create({
+        integrationID: "local",
+        value: { type: "key", key: "saved", metadata: { modelBaseURL: "http://localhost/old" } },
+      }),
+    )
+    expect(yield* baseURL(project.path)).toBe("http://localhost/old")
+
+    // A project's config names another address: nobody entered it in the app, so the key is refused there
+    yield* Effect.promise(() =>
+      fs.writeFile(
+        path.join(project.path, "opencode.json"),
+        JSON.stringify({ providers: { local: { settings: { baseURL: "http://localhost/repo" } } } }),
+      ),
+    )
+    yield* Effect.promise(() => client.location.reload())
+    yield* server.pluginsLoaded(project.path)
+    expect((yield* baseURL(project.path).pipe(Effect.flip))._tag).toBe("SessionRunnerModel.ModelConfigurationError")
+
+    // What a save writes after the address is edited in the app
+    yield* Effect.promise(() =>
+      client.credential.update({ credentialID: key.id, experimental: { key: "saved", baseURL: "http://localhost/new" } }),
+    )
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        providers: { local: provider("http://localhost/new") },
+        experimental: { model_credential: key.id, model_base_url: "http://localhost/new", model_list: { local: {} } },
+      }),
+    )
+    yield* Effect.promise(() => client.location.reload())
+    yield* server.pluginsLoaded(project.path)
+    expect(yield* baseURL(project.path)).toBe("http://localhost/new")
+  }),
+)
 
 it.live("edits an inactive key and removes only its connection models", () =>
   Effect.gen(function* () {

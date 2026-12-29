@@ -31,14 +31,15 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       const directories = entries.flatMap((entry) =>
         entry.type === "directory" && entry.experimental?.global ? [entry.path] : [],
       )
+      const isGlobal = (entry: (typeof entries)[number]) => {
+        if (entry.type !== "document" || !entry.path) return false
+        if (entry instanceof ConfigIntegration.Document || entry instanceof ConfigIntegration.WellKnownDocument)
+          return false
+        const parent = path.dirname(entry.path)
+        return directories.some((directory) => directory === parent)
+      }
       const global = entries
-        .filter((entry) => {
-          if (entry.type !== "document" || !entry.path) return false
-          if (entry instanceof ConfigIntegration.Document || entry instanceof ConfigIntegration.WellKnownDocument)
-            return false
-          const parent = path.dirname(entry.path)
-          return directories.some((directory) => directory === parent)
-        })
+        .filter(isGlobal)
         .flatMap((entry) => (entry.type === "document" ? [entry.info.providers?.[input.providerID]] : []))
         .filter((item) => item !== undefined)
         .at(-1)
@@ -129,6 +130,20 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               ? "https://generativelanguage.googleapis.com/v1beta"
               : undefined)
       const baseURL = typeof trusted === "string" ? trusted : undefined
+      const addresses = (own: boolean) =>
+        entries.flatMap((entry) => {
+          if (entry.type !== "document" || isGlobal(entry) !== own) return []
+          const declared = entry.info.providers?.[input.providerID]
+          return [declared, ...Object.values(declared?.models ?? {})].map((item) => item?.settings?.baseURL)
+        })
+      // The app's edit form asks for a saved key at the address typed into it, and saving moves the key there. An
+      // address only a project's config names was not typed, so the key stays with the address it was saved for.
+      const moved =
+        credential?.value.type === "key" &&
+        !!input.baseURL &&
+        input.baseURL !== baseURL &&
+        (!addresses(false).includes(input.baseURL) || addresses(true).includes(input.baseURL))
+      const address = moved ? input.baseURL : baseURL
       const modelID = input.id
       const scopedModel = id && modelID && scoped?.type === "scoped"
         ? entries.flatMap((entry) => entry.type === "document" && entry.path && directories.some((directory) => directory === path.dirname(entry.path!))
@@ -174,7 +189,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
                       : undefined)
       const boundURL = credential?.value.type === "key" ? credential.value.metadata?.modelBaseURL : undefined
       const endpointMismatch =
-        (typeof boundURL === "string" && boundURL !== baseURL) ||
+        (typeof boundURL === "string" && !moved && boundURL !== baseURL) ||
         (tokenSharing &&
           (baseURL !== OpenAISubscriptionCatalog.baseURL ||
             (!!input.baseURL && input.baseURL !== OpenAISubscriptionCatalog.baseURL)))
@@ -187,7 +202,7 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
               ? resolved.access
               : undefined
       const endpointAllowed =
-        (!input.baseURL || input.baseURL === baseURL) &&
+        (!input.baseURL || input.baseURL === address) &&
         (envKey !== undefined ||
           (credential?.integrationID === integrationID && (scoped?.type !== "unavailable" || noRoot)))
       const versioned = input.providerID === "google" && input.id && !endpointMismatch &&
@@ -208,11 +223,11 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
                 (credential.value.type === "key" &&
                   (!credential.value.key ||
                     (scoped?.type === "unavailable" && !noRoot) ||
-                    !baseURL ||
-                    (!!input.baseURL && input.baseURL !== baseURL))) ||
+                    !address ||
+                    (!!input.baseURL && input.baseURL !== address))) ||
                 (credential.value.type !== "key" && credential.value.type !== "oauth")))),
         effectiveBaseURL: input.baseURL && input.baseURL !== baseURL ? input.baseURL : typeof versioned === "string" ? versioned : undefined,
-        saved: baseURL ? { baseURL: typeof versioned === "string" ? versioned : baseURL, apiKey: endpointAllowed ? bearer : undefined, tokenSharing } : undefined,
+        saved: address ? { baseURL: !moved && typeof versioned === "string" ? versioned : address, apiKey: endpointAllowed ? bearer : undefined, tokenSharing } : undefined,
       }
     })
     return handlers

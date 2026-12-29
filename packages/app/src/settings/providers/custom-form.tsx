@@ -39,11 +39,13 @@ import { isValidContext } from "./model-context-scale"
 import { useProviderAccountActions } from "./account-actions"
 import { connectionTakeoverBranch, connectionTakeoverPatch } from "./connection-takeover"
 import { ProviderReloginDialog } from "./relogin-dialog"
-import { customProviderDefinition, type CustomProviderInfo } from "./custom"
+import { customProviderDefinition, globalBaseURL, type CustomProviderInfo } from "./custom"
+import { movedKey } from "./saved-key"
 import {
   createCustomProviderFormState,
   customProviderAccountConfigChanged,
   customProviderCredentialRejected,
+  customProviderEndpointChanged,
   customProviderFetchReady,
   customProviderFormBusy,
   customProviderFormView,
@@ -226,7 +228,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
               ),
           )
 
-          const definedBaseURL = customProviderDefinition(entries, props.providerID ?? "")?.settings?.baseURL
+          const definedBaseURL = globalBaseURL(entries, props.providerID ?? "")
 
           const list = props.account
             ? (scoped?.list ?? (hasScoped ? {} : modelList(entries)[props.providerID ?? ""]))
@@ -628,6 +630,15 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
         }),
       )
 
+    const keyAt = (credentialID: string, baseURL: string) =>
+      movedKey({
+        credentials: () => serverSdk.api.credential.list({ signal: AbortSignal.timeout(15_000) }),
+        entries,
+        providerID: effect.id,
+        credentialID,
+        baseURL,
+      })
+
     const custom = () => {
       const boundary = entries.findIndex((entry) => entry.type === "directory")
 
@@ -777,14 +788,14 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
           )
         : undefined
 
-      const experimental = effect.apiKey
-        ? {
-            key: effect.apiKey,
-            baseURL: googleChoice ? effectiveBaseURL : definition ? effect.draft.baseURL.trim() : undefined,
-          }
-        : undefined
-
       const credentialID = untrack(machine).replacedCredentialID ?? props.account.id
+      const baseURL = googleChoice ? effectiveBaseURL : definition ? effect.draft.baseURL.trim() : undefined
+
+      const experimental = effect.apiKey
+        ? { key: effect.apiKey, baseURL }
+        : baseURL && customProviderEndpointChanged(state)
+          ? await keyAt(credentialID, baseURL)
+          : undefined
 
       await serverSdk.api.credential.update(
         {
@@ -861,6 +872,19 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
           baseURL: effectiveGoogleBaseURL(effect.draft),
         },
       }
+    }
+
+    // Without a typed key the connection keeps its saved one, which has to follow an address changed here.
+    const moved = googleChoice ? effectiveBaseURL : !initial.preset ? effect.draft.baseURL.trim() : undefined
+
+    if (!effect.apiKey && activeCredential && moved && customProviderEndpointChanged(untrack(machine))) {
+      const experimental = await keyAt(activeCredential, moved)
+
+      if (experimental)
+        await serverSdk.api.credential.update(
+          { credentialID: activeCredential, experimental },
+          { signal: AbortSignal.timeout(15_000) },
+        )
     }
 
     if (!effect.connectionOnly)
@@ -1002,29 +1026,30 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
     return fetch?.status === "ready" ? fetch : undefined
   }
 
+  // A subscription sign-in is only used at the address it was made for, so moving it takes a typed key.
+  const signInMoved = () =>
+    !!props.account &&
+    props.account.method !== "key" &&
+    customProviderEndpointChanged(machine()) &&
+    !view().draft.apiKey.trim()
+
   const googleFetchReady = () => {
     const draft = view().draft
     const urlValid = draft.endpointMode === "official" || isRequestURL(draft.baseURL.trim())
 
-    const keyReady =
-      !!draft.apiKey.trim() || (!!props.account && isGoogleEndpointUnchanged(draft, machine().savedBaseURL))
-
-    return urlValid && keyReady
+    return urlValid && (!!draft.apiKey.trim() || !!props.account)
   }
 
   const fetchReady = () =>
     !view().disabled &&
+    !signInMoved() &&
     (machine().googleEndpointChoice
       ? googleFetchReady()
-      : (!props.account ||
-          !props.definition ||
-          view().draft.baseURL.trim() === initial.draft.baseURL ||
-          !!view().draft.apiKey.trim()) &&
-        (initial.envMode
-          ? !!view().draft.envVar.trim()
-          : initial.preset
-            ? !!view().draft.apiKey.trim() || !!props.account
-            : customProviderFetchReady(view().draft, initial.mode === "edit" ? initial.draft.baseURL : undefined)))
+      : initial.envMode
+        ? !!view().draft.envVar.trim()
+        : initial.preset
+          ? !!view().draft.apiKey.trim() || !!props.account
+          : customProviderFetchReady(view().draft, initial.mode === "edit"))
 
   const fetchTitle = () => {
     if (fetchReady()) return "settings.providers.custom.models.fetch"
@@ -1043,7 +1068,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
     if (!initial.preset && !view().draft.baseURL.trim()) return "settings.providerModels.urlRequired"
 
-    if (!view().draft.apiKey.trim()) return "settings.providers.custom.error.keyRequired"
+    if (!view().draft.apiKey.trim() && initial.mode !== "edit") return "settings.providers.custom.error.keyRequired"
 
     return "settings.providers.custom.error.urlInvalid"
   }
