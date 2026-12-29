@@ -430,7 +430,7 @@ export const layer = (options?: Options) =>
           const list = { ...entry.info.experimental?.model_list }
           const providers = { ...entry.info.providers }
           for (const [id, connection] of selected) {
-            list[id] = connection.list
+            if (connection.list !== undefined) list[id] = connection.list
             if (providers[id])
               providers[id] = new ConfigProvider.Info({
                 ...providers[id],
@@ -861,7 +861,7 @@ function applyConnectionPatch(text: string, patch: Patch, credentials: readonly 
   let result = text
   for (const provider of ids) {
     const oldProvider = isRecord(legacyProviders[provider]) ? legacyProviders[provider] : {}
-    const oldList = isRecord(legacyLists[provider]) ? legacyLists[provider] : {}
+    const oldList = isRecord(legacyLists[provider]) ? legacyLists[provider] : undefined
     const oldModels = isRecord(oldProvider.models) ? oldProvider.models : {}
     const oldSettings = isRecord(oldProvider.settings) ? oldProvider.settings : {}
     const oldBase = typeof oldSettings.baseURL === "string" ? oldSettings.baseURL : undefined
@@ -880,7 +880,8 @@ function applyConnectionPatch(text: string, patch: Patch, credentials: readonly 
     const entry = byProvider[provider]
     const previous = isRecord(entry) ? entry : {}
     const reset = patch.experimental?.model_reset === true
-    const list = reset ? {} : { ...(isRecord(previous.list) ? previous.list : oldList) }
+    const explicit = reset ? {} : isRecord(previous.list) ? previous.list : oldList
+    const list = { ...explicit }
     const providerPatch = patch.providers?.[provider]
     const encodedProvider = providerPatch ? Schema.encodeSync(ConfigProvider.Info)(providerPatch) : undefined
     const models =
@@ -899,7 +900,7 @@ function applyConnectionPatch(text: string, patch: Patch, credentials: readonly 
       list[id] = value.parameters === undefined && isRecord(before) ? { ...before, visible: value.visible } : value
     }
     result = editConfigJson(result, ["experimental", "connection_models", credential.id, provider], {
-      list,
+      list: explicit === undefined && Object.keys(list).length === 0 ? undefined : list,
       models,
       base_url:
         patch.experimental?.model_base_url ?? encodedProvider?.settings?.baseURL ?? previous.base_url ?? oldBase,

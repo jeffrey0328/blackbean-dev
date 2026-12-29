@@ -10,7 +10,7 @@ type ProviderPatch = NonNullable<NonNullable<ExperimentalConfigUpdateInput["prov
  * their definitions, and the address it uses. A connection without one predates scoped model lists.
  */
 export type ConnectionBranch = {
-  readonly list: Readonly<Record<string, ConfigProvider.ModelEntry>>
+  readonly list: Readonly<Record<string, ConfigProvider.ModelEntry>> | undefined
   readonly models: NonNullable<ProviderPatch["models"]>
   readonly baseURL: string | undefined
 }
@@ -26,7 +26,7 @@ export function connectionTakeoverBranch(
   if (!scoped) return
 
   return {
-    list: scoped.list ?? {},
+    list: scoped.list,
     // SAFETY: the configuration's model definitions and the config patch's are JSON-identical records; their
     // generated types differ only in how optional index values are spelled, so the cast changes no runtime value.
     models: (scoped.models ?? {}) as ConnectionBranch["models"],
@@ -63,7 +63,7 @@ export function connectionTakeoverPatch(input: {
       : undefined,
     experimental: {
       model_credential: credentialID,
-      model_list: { [providerID]: branch.list },
+      model_list: branch.list === undefined ? undefined : { [providerID]: branch.list },
       model_base_url: branch.baseURL,
     },
   }

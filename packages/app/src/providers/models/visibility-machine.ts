@@ -1,4 +1,4 @@
-export type VisibilityKey = { providerID: string; modelID: string; credentialID?: string }
+export type VisibilityKey = { providerID: string; modelID: string; credentialID?: string; shown?: readonly string[] }
 
 type Work = { key: VisibilityKey; attempt: number }
 

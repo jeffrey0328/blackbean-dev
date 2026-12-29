@@ -153,6 +153,60 @@ it.live("isolates model lists and parameters between credentials, including an e
   20_000,
 )
 
+it.live("lists every model of a connection that never chose one after another connection is added and activated again", () =>
+  Effect.gen(function* () {
+    const tmp = yield* tmpdirScoped("model-list-never-chosen-")
+    const server = yield* serveRoutes(
+      { database: { path: path.join(tmp.path, "history.db") }, fs: { filewatcher: false }, models: { fetch: false } },
+      [Global.node.replace(tempGlobalLayer)],
+    )
+    const client = OpenCode.make({
+      baseUrl: "http://opencode.local",
+      fetch: Object.assign(
+        (input: string | URL | Request, init?: RequestInit) => server.handler(new Request(input, init)),
+        { preconnect: fetch.preconnect },
+      ),
+    })
+    const location = { directory: tmp.path }
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        providers: {
+          local: {
+            package: "@ai-sdk/openai-compatible",
+            settings: { apiKey: "test-only", baseURL: "http://127.0.0.1:1/a" },
+            models: { shared: {}, original: {}, added: {} },
+          },
+        },
+      }),
+    )
+    yield* server.pluginsLoaded(tmp.path)
+    const first = yield* Effect.promise(() =>
+      client.credential.create({ integrationID: "local", label: "First", value: { type: "key", key: "first" } }),
+    )
+    const listed = () =>
+      Effect.promise(async () =>
+        (await client.model.list({ location })).data
+          .filter((model) => model.providerID === "local")
+          .map((model) => model.id)
+          .sort(),
+      )
+    expect(yield* listed()).toEqual(["added", "original", "shared"])
+    const second = yield* Effect.promise(() =>
+      client.credential.create({ integrationID: "local", label: "Second", value: { type: "key", key: "second" } }),
+    )
+    // The app's save of a newly added connection: it starts with no models selected.
+    yield* Effect.promise(() =>
+      client.experimental.config.update({
+        experimental: { model_credential: second.id, model_reset: true, model_list: { local: {} } },
+      }),
+    )
+    expect(yield* listed()).toEqual([])
+    yield* Effect.promise(() => client.credential.activate({ credentialID: first.id }))
+    expect(yield* listed()).toEqual(["added", "original", "shared"])
+  }),
+  20_000,
+)
+
 it.live("shares used models, manual additions and hidden selections without removing provider definitions", () =>
   Effect.gen(function* () {
     const tmp = yield* tmpdirScoped("model-list-")
