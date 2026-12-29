@@ -126,7 +126,27 @@ function mount(view: () => JSX.Element) {
               get children() {
                 return createComponent(UiI18nBridge, {
                   get children() {
-                    return view()
+                    return createComponent(ThemeProvider, {
+                      get children() {
+                        return createComponent(DialogProvider, {
+                          get children() {
+                            return createComponent(MemoryRouter, {
+                              get children() {
+                                return createComponent(Route, {
+                                  path: "*",
+                                  component: () =>
+                                    createComponent(DialogLabRuntime, {
+                                      get children() {
+                                        return view()
+                                      },
+                                    }),
+                                })
+                              },
+                            })
+                          },
+                        })
+                      },
+                    })
                   },
                 })
               },
@@ -191,34 +211,21 @@ describe("DialogSelectModel visibility filtering", () => {
     } satisfies ModelSelection
 
     mount(() =>
-      createComponent(MemoryRouter, {
-        get children() {
-          return createComponent(Route, {
-            path: "*",
-            component: () =>
-              createComponent(ThemeProvider, {
-                get children() {
-                  return createComponent(DialogProvider, {
-                    get children() {
-                      return createComponent(DialogLabRuntime, {
-                        get children() {
-                          return createComponent(() => {
-                            const dialog = useDialog()
-                            onMount(() => {
-                              void dialog.show(() => createComponent(DialogSelectModel, { model: selection }))
-                            })
+      createComponent(() => {
+        const dialog = useDialog()
+        onMount(() => {
+          // The app's runtime is inside the dialog, so the picker's server context is the one the app provides.
+          void dialog.show(() =>
+            createComponent(DialogLabRuntime, {
+              get children() {
+                return createComponent(DialogSelectModel, { model: selection })
+              },
+            }),
+          )
+        })
 
-                            return document.createElement("div")
-                          }, {})
-                        },
-                      })
-                    },
-                  })
-                },
-              }),
-          })
-        },
-      }),
+        return document.createElement("div")
+      }, {}),
     )
 
     await Promise.resolve()
@@ -231,6 +238,10 @@ describe("DialogSelectModel visibility filtering", () => {
 
     const dialogContent = () => document.querySelector('[data-slot="dialog-container"]')?.textContent ?? ""
 
+    // The picker opens on its provider list; the models of a provider are listed once it is opened.
+    document
+      .querySelectorAll<HTMLElement>('[data-slot="search-list-row"]')
+      .forEach((element) => element.textContent?.includes("Anthropic") && element.click())
     expect(keys()).toEqual(["anthropic:beta"])
     expect(dialogContent()).not.toContain("Alpha")
     expect(dialogContent()).not.toContain("Gamma")
@@ -249,9 +260,9 @@ describe("DialogSelectModel visibility filtering", () => {
     setHidden(new Set(["anthropic:alpha", "anthropic:beta", "openai:gamma"]))
     expect(keys()).toEqual([])
 
-    // Re-enabling hidden models restores them to Favorites and Recent.
+    // Re-enabling hidden models lists them again, sorted by name.
     setHidden(new Set())
-    expect(keys()).toEqual(["openai:gamma", "anthropic:beta", "anthropic:alpha"])
+    expect(keys()).toEqual(["anthropic:alpha", "anthropic:beta"])
   })
 })
 

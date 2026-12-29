@@ -854,6 +854,7 @@ export const SettingsProviders: Component<{
               <ModelLibrary
                 directory={props.directory}
                 providerID={item.id}
+                credentialID={connection(item)?.id}
                 entries={entries()}
                 catalog={models.listed().filter((model) => model.provider.id === item.id)}
                 refresh={() => {

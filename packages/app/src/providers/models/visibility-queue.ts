@@ -7,22 +7,6 @@ import {
   type VisibilityState,
 } from "./visibility-machine"
 
-// A hide also names the other models the picker shows for the provider as visible. Without a saved selection a
-// provider lists every model, and a list that names only the hidden one would hide the rest.
-export function visibilityPatch(key: VisibilityKey) {
-  return {
-    experimental: {
-      model_credential: key.credentialID,
-      model_list: {
-        [key.providerID]: {
-          ...Object.fromEntries((key.shown ?? []).map((id) => [id, { visible: true }])),
-          [key.modelID]: { visible: false },
-        },
-      },
-    },
-  }
-}
-
 // The write queue deliberately outlives its view: closing a model dialog or its route must not drop queued hides.
 export function createVisibilityQueue(input: {
   write: (key: VisibilityKey) => Promise<void>

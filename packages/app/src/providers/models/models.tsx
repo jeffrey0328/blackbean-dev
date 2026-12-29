@@ -10,7 +10,8 @@ import { useSettings } from "@/settings/model"
 import { useData } from "@/runtime/server/current"
 import { useLanguage } from "@/runtime/i18n/language"
 import { showToast } from "@/shell/notifications/toast"
-import { createVisibilityQueue, visibilityPatch } from "./visibility-queue"
+import { createVisibilityQueue } from "./visibility-queue"
+import { modelListPatch } from "./list-patch"
 import { hiddenOrRemoved } from "./hidden-model"
 import { activeProviderAccount } from "@/settings/providers/accounts"
 
@@ -74,7 +75,15 @@ const createModelsController = (directory: Accessor<string | undefined>) => {
 
   const queue = createVisibilityQueue({
     write: async (key) => {
-      await server.api.experimental.config.update(visibilityPatch(key), { signal: AbortSignal.timeout(30_000) })
+      await server.api.experimental.config.update(
+        modelListPatch({
+          providerID: key.providerID,
+          credentialID: key.credentialID,
+          models: { [key.modelID]: { visible: false } },
+          shown: key.shown,
+        }),
+        { signal: AbortSignal.timeout(30_000) },
+      )
     },
     sync: async () => {
       const dir = directory()
