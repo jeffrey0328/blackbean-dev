@@ -4,21 +4,28 @@ description: "用 Claude Agent 在 OpenCode 中接入 Claude 套餐或 Claude Co
 noindex: true
 ---
 
-使用你的 Claude 套餐或其他 Claude Code 登录。Claude Agent 会在你的机器上运行 Claude Code，因此请先安装 Claude Code 2.1.248 或更高版本并登录。
+使用你的 Claude 套餐、其他 Claude Code 登录，或 Claude Code 设置文件里的中转。Claude Agent 会在你的机器上运行 Claude Code，因此请先安装 Claude Code 2.1.248 或更高版本。使用 Claude 账号时请先登录。
 
 ```bash
 claude auth login
 ```
 
-然后连接 **Claude Agent** 并选择一个模型。模型列表来自 Claude Code。推理强度以变体形式表示，例如 `claude-agent/opus#high`。
+然后连接 **Claude Agent**，选择一种连接方式，再选择一个模型。模型列表来自 Claude Code。推理强度以变体形式表示，例如 `claude-agent/opus#high`。
 
 ```text
 /connect
-# Select Claude Agent.
+# Select Claude Agent, then a connection.
 /models
 ```
 
-你也可以在 CLI 中运行 `auth login claude-agent` 来连接。
+| 连接方式 | Claude Code 使用什么 |
+| --- | --- |
+| **账号登录**（Claude account） | 你的 Claude 登录。shell 和 `settings.json` 里的中转地址、密钥、云平台开关和模型名称都不使用。 |
+| **设置文件接入**（Claude settings file） | `settings.json` 的 `env` 里的中转地址、密钥或云平台开关。shell 里的同类变量不使用。 |
+
+两种连接可以同时保留。当前选中的连接从下一次请求起生效，OpenCode 配置里的设置优先于两者。在有两种连接方式之前保存的连接，仍然使用 Claude Code 在 shell 和 `settings.json` 中找到的值。
+
+你也可以在 CLI 中运行 `auth login claude-agent` 来连接。在非交互终端中，请加上 `--method claude-account` 或 `--method claude-settings`。
 
 OpenCode 会在你的 `PATH` 中查找 `claude`。要使用另一份副本，请在服务器上设置 `OPENCODE_CLAUDE_PATH`。
 
@@ -32,7 +39,7 @@ Claude Code 调用模型，其他所有事情都由 OpenCode 完成。
 
 - Claude 会获得 Claude Code 的系统提示词，以及你的 agent 提示词、`AGENTS.md` 文件、技能和 MCP 指令。
 - Claude 使用 OpenCode 的工具和权限，而不是 Claude Code 的内置工具。
-- 会读取你的 Claude Code `settings.json` 中的 `env`。其他设置、`CLAUDE.md` 文件、钩子、MCP 服务器、技能和记忆都不会加载。
+- 会读取你的 Claude Code `settings.json` 中的 `env`，账号登录连接不使用其中的中转设置。其他设置、`CLAUDE.md` 文件、钩子、MCP 服务器、技能和记忆都不会加载。
 - 压缩和 subagent 由 OpenCode 负责。
 - 你可以在同一个会话中在 Claude Agent 和其他模型之间切换。
 
@@ -170,3 +177,4 @@ Claude Agent 还可以用 Claude Code 的 WebSearch 为 OpenCode 提供网页搜
 | `Claude Code is not installed` | 安装 Claude Code，或将 `OPENCODE_CLAUDE_PATH` 设为其路径。 |
 | `Claude Code is not logged in` | 运行 `claude auth login`，然后重新连接 Claude Agent。使用 `configDir` 时，请运行错误中为该文件夹显示的命令。 |
 | `Claude Code ... is too old` | 运行 `claude update`。 |
+| `The Claude settings file has no relay address or key` | 在 `settings.json` 的 `env` 中添加中转地址、密钥或云平台开关，或改用账号登录。 |

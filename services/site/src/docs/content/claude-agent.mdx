@@ -4,23 +4,33 @@ description: "Use a Claude plan or Claude Code login in OpenCode through Claude 
 noindex: true
 ---
 
-Use your Claude plan or another Claude Code login. Claude Agent runs Claude Code on your machine, so install Claude Code
-2.1.248 or later and sign in first.
+Use your Claude plan, another Claude Code login, or the relay in your Claude Code settings file. Claude Agent runs
+Claude Code on your machine, so install Claude Code 2.1.248 or later first. To use your Claude account, sign in.
 
 ```bash
 claude auth login
 ```
 
-Then connect **Claude Agent** and choose a model. The model list comes from Claude Code. Effort levels are variants, such
-as `claude-agent/opus#high`.
+Then connect **Claude Agent**, pick a connection, and choose a model. The model list comes from Claude Code. Effort
+levels are variants, such as `claude-agent/opus#high`.
 
 ```text
 /connect
-# Select Claude Agent.
+# Select Claude Agent, then a connection.
 /models
 ```
 
-You can also connect from the CLI with `auth login claude-agent`.
+| Connection | What Claude Code uses |
+| --- | --- |
+| **Claude account** | Your Claude login. Relay addresses, keys, cloud platform switches and model names from your shell and `settings.json` are left out. |
+| **Claude settings file** | The relay address, key or cloud platform switch in the `env` of `settings.json`. The ones in your shell are left out. |
+
+You can keep both connections. The active one applies from the next request, and settings in your OpenCode config
+override either. A connection saved before there were two keeps using what Claude Code finds in your shell and
+`settings.json`.
+
+You can also connect from the CLI with `auth login claude-agent`. Without an interactive terminal, add
+`--method claude-account` or `--method claude-settings`.
 
 OpenCode finds `claude` on your `PATH`. To use another copy, set `OPENCODE_CLAUDE_PATH` on the server.
 
@@ -34,7 +44,7 @@ Claude Code calls the model, and OpenCode does everything else.
 
 - Claude gets Claude Code's system prompt, plus your agent's prompt, `AGENTS.md` files, skills, and MCP instructions.
 - Claude uses OpenCode's tools and permissions instead of Claude Code's built-in tools.
-- The `env` in your Claude Code `settings.json` is loaded. Your other settings, `CLAUDE.md` files, hooks, MCP servers, skills, and memory are not.
+- The `env` in your Claude Code `settings.json` is loaded, without its relay values on a Claude account connection. Your other settings, `CLAUDE.md` files, hooks, MCP servers, skills, and memory are not.
 - OpenCode runs compaction and subagents.
 - You can switch between Claude Agent and other models in the same session.
 
@@ -178,3 +188,4 @@ See [Web search](/websearch#claude-agent) for details.
 | `Claude Code is not installed` | Install Claude Code, or set `OPENCODE_CLAUDE_PATH` to its path. |
 | `Claude Code is not logged in` | Run `claude auth login`, then connect Claude Agent again. With `configDir`, run the command the error shows for that folder. |
 | `Claude Code ... is too old` | Run `claude update`. |
+| `The Claude settings file has no relay address or key` | Add a relay address, key or cloud platform switch to `env` in `settings.json`, or connect with your Claude account. |

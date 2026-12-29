@@ -401,6 +401,14 @@ export const dict = {
   "provider.connect.claudeAgent.checking": "Checking Claude Code",
   "provider.connect.claudeAgent.timeout":
     "Couldn't confirm that Claude Code is ready. Make sure it's installed and signed in, then check again.",
+  "provider.connect.claudeAgent.method.account": "Claude account",
+  "provider.connect.claudeAgent.method.account.description": "Use the account signed in to Claude Code",
+  "provider.connect.claudeAgent.method.settings": "Claude settings file",
+  "provider.connect.claudeAgent.method.settings.description": "Use the relay address or key in settings.json",
+  "provider.connect.claudeAgent.settings.description":
+    "Claude Agent reads the env in Claude's settings.json and uses the relay address or key there. Install Claude Code first.",
+  "provider.connect.claudeAgent.settings.timeout":
+    "Couldn't confirm that Claude Code is ready. Make sure it's installed and settings.json has a relay address or key, then check again.",
   "provider.connect.command.waiting": "Waiting for command to finish",
   "provider.connect.command.expired": "Authentication expired",
   "provider.connect.form.required": "Answer required",

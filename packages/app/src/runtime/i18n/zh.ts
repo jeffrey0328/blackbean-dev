@@ -1410,6 +1410,14 @@ export const dict = {
   "provider.connect.claudeAgent.checkAgain": "重新检查",
   "provider.connect.claudeAgent.checking": "正在检查 Claude Code",
   "provider.connect.claudeAgent.timeout": "无法确认 Claude Code 是否就绪。请确保已安装并登录，然后重新检查。",
+  "provider.connect.claudeAgent.method.account": "账号登录",
+  "provider.connect.claudeAgent.method.account.description": "使用 Claude Code 里登录的账号",
+  "provider.connect.claudeAgent.method.settings": "设置文件接入",
+  "provider.connect.claudeAgent.method.settings.description": "使用 settings.json 里的中转地址或密钥",
+  "provider.connect.claudeAgent.settings.description":
+    "Claude Agent 会读取 Claude 的 settings.json 里的 env，使用其中的中转地址或密钥。请先安装 Claude Code。",
+  "provider.connect.claudeAgent.settings.timeout":
+    "无法确认 Claude Code 是否就绪。请确保已安装，且 settings.json 里有中转地址或密钥，然后重新检查。",
   "provider.connect.command.waiting": "等待命令完成",
   "provider.connect.command.expired": "认证已过期",
   "provider.connect.form.required": "请填写答案",

@@ -40,6 +40,9 @@ export interface Request {
   readonly emit: (message: SDKMessage) => void
 }
 
+// A request with the env its process starts with, where `undefined` removes a system variable
+type Launch = Omit<Request, "connection"> & { readonly connection: Readonly<Record<string, string | undefined>> }
+
 interface LiveProcess {
   readonly session: ClaudeSession.Interface
   readonly pending: PendingTools.Interface
@@ -74,8 +77,9 @@ export interface Interface {
   readonly remove: (sessionID: string) => Effect.Effect<void>
 }
 
-const launch = (request: Request) =>
-  JSON.stringify([request.maxOutputTokens, request.connection, request.system, request.tools])
+// Entries keep a removed variable, which JSON would drop from an object
+const launch = (request: Launch) =>
+  JSON.stringify([request.maxOutputTokens, Object.entries(request.connection), request.system, request.tools])
 
 const toError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
 const attempt = <A>(run: () => Promise<A>) => Effect.tryPromise({ try: run, catch: toError })
@@ -159,7 +163,7 @@ export function registry() {
       }),
     )
 
-    const open = Effect.fn("ClaudeSessions.open")(function* (entry: Entry, request: Request) {
+    const open = Effect.fn("ClaudeSessions.open")(function* (entry: Entry, request: Launch) {
       const starting = !entry.process
       // A cancel can only land while waiting for ready, so a started process is always recorded and stopped.
       const opened = yield* Effect.uninterruptibleMask((restore) =>
@@ -206,7 +210,7 @@ export function registry() {
       const process = opened.process
       // A new process reports its version, login and models, which keeps the model list current without a separate check.
       if (starting) {
-        const configDir = request.connection?.CLAUDE_CONFIG_DIR
+        const configDir = request.connection.CLAUDE_CONFIG_DIR
         yield* input.status.report({ type: "ready", probe: opened.probe, configDir, fromChat: true })
         // Fail before sending the prompt, because Claude Code's own error does not say which folder needs a login.
         if (!ClaudeProbe.isLoggedIn(opened.probe.account)) {
@@ -228,7 +232,7 @@ export function registry() {
 
     const turn = Effect.fn("ClaudeSessions.turn")(function* (
       entry: Entry,
-      request: Request,
+      request: Launch,
       start: number,
       continuation?: ToolContinuation,
     ) {
@@ -332,7 +336,7 @@ export function registry() {
               })
             : undefined
         entry.record = { claudeSessionID: session.id, history, interrupted: interrupted && !completed }
-        yield* records.set(request.sessionID, entry.record, request.connection?.CLAUDE_CONFIG_DIR)
+        yield* records.set(request.sessionID, entry.record, request.connection.CLAUDE_CONFIG_DIR)
       })
 
       yield* step.pipe(
@@ -346,13 +350,13 @@ export function registry() {
       )
     })
 
-    const release = Effect.fn("ClaudeSessions.release")(function* (entry: Entry, request: Request) {
+    const release = Effect.fn("ClaudeSessions.release")(function* (entry: Entry, request: Launch) {
       entry.active = undefined
       if (!request.sessionID) {
         yield* stop(entry).pipe(Effect.catch((error) => Effect.logWarning(error)))
         const sessionID = entry.record?.claudeSessionID
         if (sessionID)
-          yield* attempt(() => input.io.remove(sessionID, request.connection?.CLAUDE_CONFIG_DIR)).pipe(
+          yield* attempt(() => input.io.remove(sessionID, request.connection.CLAUDE_CONFIG_DIR)).pipe(
             Effect.catch((error) => Effect.logWarning(error)),
           )
         temporary.delete(entry)
@@ -366,13 +370,13 @@ export function registry() {
 
     const branch = Effect.fn("ClaudeSessions.branch")(function* (
       entry: Entry,
-      request: Request,
+      request: Launch,
       source?: SessionRecord.Record,
     ) {
       const boundary = SyncDecision.boundary(request.prompt, source)
       if (!source || !boundary) return 0
       const fork = yield* attempt(() =>
-        input.io.fork(source.claudeSessionID, boundary.messageID, request.connection?.CLAUDE_CONFIG_DIR),
+        input.io.fork(source.claudeSessionID, boundary.messageID, request.connection.CLAUDE_CONFIG_DIR),
       )
       if (!fork) return 0
       const history = boundary.history.map((checkpoint) => ({
@@ -383,12 +387,12 @@ export function registry() {
       return boundary.start
     }, Effect.uninterruptible)
 
-    const snapshot = Effect.fn("ClaudeSessions.snapshot")(function* (entry: Entry, request: Request) {
+    const snapshot = Effect.fn("ClaudeSessions.snapshot")(function* (entry: Entry, request: Launch) {
       const sourceID = request.sourceID
       if (!sourceID) return 0
       const source = entries.get(sourceID)
       const copy = Effect.gen(function* () {
-        const configDir = request.connection?.CLAUDE_CONFIG_DIR
+        const configDir = request.connection.CLAUDE_CONFIG_DIR
         const record =
           source?.record && source.configDir === configDir ? source.record : yield* records.get(sourceID, configDir)
         return yield* branch(entry, request, record)
@@ -398,7 +402,7 @@ export function registry() {
       return yield* source.lock.withPermit(copy)
     })
 
-    const prepare = Effect.fn("ClaudeSessions.prepare")(function* (entry: Entry, request: Request) {
+    const prepare = Effect.fn("ClaudeSessions.prepare")(function* (entry: Entry, request: Launch) {
       // Retire an exited or incompatible process first: once we continue its parked turn, open() must not replace it.
       // A launch change waits for a parked turn to end: stopping it makes Claude Code record the waiting tool calls as
       // refused by the user. A step without tools (the step limit) still stops it, since the old process offers them.
@@ -413,7 +417,7 @@ export function registry() {
         return { start, continuation: undefined }
       }
 
-      const configDir = request.connection?.CLAUDE_CONFIG_DIR
+      const configDir = request.connection.CLAUDE_CONFIG_DIR
       if (entry.configDir !== configDir) entry.record = undefined
       entry.configDir = configDir
       if (!entry.record) entry.record = yield* records.get(request.sessionID, configDir)
@@ -457,7 +461,7 @@ export function registry() {
       return { start, continuation }
     })
 
-    const entryFor = (request: Request) => {
+    const entryFor = (request: Launch) => {
       if (request.sessionID) {
         const existing = entries.get(request.sessionID)
         if (existing) return existing
@@ -471,7 +475,13 @@ export function registry() {
     }
 
     const run = Effect.fn("ClaudeSessions.run")(function* (asked: Request) {
-      const request = { ...asked, connection: ClaudeQueryOptions.launchEnv(asked.connection ?? {}, input.io) }
+      const mode = yield* input.status.mode()
+      const request = { ...asked, connection: ClaudeQueryOptions.launchEnv(asked.connection ?? {}, input.io, mode) }
+      if (mode === "settings" && !ClaudeQueryOptions.hasRelay(request.connection)) {
+        // settings.json may have changed since the connection was checked
+        yield* input.status.refresh()
+        return yield* Effect.fail(new Error(ClaudeQueryOptions.NO_RELAY))
+      }
       const entry = entryFor(request)
       yield* entry.lock.withPermit(
         Effect.gen(function* () {

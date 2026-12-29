@@ -6,6 +6,7 @@ import { ClaudeAccounts } from "./claude/accounts.js"
 import type { ClaudeIO } from "./claude/io.js"
 import { ClaudeQueryOptions } from "./claude/query-options.js"
 import { ClaudeWebSearch } from "./claude/websearch.js"
+import { ClaudeIntegration } from "./integration.js"
 import { ClaudeProvider } from "./provider.js"
 
 // Never made the default: users pick it in their config
@@ -45,10 +46,9 @@ const search = Effect.fn("ClaudeWebSearchProvider.search")(function* (
   // Chats move to the next account folder when a plan limit refuses them, and the search follows them there
   const last = yield* ctx.storage.get(ClaudeAccounts.LAST)
   const dir = ClaudeQueryOptions.configDirs(provider?.data.settings?.configDir).find((dir) => dir === last)
-  return yield* ClaudeWebSearch.search({
-    executable,
-    io,
-    connection: ClaudeQueryOptions.launchEnv(dir ? { ...connection, CLAUDE_CONFIG_DIR: dir } : connection, io),
-    query,
-  })
+  const mode = yield* ClaudeIntegration.mode(ctx)
+  const env = ClaudeQueryOptions.launchEnv(dir ? { ...connection, CLAUDE_CONFIG_DIR: dir } : connection, io, mode)
+  if (mode === "settings" && !ClaudeQueryOptions.hasRelay(env))
+    return yield* Effect.fail(new Error(ClaudeQueryOptions.NO_RELAY))
+  return yield* ClaudeWebSearch.search({ executable, io, connection: env, query })
 })

@@ -27,7 +27,12 @@ import { Persistence } from "@/runtime/persistence/schema"
 import { Schema } from "effect"
 import type { FormField, IntegrationInfo } from "@opencode/client/promise"
 import { createProviderDialogController } from "./controller"
-import { CONSOLE_INTEGRATION, type ProviderDialogBody } from "./dialog-machine"
+import {
+  claudeAgentMethodCopy,
+  CLAUDE_SETTINGS_METHOD,
+  CONSOLE_INTEGRATION,
+  type ProviderDialogBody,
+} from "./dialog-machine"
 import { connectMethods, selectProviderConnectView, type ProviderConnectMethod } from "./machine"
 import type { ProviderFormInput, ProviderFormView } from "./form-machine"
 import { ConsoleAuthorization } from "./console"
@@ -307,8 +312,21 @@ const CONSOLE_URL = "https://opencode.ai/console"
 const STEP_CLASS =
   "flex flex-col items-start gap-5 px-2 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted"
 
-export const providerConnectMethodLabel = (language: ReturnType<typeof useLanguage>, value: ProviderConnectMethod) =>
-  value.type === "key" ? (value.label ?? language.t("provider.connect.method.apiKey")) : value.label
+export const providerConnectMethodLabel = (language: ReturnType<typeof useLanguage>, value: ProviderConnectMethod) => {
+  if (value.type === "key") return value.label ?? language.t("provider.connect.method.apiKey")
+  const claude = claudeAgentMethodCopy(value.id)
+
+  return claude ? language.t(claude.label) : value.label
+}
+
+export const providerConnectMethodDescription = (
+  language: ReturnType<typeof useLanguage>,
+  value: ProviderConnectMethod,
+) => {
+  const claude = value.type === "key" ? undefined : claudeAgentMethodCopy(value.id)
+
+  return claude && language.t(claude.description)
+}
 
 const METHOD_ICON = {
   oauth: "select-element",
@@ -882,7 +900,7 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
     )
   }
 
-  function MethodSelection() {
+  function MethodSelection(input: { onSelect: (method: ProviderConnectMethod, index: number) => void }) {
     return (
       <div class="flex flex-col">
         <p class="px-2 pb-3 text-[13px] font-[440] leading-5 tracking-[-0.04px] text-v2-text-text-muted">
@@ -893,12 +911,17 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
             <button
               type="button"
               data-action="provider-connect-method"
-              class="group flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
-              onClick={() => props.controller.input({ type: "method.selected", index: index() })}
+              class="group flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] leading-5 tracking-[-0.04px] hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
+              onClick={() => input.onSelect(item, index())}
             >
               <Icon name={METHOD_ICON[item.type]} class="shrink-0 text-v2-icon-icon-muted" />
-              <span class="min-w-0 flex-1 truncate font-[530] text-v2-text-text-base">
-                {providerConnectMethodLabel(language, item)}
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-[530] text-v2-text-text-base">
+                  {providerConnectMethodLabel(language, item)}
+                </span>
+                <Show when={providerConnectMethodDescription(language, item)}>
+                  {(description) => <span class="block font-[440] text-v2-text-text-muted">{description()}</span>}
+                </Show>
               </span>
               <Icon
                 name="chevron-right"
@@ -1392,26 +1415,60 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
     )
   }
 
+  // Claude Agent's two connections, with what is wrong with the current one.
+  function ClaudeAgentMethods() {
+    return (
+      <div data-component="claude-agent-methods" class="flex flex-col">
+        <Show when={props.controller.claudeProblem()?.message}>
+          {(message) => (
+            <div class={`${STEP_CLASS} pb-3`}>
+              <ErrorLine>{message()}</ErrorLine>
+            </div>
+          )}
+        </Show>
+        <MethodSelection
+          onSelect={(method) => {
+            if (method.type !== "key") props.controller.dispatch({ type: "claude.method.selected", method: method.id })
+          }}
+        />
+      </div>
+    )
+  }
+
   function ClaudeAgentSetup(input: { body: Extract<ProviderDialogBody, { kind: "claude" }> }) {
+    const settings = () => input.body.method === CLAUDE_SETTINGS_METHOD
+
     const problem = () =>
       props.controller.claudeProblem()?.message ??
-      (input.body.timedOut ? language.t("provider.connect.claudeAgent.timeout") : undefined)
+      (input.body.timedOut
+        ? language.t(
+            settings() ? "provider.connect.claudeAgent.settings.timeout" : "provider.connect.claudeAgent.timeout",
+          )
+        : undefined)
 
     return (
       <div data-component="claude-agent-setup" class={STEP_CLASS}>
-        <p>{language.t("provider.connect.claudeAgent.description")}</p>
+        <p>
+          {language.t(
+            settings()
+              ? "provider.connect.claudeAgent.settings.description"
+              : "provider.connect.claudeAgent.description",
+          )}
+        </p>
         <Show when={problem()}>{(message) => <ErrorLine>{message()}</ErrorLine>}</Show>
-        <TextInput
-          class="!w-full"
-          appearance="large"
-          aria-label={language.t("provider.connect.claudeAgent.signIn.command")}
-          value="claude auth login"
-          readOnly
-          showCopyButton
-          onCopyClick={() => void copyText("claude auth login")}
-          spellcheck={false}
-          classList={{ "[&_input]:font-mono": true }}
-        />
+        <Show when={!settings()}>
+          <TextInput
+            class="!w-full"
+            appearance="large"
+            aria-label={language.t("provider.connect.claudeAgent.signIn.command")}
+            value="claude auth login"
+            readOnly
+            showCopyButton
+            onCopyClick={() => void copyText("claude auth login")}
+            spellcheck={false}
+            classList={{ "[&_input]:font-mono": true }}
+          />
+        </Show>
         <StepActions>
           <Button
             variant="ghost"
@@ -1430,7 +1487,7 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
               onClick={props.controller.checkClaude}
             >
               {language.t(
-                props.controller.accounts().length > 0
+                props.controller.claudeReplaced().length > 0
                   ? "provider.connect.claudeAgent.checkAgain"
                   : "provider.connect.claudeAgent.connect",
               )}
@@ -1483,7 +1540,7 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
         data-component="provider-connect-content"
         data-scrollable
         class="flex min-h-0 flex-1 flex-col overflow-y-auto"
-        classList={{ "pb-2": view().frame === "provider" && !kind("methods") }}
+        classList={{ "pb-2": view().frame === "provider" && !kind("methods") && !kind("claude-methods") }}
       >
         <Switch>
           <Match when={narrow("no-models")}>{(current) => <ConsoleNoModels body={current()} />}</Match>
@@ -1516,7 +1573,10 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
             </div>
           </Match>
           <Match when={kind("methods")}>
-            <MethodSelection />
+            <MethodSelection onSelect={(_, index) => props.controller.input({ type: "method.selected", index })} />
+          </Match>
+          <Match when={kind("claude-methods")}>
+            <ClaudeAgentMethods />
           </Match>
           <Match when={kind("form")}>
             <AuthFormView />

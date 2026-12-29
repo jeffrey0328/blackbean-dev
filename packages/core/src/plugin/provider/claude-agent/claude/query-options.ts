@@ -86,21 +86,51 @@ export function withoutDefaultFolder(connection: Readonly<Record<string, string>
 // another address, so when the connection names one, its key and address are not sent along with settings' ones.
 const CREDENTIAL_KEYS: string[] = ["ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]
 
-export function launchEnv(connection: Readonly<Record<string, string>>, io: ClaudeIO.Interface) {
+// What sends requests somewhere other than the Claude account: an address, a key or a cloud platform
+const RELAY_KEYS: string[] = [
+  ...CREDENTIAL_KEYS,
+  "CLAUDE_CODE_USE_BEDROCK",
+  "CLAUDE_CODE_USE_VERTEX",
+  "CLAUDE_CODE_USE_FOUNDRY",
+]
+
+// The relay and the model names that go with it
+const isRelayVariable = (key: string) =>
+  RELAY_KEYS.includes(key) ||
+  key === "ANTHROPIC_MODEL" ||
+  key === "ANTHROPIC_SMALL_FAST_MODEL" ||
+  key.startsWith("ANTHROPIC_DEFAULT_")
+
+// The connection the user chose. `account` uses the Claude login, `settings` the relay in settings.json, and `auto`
+// whatever Claude Code would find in the environment and settings.json.
+export type Mode = "auto" | "account" | "settings"
+
+export const NO_RELAY =
+  "The Claude settings file has no relay address or key. Add one to `env` in settings.json, or connect with your Claude account."
+
+export const hasRelay = (env: Readonly<Record<string, string | undefined>>) => RELAY_KEYS.some((key) => !!env[key])
+
+// An undefined value in the result removes a variable of the system environment
+export function launchEnv(
+  connection: Readonly<Record<string, string>>,
+  io: ClaudeIO.Interface,
+  mode: Mode = "auto",
+): Record<string, string | undefined> {
   const own = withoutDefaultFolder(connection, io)
   const dir = own.CLAUDE_CONFIG_DIR ?? io.env().CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude")
   const { CLAUDE_CONFIG_DIR: _, ...settings } = io.settingsEnv(dir)
   const credentialed = CREDENTIAL_KEYS.some((key) => own[key] !== undefined)
-  const kept = credentialed
-    ? Object.fromEntries(Object.entries(settings).filter(([key]) => !CREDENTIAL_KEYS.includes(key)))
-    : settings
-  return { ...kept, ...own }
+  const kept = Object.entries(settings).filter(
+    ([key]) => !(mode === "account" && isRelayVariable(key)) && !(credentialed && CREDENTIAL_KEYS.includes(key)),
+  )
+  const removed = mode === "auto" ? [] : Object.keys(io.env()).filter(isRelayVariable)
+  return { ...Object.fromEntries(removed.map((key) => [key, undefined])), ...Object.fromEntries(kept), ...own }
 }
 
 export function base(input: {
   executable: string
   io: ClaudeIO.Interface
-  connection?: Readonly<Record<string, string>>
+  connection?: Readonly<Record<string, string | undefined>>
 }): Options {
   return {
     pathToClaudeCodeExecutable: input.executable,
@@ -122,7 +152,7 @@ export function base(input: {
 export async function session(input: {
   readonly executable: string
   readonly io: ClaudeIO.Interface
-  readonly connection?: Readonly<Record<string, string>>
+  readonly connection?: Readonly<Record<string, string | undefined>>
   readonly directory: string
   readonly model: string
   readonly effort?: Options["effort"]

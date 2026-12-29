@@ -5,6 +5,7 @@ import { AISDK } from "@opencode/core/aisdk"
 import { Agent } from "@opencode/core/agent"
 import { Bus } from "@opencode/core/bus"
 import type { ClaudeIO } from "@opencode/core/plugin/provider/claude-agent/claude/io"
+import { ClaudeQueryOptions } from "@opencode/core/plugin/provider/claude-agent/claude/query-options"
 import { ClaudeSessions } from "@opencode/core/plugin/provider/claude-agent/claude/sessions"
 import { RequestKind } from "@opencode/core/plugin/provider/claude-agent/language-model/request-kind"
 import { ClaudeSystemPrompt } from "@opencode/core/plugin/provider/claude-agent/language-model/system-prompt"
@@ -53,16 +54,16 @@ const storage = Effect.gen(function* () {
   return PluginHost.storage(yield* KV.Service, ID)
 })
 
-const connect = Effect.gen(function* () {
+const connectWith = Effect.fn(function* (methodID: string) {
   const credentials = yield* Credential.Service
   return yield* credentials.create({
     integrationID,
-    value: Credential.External.make({
-      type: "external",
-      methodID: Integration.MethodID.make(ClaudeIntegration.METHOD_ID),
-    }),
+    value: Credential.External.make({ type: "external", methodID: Integration.MethodID.make(methodID) }),
   })
 })
+
+// A connection saved before there were two methods
+const connect = connectWith("claude-login")
 
 const claudeModels = Effect.gen(function* () {
   const result: Model.Info[] = []
@@ -428,6 +429,83 @@ describe("ClaudeAgentPlugin connection", () => {
       yield* eventually(claudeModels, (models) => models.length > 0)
       expect(yield* connectionStatus).toBeUndefined()
       claude.check()
+    }),
+  )
+})
+
+describe("ClaudeAgentPlugin connection modes", () => {
+  const settings = { ANTHROPIC_BASE_URL: "https://relay.example", ANTHROPIC_AUTH_TOKEN: "settings-token" }
+
+  const haikuModel = Effect.gen(function* () {
+    const aisdk = yield* AISDK.Service
+    const sdk = yield* aisdk.runSDK({
+      model: Model.Info.make({
+        ...Model.Info.default(ClaudeProvider.ID, haiku.id),
+        modelID: haiku.id,
+        package: Provider.aisdk(ClaudeProvider.PACKAGE),
+      }),
+      package: ClaudeProvider.PACKAGE,
+      options: {},
+    })
+    const model: LanguageModelV3 = sdk.sdk.languageModel("haiku")
+    return (prompt: LanguageModelV3Prompt) =>
+      Effect.tryPromise({
+        try: () =>
+          model
+            .doStream({
+              prompt,
+              headers: { [RequestKind.SESSION_HEADER]: "session-a", [RequestKind.HEADER]: "primary" },
+            })
+            .then((result) => TestSessions.collect(result.stream)),
+        catch: (error) => (error instanceof Error ? error.message : String(error)),
+      })
+  })
+
+  it.live("switching the connection starts the next request with that connection's credentials", () =>
+    Effect.gen(function* () {
+      const claude = FakeClaude.make(
+        [
+          FakeClaude.expectStartup(),
+          FakeClaude.expectTurn(),
+          FakeClaude.expectInterrupt(),
+          FakeClaude.expectStartup(),
+          FakeClaude.expectTurn({ index: 1 }),
+          FakeClaude.expectInterrupt(),
+        ],
+        { probes: true },
+      )
+      const registry = yield* addPlugin(FakeIO.make({ claude, settings }))
+      const chats = () => claude.runs.filter((run) => run.args.includes("--include-partial-messages"))
+      yield* connectWith(ClaudeIntegration.ACCOUNT_METHOD_ID)
+      yield* eventually(claudeModels, (models) => models.some((model) => model.id === "sonnet"))
+      const reply = yield* haikuModel
+      yield* reply(TestSessions.prompt("Remember the marker COPPER-OTTER. Reply only with that marker."))
+      expect(chats()[0]!.env.ANTHROPIC_BASE_URL).toBeUndefined()
+      expect(chats()[0]!.env.ANTHROPIC_AUTH_TOKEN).toBeUndefined()
+
+      yield* connectWith(ClaudeIntegration.SETTINGS_METHOD_ID)
+      yield* reply(TestSessions.followup())
+      expect(chats()).toHaveLength(2)
+      expect(chats()[1]!.env.ANTHROPIC_BASE_URL).toBe(settings.ANTHROPIC_BASE_URL)
+      expect(chats()[1]!.env.ANTHROPIC_AUTH_TOKEN).toBe(settings.ANTHROPIC_AUTH_TOKEN)
+      yield* registry.close()
+      claude.check()
+    }),
+  )
+
+  it.live("a settings connection without a relay needs sign-in and never falls back to the account", () =>
+    Effect.gen(function* () {
+      const claude = FakeClaude.make([])
+      // The system's relay is not the settings file's
+      yield* addPlugin(FakeIO.make({ claude, env: settings }))
+      yield* connectWith(ClaudeIntegration.SETTINGS_METHOD_ID)
+      const status = yield* eventually(connectionStatus, (status) => status !== undefined)
+      expect(status).toEqual({ status: "needs_auth", message: ClaudeQueryOptions.NO_RELAY })
+
+      const reply = yield* haikuModel
+      const error = yield* reply(TestSessions.prompt("hi")).pipe(Effect.flip)
+      expect(error).toBe(ClaudeQueryOptions.NO_RELAY)
+      expect(claude.runs).toHaveLength(0)
     }),
   )
 })
