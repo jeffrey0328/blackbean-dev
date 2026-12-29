@@ -9,9 +9,9 @@ import { providerAccountLabels, type ProviderAccount } from "@/settings/provider
 import { GoMeter } from "@/usage/go-meter"
 
 /**
- * The OpenCode group's header in the model picker: the active Console account and its plan, the menu that switches,
- * adds and manages accounts, and the workspace's Go usage. Without a signed-in account to show, it names the workspace
- * instead.
+ * The OpenCode group's header in the model picker: the active Console account and its plan, the menu that switches
+ * accounts (and, when editable, adds and manages them), and the workspace's Go usage. Without a signed-in account to
+ * show, it names the workspace instead.
  */
 export function WorkspaceHeader(props: {
   /** The workspace's name, for a workspace whose account the integration does not list. */
@@ -22,6 +22,8 @@ export function WorkspaceHeader(props: {
   go: boolean
   /** The workspace's Go allowance, one per member across every Go model. */
   usage: UsageLimitsGo | undefined
+  /** Accounts can be added and managed here; otherwise the menu only switches them. */
+  editable: boolean
   onActivate: (account: ProviderAccount) => void
   onAdd: () => void
   onManage: () => void
@@ -106,9 +108,11 @@ export function WorkspaceHeader(props: {
                   </Menu.RadioGroup>
                   <AccountScopeHint />
                 </Menu.Group>
-                <Menu.Separator />
-                <Menu.Item onSelect={props.onAdd}>{language.t("settings.providers.account.add")}</Menu.Item>
-                <Menu.Item onSelect={props.onManage}>{language.t("dialog.model.account.manage")}</Menu.Item>
+                <Show when={props.editable}>
+                  <Menu.Separator />
+                  <Menu.Item onSelect={props.onAdd}>{language.t("settings.providers.account.add")}</Menu.Item>
+                  <Menu.Item onSelect={props.onManage}>{language.t("dialog.model.account.manage")}</Menu.Item>
+                </Show>
               </Menu.Content>
             </Menu.Portal>
           </Menu>
