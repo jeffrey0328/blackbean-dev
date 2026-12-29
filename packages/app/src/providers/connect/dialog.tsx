@@ -29,6 +29,7 @@ import type { FormField, IntegrationInfo } from "@opencode/client/promise"
 import { createProviderDialogController } from "./controller"
 import {
   claudeAgentMethodCopy,
+  CLAUDE_AGENT_INTEGRATION,
   CLAUDE_SETTINGS_METHOD,
   CONSOLE_INTEGRATION,
   type ProviderDialogBody,
@@ -1409,7 +1410,11 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
           <span class="flex size-4 shrink-0 items-center justify-center">
             <Icon name="plus" class="text-v2-icon-icon-muted" />
           </span>
-          {language.t("dialog.provider.accounts.add")}
+          {language.t(
+            props.controller.view().provider === CLAUDE_AGENT_INTEGRATION
+              ? "provider.connect.claudeAgent.method.change"
+              : "dialog.provider.accounts.add",
+          )}
         </button>
       </div>
     )
@@ -1439,6 +1444,7 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
     const settings = () => input.body.method === CLAUDE_SETTINGS_METHOD
 
     const problem = () =>
+      input.body.error ??
       props.controller.claudeProblem()?.message ??
       (input.body.timedOut
         ? language.t(
@@ -1487,7 +1493,7 @@ export function ProviderSteps(props: { provider: string; controller: ProviderDia
               onClick={props.controller.checkClaude}
             >
               {language.t(
-                props.controller.claudeReplaced().length > 0
+                props.controller.claudeConnected()
                   ? "provider.connect.claudeAgent.checkAgain"
                   : "provider.connect.claudeAgent.connect",
               )}

@@ -46,9 +46,12 @@ export type AccountStepAction =
 
 /** Saving a Claude Agent connection only records the choice; the server then checks `claude` itself. */
 export type ClaudeStepPhase =
-  | { readonly status: "idle" }
-  /** The connect request is in flight. `replacing` lists the accounts the new connection replaces once saved. */
-  | { readonly status: "starting"; readonly check: number; readonly replacing: readonly string[] }
+  /** `error` is why the last replacement of the connection did not happen. */
+  | { readonly status: "idle"; readonly error?: string }
+  /** The connect request is in flight. */
+  | { readonly status: "starting"; readonly check: number }
+  /** Claude Agent keeps one connection: the new one is saved and checked before the current one is removed. */
+  | { readonly status: "switching"; readonly check: number }
   | { readonly status: "checking"; readonly check: number }
   /** Models appeared; the integration is read again before they count as a working login. */
   | { readonly status: "confirming"; readonly check: number }
@@ -152,7 +155,8 @@ export type ProviderDialogEvent =
   | { readonly type: "account.activate.requested"; readonly accountID: string }
   | { readonly type: "account.activate.settled"; readonly session: number; readonly attempt: number }
   | { readonly type: "claude.method.selected"; readonly method: string }
-  | { readonly type: "claude.check"; readonly replacing: readonly string[] }
+  | { readonly type: "claude.check" }
+  | { readonly type: "claude.switched"; readonly session: number; readonly check: number; readonly error?: string }
   | { readonly type: "claude.status.changed"; readonly hasProblem: boolean; readonly hasModels: boolean }
   | { readonly type: "claude.timed-out"; readonly session: number; readonly check: number }
   | {
@@ -192,7 +196,7 @@ export type ProviderDialogEffect =
       readonly accountID: string
       readonly final: boolean
     }
-  | { readonly type: "claude.replace"; readonly credentialIDs: readonly string[] }
+  | { readonly type: "claude.switch"; readonly session: number; readonly check: number; readonly methodID: string }
   | {
       readonly type: "claude.timer.start"
       readonly session: number
@@ -382,6 +386,7 @@ export type ProviderDialogBody =
       readonly checking: boolean
       readonly canCheck: boolean
       readonly timedOut: boolean
+      readonly error: string | undefined
     }
   | { readonly kind: "no-models"; readonly refreshing: boolean }
   | { readonly kind: "console-sign-in"; readonly copy: "idle" | "copied" | "failed" }
@@ -465,12 +470,14 @@ function selectBody(
       kind: "claude",
       method: claudeMethod(step)?.id ?? step.method,
       checking:
+        phase === "switching" ||
         phase === "checking" ||
         phase === "confirming" ||
         connect.status === "starting" ||
         connect.status === "refreshing",
       canCheck: connect.status !== "loading",
       timedOut: phase === "timed-out",
+      error: step.phase.status === "idle" ? step.phase.error : undefined,
     }
   }
 
@@ -709,8 +716,18 @@ function claude(
 
     if (body.kind !== "claude" || body.checking || !body.canCheck) return unchanged(state)
     const check = state.attempt + 1
-    const index = claudeMethod(step)?.index ?? -1
-    const result = transitionProviderConnect(step.connect, { type: "method.selected", index })
+    const method = claudeMethod(step)
+
+    if (state.accounts.count > 0 && method?.id)
+      return {
+        state: { ...state, attempt: check, step: { ...step, phase: { status: "switching", check } } },
+        effects: [
+          { type: "claude.timer.stop" },
+          { type: "claude.switch", session: state.session, check, methodID: method.id },
+        ],
+      }
+
+    const result = transitionProviderConnect(step.connect, { type: "method.selected", index: method?.index ?? -1 })
 
     if (result.state === step.connect) return unchanged(state)
 
@@ -718,10 +735,22 @@ function claude(
       state: {
         ...state,
         attempt: check,
-        step: { ...step, phase: { status: "starting", check, replacing: event.replacing }, connect: result.state },
+        step: { ...step, phase: { status: "starting", check }, connect: result.state },
       },
       effects: [{ type: "claude.timer.stop" }, ...wrap(state.session, state.provider, result)],
     }
+  }
+
+  if (event.type === "claude.switched") {
+    if (phase.status !== "switching" || event.session !== state.session || event.check !== phase.check)
+      return unchanged(state)
+
+    if (event.error !== undefined) return set({ status: "idle", error: event.error })
+
+    return set({ status: "checking", check: phase.check }, [
+      { type: "connected.notify", provider: state.provider },
+      { type: "claude.timer.start", session: state.session, check: phase.check, timeoutMs: CLAUDE_CHECK_TIMEOUT_MS },
+    ])
   }
 
   if (event.type === "claude.status.changed") {
@@ -789,13 +818,7 @@ function connectTransition(
   const returnTo = step.kind === "accounts" ? "picker" : step.returnTo
 
   if (step.kind === "claude") {
-    // Each connect saves a new account, so drop the ones this check replaces.
-    const replacing = step.phase.status === "starting" ? step.phase.replacing : []
     const check = step.phase.status === "starting" ? step.phase.check : state.attempt + 1
-
-    const replace: ProviderDialogEffect[] = replacing.length
-      ? [{ type: "claude.replace", credentialIDs: replacing }]
-      : []
 
     return {
       state: {
@@ -805,7 +828,6 @@ function connectTransition(
       },
       effects: [
         ...notify,
-        ...replace,
         { type: "claude.timer.start", session: state.session, check, timeoutMs: CLAUDE_CHECK_TIMEOUT_MS },
       ],
     }

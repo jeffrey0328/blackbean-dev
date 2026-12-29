@@ -26,7 +26,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerProvider } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
-import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
+import { CLAUDE_AGENT_INTEGRATION, CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
 import { connectMethods } from "@/providers/connect/machine"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
@@ -52,6 +52,8 @@ import { ModelLibrary } from "./model-library"
 import { ProviderRelay } from "./relay"
 import { ConnectionForm, EditConnectionForm } from "./connection-form"
 import { DialogConfirmProviderRemoval } from "./confirm-removal"
+import { ClaudeConnectionChoice } from "./claude-connection"
+import { ClaudeEditForm } from "./claude-edit"
 import {
   availableProviders,
   connectedProviders,
@@ -790,6 +792,9 @@ export const SettingsProviders: Component<{
     // appears without a change to this page. An integration that only reads environment variables has nothing to add.
     const connection = (item: ProviderItem) => activeProviderAccount(integration(item))
 
+    const claudeMethods = (item: ProviderItem) =>
+      integration(item)?.methods.flatMap((method) => (method.type === "external" ? [method.id] : [])) ?? []
+
     // An integration that only reads environment variables has no connectable method and no credential, so there is
     // no connection to add. Its models stay managed on the page, as before the connection list existed.
     const environmentOnly = (item: ProviderItem) => {
@@ -1090,17 +1095,33 @@ export const SettingsProviders: Component<{
                   </>
                 }
               >
-                <EditConnectionForm
-                  directory={props.directory}
-                  providerID={page.provider.id}
-                  integrationID={page.provider.integrationID ?? page.provider.id}
-                  account={page.account}
-                  catalog={models.listed()}
-                  entries={entries()}
-                  name={names.label(page.provider.id, page.provider.name)}
-                  onCancel={() => returnFromEdit(page)}
-                  onSaved={() => returnFromEdit(page)}
-                />
+                <Show
+                  when={page.provider.id !== CLAUDE_AGENT_INTEGRATION}
+                  fallback={
+                    <ClaudeEditForm
+                      directory={props.directory}
+                      account={page.account}
+                      name={names.label(page.provider.id, page.provider.name)}
+                      models={models
+                        .listed()
+                        .filter((model) => model.provider.id === page.provider.id && model.status !== "deprecated")}
+                      onCancel={() => returnFromEdit(page)}
+                      onSaved={() => returnFromEdit(page)}
+                    />
+                  }
+                >
+                  <EditConnectionForm
+                    directory={props.directory}
+                    providerID={page.provider.id}
+                    integrationID={page.provider.integrationID ?? page.provider.id}
+                    account={page.account}
+                    catalog={models.listed()}
+                    entries={entries()}
+                    name={names.label(page.provider.id, page.provider.name)}
+                    onCancel={() => returnFromEdit(page)}
+                    onSaved={() => returnFromEdit(page)}
+                  />
+                </Show>
               </Show>
             )}
           </Show>
@@ -1164,50 +1185,40 @@ export const SettingsProviders: Component<{
                         <h3 class="settings-tab-title truncate">
                           <bdi dir="auto">{names.label(item().id, item().name)}</bdi>
                         </h3>
-                        <Button
-                          variant="neutral"
-                          size="normal"
-                          disabled={accountView().busy}
-                          onClick={() => setCombinedPage({ type: "connection", provider: item() })}
-                        >
-                          {language.t("settings.modelVerification.addConnection")}
-                        </Button>
-                      </div>
-                      <div role="radiogroup" aria-label={names.label(item().id, item().name)} data-focus-scope>
-                        <Show
-                          when={
-                            providerAccounts(integration(item())).length === 0 &&
-                            providerEnvConnections(integration(item())).length === 0
-                          }
-                        >
-                          <div class="settings-provider-empty">{language.t("settings.providers.connections.empty")}</div>
+                        <Show when={item().id !== CLAUDE_AGENT_INTEGRATION}>
+                          <Button
+                            variant="neutral"
+                            size="normal"
+                            disabled={accountView().busy}
+                            onClick={() => setCombinedPage({ type: "connection", provider: item() })}
+                          >
+                            {language.t("settings.modelVerification.addConnection")}
+                          </Button>
                         </Show>
-                        <For each={providerAccounts(integration(item())).toSorted((a, b) => a.id.localeCompare(b.id))}>
-                          {(account) => {
-                            const label = () =>
-                              providerAccountLabels(providerAccounts(integration(item()))).get(account.id) ??
-                              account.label
-
-                            return (
-                              <div class="settings-provider-account-row">
-                                <label class="settings-provider-account-choice">
-                                  <input
-                                    type="radio"
-                                    name={`provider-${item().id}-connection`}
-                                    checked={(accountView().activating ?? connection(item())?.id) === account.id}
-                                    disabled={accountView().busy}
-                                    onChange={() => activate(item(), names.label(item().id, item().name), account)}
-                                    value={account.id}
-                                  />
-                                  <bdi dir="auto">{label()}</bdi>
-                                </label>
+                      </div>
+                      <Show
+                        when={item().id !== CLAUDE_AGENT_INTEGRATION}
+                        fallback={
+                          <ClaudeConnectionChoice
+                            directory={props.directory}
+                            name={names.label(item().id, item().name)}
+                            connection={connection(item())}
+                            methods={claudeMethods(item())}
+                            disabled={accountView().busy}
+                            onSwitched={() => {
+                              dispatch({ type: "provider.reconnected", providerID: item().id })
+                              configEntries.invalidate()
+                              void accountActions.refresh().catch(() => undefined)
+                            }}
+                            actions={(account, busy) => (
+                              <>
                                 <Button
                                   variant="ghost-muted"
                                   size="normal"
-                                  disabled={accountView().busy}
-                                  ref={(element: HTMLButtonElement) => editButtons.set(account.id, element)}
+                                  disabled={busy()}
+                                  ref={(element: HTMLButtonElement) => editButtons.set(account().id, element)}
                                   onClick={() =>
-                                    setCombinedPage({ type: "edit-connection", provider: item(), account })
+                                    setCombinedPage({ type: "edit-connection", provider: item(), account: account() })
                                   }
                                 >
                                   {language.t("common.edit")}
@@ -1215,43 +1226,102 @@ export const SettingsProviders: Component<{
                                 <Button
                                   variant="ghost-muted"
                                   size="normal"
-                                  disabled={accountView().busy}
-                                  onClick={() => remove(item(), names.label(item().id, item().name), account, label())}
+                                  disabled={busy()}
+                                  onClick={() =>
+                                    remove(item(), names.label(item().id, item().name), account(), account().label)
+                                  }
                                 >
                                   {language.t("common.delete")}
                                 </Button>
-                              </div>
-                            )
-                          }}
-                        </For>
-                        <For each={providerEnvConnections(integration(item()))}>
-                          {(env) => (
-                            <div class="settings-provider-account-row">
-                              <label class="settings-provider-account-choice">
-                                <input
-                                  type="radio"
-                                  name={`provider-${item().id}-connection`}
-                                  checked={providerAccounts(integration(item())).length === 0}
-                                  disabled
-                                  value={`env:${env.name}`}
-                                />
-                                <bdi dir="auto">
-                                  {language.t("settings.providers.connections.envItem", { name: env.name })}
-                                </bdi>
-                              </label>
-                              <Button
-                                variant="ghost-muted"
-                                size="normal"
-                                disabled={accountView().busy}
-                                ref={(element: HTMLButtonElement) => editButtons.set(`env:${env.name}`, element)}
-                                onClick={() => setCombinedPage({ type: "edit-env", provider: item(), env: env.name })}
-                              >
-                                {language.t("common.edit")}
-                              </Button>
+                              </>
+                            )}
+                          />
+                        }
+                      >
+                        <div role="radiogroup" aria-label={names.label(item().id, item().name)} data-focus-scope>
+                          <Show
+                            when={
+                              providerAccounts(integration(item())).length === 0 &&
+                              providerEnvConnections(integration(item())).length === 0
+                            }
+                          >
+                            <div class="settings-provider-empty">
+                              {language.t("settings.providers.connections.empty")}
                             </div>
-                          )}
-                        </For>
-                      </div>
+                          </Show>
+                          <For
+                            each={providerAccounts(integration(item())).toSorted((a, b) => a.id.localeCompare(b.id))}
+                          >
+                            {(account) => {
+                              const label = () =>
+                                providerAccountLabels(providerAccounts(integration(item()))).get(account.id) ??
+                                account.label
+
+                              return (
+                                <div class="settings-provider-account-row">
+                                  <label class="settings-provider-account-choice">
+                                    <input
+                                      type="radio"
+                                      name={`provider-${item().id}-connection`}
+                                      checked={(accountView().activating ?? connection(item())?.id) === account.id}
+                                      disabled={accountView().busy}
+                                      onChange={() => activate(item(), names.label(item().id, item().name), account)}
+                                      value={account.id}
+                                    />
+                                    <bdi dir="auto">{label()}</bdi>
+                                  </label>
+                                  <Button
+                                    variant="ghost-muted"
+                                    size="normal"
+                                    disabled={accountView().busy}
+                                    ref={(element: HTMLButtonElement) => editButtons.set(account.id, element)}
+                                    onClick={() => setCombinedPage({ type: "edit-connection", provider: item(), account })}
+                                  >
+                                    {language.t("common.edit")}
+                                  </Button>
+                                  <Button
+                                    variant="ghost-muted"
+                                    size="normal"
+                                    disabled={accountView().busy}
+                                    onClick={() =>
+                                      remove(item(), names.label(item().id, item().name), account, label())
+                                    }
+                                  >
+                                    {language.t("common.delete")}
+                                  </Button>
+                                </div>
+                              )
+                            }}
+                          </For>
+                          <For each={providerEnvConnections(integration(item()))}>
+                            {(env) => (
+                              <div class="settings-provider-account-row">
+                                <label class="settings-provider-account-choice">
+                                  <input
+                                    type="radio"
+                                    name={`provider-${item().id}-connection`}
+                                    checked={providerAccounts(integration(item())).length === 0}
+                                    disabled
+                                    value={`env:${env.name}`}
+                                  />
+                                  <bdi dir="auto">
+                                    {language.t("settings.providers.connections.envItem", { name: env.name })}
+                                  </bdi>
+                                </label>
+                                <Button
+                                  variant="ghost-muted"
+                                  size="normal"
+                                  disabled={accountView().busy}
+                                  ref={(element: HTMLButtonElement) => editButtons.set(`env:${env.name}`, element)}
+                                  onClick={() => setCombinedPage({ type: "edit-env", provider: item(), env: env.name })}
+                                >
+                                  {language.t("common.edit")}
+                                </Button>
+                              </div>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
                       {/* A provider without connections still needs an editor for its definition. */}
                       <div class="settings-provider-remove gap-2">
                         <Show when={isCustom(item()) && !providerAccounts(integration(item())).length && !providerEnvConnections(integration(item())).length}>

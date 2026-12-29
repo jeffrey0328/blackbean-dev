@@ -401,6 +401,7 @@ export const dict = {
   "provider.connect.claudeAgent.checking": "Checking Claude Code",
   "provider.connect.claudeAgent.timeout":
     "Couldn't confirm that Claude Code is ready. Make sure it's installed and signed in, then check again.",
+  "provider.connect.claudeAgent.method.change": "Change how to connect",
   "provider.connect.claudeAgent.method.account": "Claude account",
   "provider.connect.claudeAgent.method.account.description": "Use the account signed in to Claude Code",
   "provider.connect.claudeAgent.method.settings": "Claude settings file",

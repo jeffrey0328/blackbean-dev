@@ -25,9 +25,12 @@ levels are variants, such as `claude-agent/opus#high`.
 | **Claude account** | Your Claude login. Relay addresses, keys, cloud platform switches and model names from your shell and `settings.json` are left out. |
 | **Claude settings file** | The relay address, key or cloud platform switch in the `env` of `settings.json`. The ones in your shell are left out. |
 
-You can keep both connections. The active one applies from the next request, and settings in your OpenCode config
+The app keeps one Claude Agent connection. Choose the other one in Settings to replace it, and the current one stays
+if the new one does not work. The connection applies from the next request, and settings in your OpenCode config
 override either. A connection saved before there were two keeps using what Claude Code finds in your shell and
-`settings.json`.
+`settings.json` until you choose one.
+
+To update the model list, edit the connection and choose **Fetch models**.
 
 You can also connect from the CLI with `auth login claude-agent`. Without an interactive terminal, add
 `--method claude-account` or `--method claude-settings`.

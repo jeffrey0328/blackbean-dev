@@ -943,6 +943,7 @@ export type ConnectionCredentialInfo = {
   id: CredentialID
   label: string
   method: "key" | "oauth" | "external"
+  methodID?: string
   status?: ConnectionStatus
 }
 

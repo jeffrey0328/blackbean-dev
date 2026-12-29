@@ -34,6 +34,13 @@ A "relay variable" below is an address or key (`ANTHROPIC_BASE_URL`, `ANTHROPIC_
 - With `claude-settings`, when neither `env` nor opencode config has a relay variable, the connection is `needs_auth` and requests fail. It never falls back to the Claude login.
 - A turn waiting for tool results finishes on the process it started with, like any other change of connection settings.
 
+The app keeps one Claude Agent connection (the CLI and TUI can still save more). A connection's `methodID` says which method made it.
+
+- Choosing the other method saves a new connection, checks it, then removes the others. A failed check removes the new one and keeps the one in use. A name the user chose moves to the new connection.
+- The connection's page only renames it and fetches models. There is no model selection or parameter to edit.
+- There is no models endpoint, so fetching models is `experimental.model.discover` for `claude-agent`: it runs the login check and fails with its reason.
+- Activating an external connection again reports a switch, even when it is already in use. Every Location then checks `claude` again, and discovery uses this to reach the other project folders.
+
 ## What Claude Sees
 
 ### System Prompt
