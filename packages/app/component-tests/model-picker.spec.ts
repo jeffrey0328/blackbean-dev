@@ -136,9 +136,23 @@ test("Claude Agent's account opens its own read-only edit page, not the editable
   await manage.getByRole("button", { name: "Work account options", exact: true }).click()
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
   await expect(page.locator('[data-component="claude-agent-edit"]')).toBeVisible()
-  await expect(page.getByRole("textbox", { name: /^Max context for model/ })).toHaveAttribute("readonly", "")
+  // The cards fill on open, without a press on 获取模型, and none of their fields can be edited.
+  const fields = page.getByRole("textbox", { name: /^Max context for model/ })
+  await expect(fields).toHaveCount(4)
+  await expect(fields.evaluateAll((items) => items.map((item) => item instanceof HTMLInputElement && item.readOnly))).resolves.toEqual([
+    true,
+    true,
+    true,
+    true,
+  ])
   await expect(page.getByRole("button", { name: "Add model", exact: true })).toHaveCount(0)
   await expect(page.getByRole("button", { name: /^Remove model/ })).toHaveCount(0)
+  await page.screenshot({ path: "test-results/claude-picker-edit-top.png" })
+  // Save sits below the four cards in the scrolling body, so it is reached by scrolling to it.
+  const save = page.getByRole("button", { name: "Save", exact: true })
+  await save.scrollIntoViewIfNeeded()
+  await expect(save).toBeInViewport()
+  await page.screenshot({ path: "test-results/claude-picker-edit-save.png" })
 })
 
 test("the subscription footer follows the picker content column", async ({ mount, page }) => {

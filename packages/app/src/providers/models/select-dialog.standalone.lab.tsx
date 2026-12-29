@@ -1,9 +1,9 @@
 import type { UsageLimitsInfo } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { onMount, Show } from "solid-js"
+import { createSignal, onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
-import { DialogLabRuntime } from "@/lab/dialog-runtime"
+import { createLabFetch, DialogLabRuntime } from "@/lab/dialog-runtime"
 import type { ServerConnection } from "@/runtime/server/registry"
 import type { ModelSelection } from "./selection"
 import { DialogSelectModel } from "./select-dialog"
@@ -192,20 +192,22 @@ function SelectorLab(props: {
   selectVariant?: boolean
   chatgpt?: boolean
   claude?: boolean
+  /** Claude Agent's models reach the catalog once Claude Code has been checked for this location. */
+  claudeReported?: () => boolean
 }) {
   const all = props.claude
-    ? [
+    ? ["opus", "sonnet", "haiku", "sonnet-4"].map((id) =>
         makeModel({
-          id: "opus",
-          name: "Claude Opus 5",
+          id,
+          name: `Claude ${id}`,
           providerID: "claude-agent",
           providerName: "Claude Agent",
           integrationID: "claude-agent",
-          family: "claude-opus",
+          family: `claude-${id}`,
           inputCost: 0,
           outputCost: 0,
         }),
-      ]
+      )
     : props.chatgpt
     ? [
         ...models,
@@ -255,7 +257,7 @@ function SelectorLab(props: {
         setStore("favorite", (ids) => (ids.includes(id) ? ids.filter((entry) => entry !== id) : [id, ...ids]))
       },
     },
-    list: () => (props.empty ? [] : all),
+    list: () => (props.empty || (props.claude && !props.claudeReported?.()) ? [] : all),
     cycle() {},
     set: (key: { providerID: string; modelID: string } | undefined) => {
       if (key) setStore("current", `${key.providerID}:${key.modelID}`)
@@ -313,32 +315,54 @@ export const TitleModel = {
 }
 
 /** Claude Agent's models come from Claude Code: its connection is a sign-in, not a list to edit by hand. */
-export const ClaudeAgent = {
-  render: () => (
-    <DialogLabRuntime
-      integrations={[
-        {
-          id: "claude-agent",
-          name: "Claude Agent",
-          methods: [
-            { type: "external", id: "claude-account", label: "Claude account" },
-            { type: "external", id: "claude-settings", label: "Claude settings file" },
-          ],
-          connections: [
-            {
-              type: "credential",
-              id: "cred_claude",
-              label: "Work account",
-              method: "external",
-              methodID: "claude-account",
-            },
-          ],
-        },
-      ]}
-    >
-      <SelectorLab claude />
+/**
+ * Claude Code reports its models when it is checked, so the picker's catalog for this location is empty until a
+ * discover request runs. The fetch below reports them the way the server does.
+ */
+const claudeIntegrations = [
+  {
+    id: "claude-agent",
+    name: "Claude Agent",
+    methods: [
+      { type: "external" as const, id: "claude-account", label: "Claude account" },
+      { type: "external" as const, id: "claude-settings", label: "Claude settings file" },
+    ],
+    connections: [
+      {
+        type: "credential" as const,
+        id: "cred_claude",
+        label: "Work account",
+        method: "external" as const,
+        methodID: "claude-account",
+      },
+    ],
+  },
+]
+
+function ClaudeAgentLab() {
+  const [reported, setReported] = createSignal(false)
+  const base = createLabFetch(claudeIntegrations)
+
+  const fetch = Object.assign(
+    (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input, "http://lab.test")
+
+      if (url.pathname === "/api/experimental/model/discover") setReported(true)
+
+      return base(input, init)
+    },
+    { preconnect: base.preconnect },
+  )
+
+  return (
+    <DialogLabRuntime fetch={fetch} integrations={claudeIntegrations}>
+      <SelectorLab claude claudeReported={reported} />
     </DialogLabRuntime>
-  ),
+  )
+}
+
+export const ClaudeAgent = {
+  render: () => <ClaudeAgentLab />,
 }
 
 export const ChatgptPlan = {

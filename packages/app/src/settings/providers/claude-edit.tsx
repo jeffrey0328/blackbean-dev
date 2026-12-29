@@ -3,7 +3,7 @@ import { Field } from "@opencode/ui/field"
 import { Loader } from "@opencode/ui/loader"
 import { TextInput } from "@opencode/ui/text-input"
 import { Predicate } from "effect"
-import { createSignal, For, Index, onCleanup, Show, untrack } from "solid-js"
+import { createSignal, For, Index, onCleanup, onMount, Show, untrack } from "solid-js"
 import {
   CLAUDE_SWITCH_CHECK_TIMEOUT_MS,
   claudeDefaultNames,
@@ -30,6 +30,11 @@ export function ClaudeEditForm(props: {
   name: string
   methods: readonly string[]
   models: ReturnType<ReturnType<typeof useModels>["listed"]>
+  /**
+   * Checks Claude Code when the page opens. The model picker's location may not have Claude Code's models yet, so the
+   * page checks its own connection first, and the cards fill without a press on 获取模型.
+   */
+  loadOnOpen?: boolean
   onCancel: () => void
   onSaved: () => void
 }) {
@@ -111,6 +116,10 @@ export function ClaudeEditForm(props: {
     return Predicate.isNumber(value) ? String(value) : ""
   }
 
+  onMount(() => {
+    if (props.loadOnOpen) dispatch({ type: "fetch.requested" })
+  })
+
   onCleanup(() => {
     abort.abort()
     dispatch({ type: "disposed" })
@@ -170,7 +179,7 @@ export function ClaudeEditForm(props: {
             >
               <For each={props.methods}>
                 {(id) => (
-                  <label class="settings-provider-account-choice !flex-none min-h-8">
+                  <label class="settings-provider-account-choice flex !flex-none min-h-8 cursor-pointer items-center gap-3">
                     <input
                       type="radio"
                       name="claude-agent-method"
