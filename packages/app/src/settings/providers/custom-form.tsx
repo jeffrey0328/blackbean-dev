@@ -34,7 +34,7 @@ import { connectionModels, modelList, modelParameters, parameterLibrary } from "
 import { ConfirmModelDelete } from "./model-library"
 import { modelDiscoveryReason } from "./model-verification"
 import { ModelFetchDialog } from "./model-fetch-dialog"
-import { ModelContextSlider } from "./model-context-slider"
+import { ModelCard } from "./model-card"
 import { isValidContext } from "./model-context-scale"
 import { useProviderAccountActions } from "./account-actions"
 import { connectionTakeoverBranch, connectionTakeoverPatch } from "./connection-takeover"
@@ -54,14 +54,12 @@ import {
   isGoogleEndpointUnchanged,
   isRequestURL,
   transitionCustomProviderForm,
-  CUSTOM_PROVIDER_THINKING_LEVELS,
   GOOGLE_OFFICIAL_BASE_URL,
   type CustomProviderFormEffect,
   type CustomProviderFormErrors,
   type CustomProviderFormEvent,
   type CustomProviderDraft,
   type CustomProviderProtocol,
-  type CustomProviderThinkingLevel,
   type GoogleEndpointMode,
 } from "./custom-form-machine"
 import "@/settings/settings.css"
@@ -86,15 +84,6 @@ type CustomProviderFormProps = {
   onBusyChange?: (busy: boolean) => void
   onSaved?: (id: string) => void
 }
-
-const THINKING_LABEL = {
-  none: "model.thinking.level.none",
-  low: "model.thinking.level.low",
-  medium: "model.thinking.level.medium",
-  high: "model.thinking.level.high",
-  xhigh: "model.thinking.level.xhigh",
-  max: "model.thinking.level.max",
-} as const satisfies Record<CustomProviderThinkingLevel, string>
 
 export function DialogCustomProvider(props: CustomProviderFormProps) {
   const dialog = useDialog()
@@ -1267,51 +1256,27 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
 
               <Index each={view().draft.models}>
                 {(row, index) => (
-                  <div class="settings-custom-provider-model-row">
-                    <div class="settings-custom-provider-model-fields">
-                      <div class="settings-custom-provider-config-field">
-                        <span>{language.t("settings.providers.custom.models.id.placeholder")}</span>
-                        <TextInput
-                          class="!w-full"
-                          appearance="large"
-                          value={row().id}
-                          placeholder={language.t("settings.providers.custom.models.id.placeholder")}
-                          aria-label={language.t("settings.providers.custom.models.id.placeholder")}
-                          disabled={view().disabled}
-                          invalid={view().rowErrors[index] !== undefined}
-                          autocomplete="off"
-                          spellcheck={false}
-                          onInput={(event) =>
-                            dispatch({
-                              type: "model.changed",
-                              index,
-                              field: "id",
-                              value: event.currentTarget.value,
-                            })
-                          }
-                        />
-                      </div>
-                      <div class="settings-custom-provider-config-field">
-                        <span>{language.t("settings.providers.custom.models.name.placeholder")}</span>
-                        <TextInput
-                          class="!w-full"
-                          appearance="large"
-                          value={row().name}
-                          placeholder={language.t("settings.providers.custom.models.name.placeholder")}
-                          aria-label={language.t("settings.providers.custom.models.name.placeholder")}
-                          disabled={view().disabled}
-                          autocomplete="off"
-                          spellcheck={false}
-                          onInput={(event) =>
-                            dispatch({
-                              type: "model.changed",
-                              index,
-                              field: "name",
-                              value: event.currentTarget.value,
-                            })
-                          }
-                        />
-                      </div>
+                  <ModelCard
+                    id={row().id}
+                    name={row().name}
+                    context={
+                      props.mode === "edit" &&
+                      !initial.preset &&
+                      !row().manualFields.includes("context") &&
+                      initial.original?.models?.[row().id.trim()] &&
+                      machine().savedList?.[row().id.trim()]?.parameters?.context !== undefined
+                        ? String(machine().savedList?.[row().id.trim()]?.parameters?.context)
+                        : row().context
+                    }
+                    levels={row().levels}
+                    title={modelName(index)}
+                    disabled={view().disabled}
+                    invalid={view().rowErrors[index] !== undefined}
+                    onID={(value) => dispatch({ type: "model.changed", index, field: "id", value })}
+                    onName={(value) => dispatch({ type: "model.changed", index, field: "name", value })}
+                    onContext={(value) => dispatch({ type: "model.changed", index, field: "context", value })}
+                    onLevel={(level) => dispatch({ type: "model.level.toggled", index, level })}
+                    action={
                       <IconButton
                         variant="ghost-muted"
                         size="large"
@@ -1337,7 +1302,17 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                           ))
                         }}
                       />
-                    </div>
+                    }
+                    error={
+                      <Show when={view().rowErrors[index]}>
+                        {(message) => (
+                          <div role="alert" class="settings-custom-provider-error">
+                            {language.t(message())}
+                          </div>
+                        )}
+                      </Show>
+                    }
+                  >
                     <Show when={props.providerID === "google"}>
                       <label>
                         {language.t("settings.providers.custom.models.google.protocol")}
@@ -1363,54 +1338,7 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
                         </label>
                       </Show>
                     </Show>
-                    <div class="settings-custom-provider-context">
-                      <ModelContextSlider
-                        value={
-                          props.mode === "edit" &&
-                          !initial.preset &&
-                          !row().manualFields.includes("context") &&
-                          initial.original?.models?.[row().id.trim()] &&
-                          machine().savedList?.[row().id.trim()]?.parameters?.context !== undefined
-                            ? String(machine().savedList?.[row().id.trim()]?.parameters?.context)
-                            : row().context
-                        }
-                        label={language.t("settings.providers.custom.models.context.aria", { model: modelName(index) })}
-                        disabled={view().disabled}
-                        onInput={(value) => dispatch({ type: "model.changed", index, field: "context", value })}
-                      />
-                    </div>
-                    <div
-                      class="settings-custom-provider-levels"
-                      role="group"
-                      aria-label={language.t("settings.providers.custom.models.thinking.aria", {
-                        model: modelName(index),
-                      })}
-                    >
-                      <span>{language.t("settings.providers.custom.models.thinking.label")}</span>
-                      <Index each={CUSTOM_PROVIDER_THINKING_LEVELS.filter((level) => level !== "none")}>
-                        {(level) => (
-                          <label>
-                            <input
-                              type="checkbox"
-                              class="size-3.5"
-                              value={level()}
-                              checked={row().levels.includes(level())}
-                              disabled={view().disabled}
-                              onChange={() => dispatch({ type: "model.level.toggled", index, level: level() })}
-                            />
-                            {language.t(THINKING_LABEL[level()])}
-                          </label>
-                        )}
-                      </Index>
-                    </div>
-                    <Show when={view().rowErrors[index]}>
-                      {(message) => (
-                        <div role="alert" class="settings-custom-provider-error">
-                          {language.t(message())}
-                        </div>
-                      )}
-                    </Show>
-                  </div>
+                  </ModelCard>
                 )}
               </Index>
 

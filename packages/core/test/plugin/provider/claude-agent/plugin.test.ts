@@ -148,6 +148,7 @@ describe("ClaudeAgentPlugin models", () => {
       const sonnet = find(models, "sonnet")
       expect(sonnet.variants).toContainEqual({ id: Model.VariantID.make("high"), settings: { effort: "high" } })
       expect(sonnet.limit).toEqual({ context: 1_000_000, output: 0 })
+      expect(sonnet.settings).toEqual({ reportedContextWindow: 1_000_000 })
       expect(find(models, "haiku").family).toBe(Model.Family.make("claude-haiku"))
       for (const model of models) {
         expect(model.cost).toEqual([])
@@ -427,8 +428,11 @@ describe("ClaudeAgentPlugin connection", () => {
       const claude = FakeClaude.make([onConnect])
       yield* addPlugin(FakeIO.make({ claude }))
       yield* connect
-      yield* eventually(claudeModels, (models) => models.length > 0)
+      const models = yield* eventually(claudeModels, (models) => models.length > 0)
       expect(yield* connectionStatus).toBeUndefined()
+      // It reports no context windows, so the default limit must not pass for one it reported
+      expect(find(models, "sonnet").limit.context).toBe(200_000)
+      expect(find(models, "sonnet").settings).toBeUndefined()
       claude.check()
     }),
   )

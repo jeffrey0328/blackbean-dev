@@ -58,6 +58,19 @@ test("a name the person chose stays on the new connection", async () => {
   expect(claude.names()).toEqual([["cred_new_1", "Work"]])
 })
 
+test("a name typed with the change goes to the new connection", async () => {
+  const claude = server([{ id: "cred_a", label: "Work" }], async () => undefined)
+
+  await replaceClaudeConnection(claude.port, {
+    methodID: "claude-settings",
+    label: "Claude settings file",
+    defaultNames,
+    name: "Office",
+  })
+
+  expect(claude.names()).toEqual([["cred_new_1", "Office"]])
+})
+
 test("a failed check leaves the connections and the one in use as they were", async () => {
   const claude = server(
     [

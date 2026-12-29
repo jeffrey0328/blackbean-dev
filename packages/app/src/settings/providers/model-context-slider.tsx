@@ -7,6 +7,8 @@ import "./model-context-slider.css"
 export function ModelContextSlider(props: {
   value: string
   fallback?: number
+  /** Shows the value: the box stays readable and the slider cannot be moved. */
+  readOnly?: boolean
   disabled: boolean
   label: string
   onInput: (value: string) => void
@@ -35,6 +37,7 @@ export function ModelContextSlider(props: {
               ? language.t("common.default")
               : `${language.t("common.default")} (${props.fallback})`
           }
+          readOnly={props.readOnly}
           disabled={props.disabled}
           invalid={invalid()}
           aria-label={props.label}
@@ -64,7 +67,7 @@ export function ModelContextSlider(props: {
           max={contextMax}
           step="1"
           value={contextPosition(props.value)}
-          disabled={props.disabled}
+          disabled={props.readOnly || props.disabled}
           aria-label={props.label}
           aria-valuetext={reading()}
           onInput={(event) => {

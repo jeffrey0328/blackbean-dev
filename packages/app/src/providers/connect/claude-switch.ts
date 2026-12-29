@@ -56,14 +56,20 @@ export function claudeDefaultNames(language: ReturnType<typeof useLanguage>) {
  */
 export async function replaceClaudeConnection(
   server: ClaudeServer,
-  input: { methodID: string; label: string | undefined; defaultNames: readonly string[] },
+  input: {
+    methodID: string
+    label: string | undefined
+    defaultNames: readonly string[]
+    /** A name the person typed along with the change. */
+    name?: string
+  },
 ) {
   const before = await server.list()
   const current = before[0]
   // A name the person chose stays. A default one says which method made the connection, so it follows the new method.
   const chosen = current && !input.defaultNames.includes(current.label) && !/^Claude Agent( \d+)?$/.test(current.label)
 
-  await server.connect(input.methodID, chosen ? current.label : input.label)
+  await server.connect(input.methodID, input.name ?? (chosen ? current.label : input.label))
   const added = (await server.list()).find((account) => !before.some((item) => item.id === account.id))
 
   if (!added) throw new Error("The Claude Agent connection was not saved.")

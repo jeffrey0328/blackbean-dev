@@ -36,8 +36,9 @@ A "relay variable" below is an address or key (`ANTHROPIC_BASE_URL`, `ANTHROPIC_
 
 The app keeps one Claude Agent connection (the CLI and TUI can still save more). A connection's `methodID` says which method made it.
 
-- Choosing the other method saves a new connection, checks it, then removes the others. A failed check removes the new one and keeps the one in use. A name the user chose moves to the new connection.
-- The connection's page only renames it and fetches models. There is no model selection or parameter to edit.
+- Changing the method, on the connection's edit page or in the connect dialog, saves a new connection, checks it, then removes the others. A failed check removes the new one and keeps the one in use, with its name. A name the user chose moves to the new connection.
+- The edit page renames the connection, changes its method and fetches models. It shows each model's ID, name, context window and thinking strengths in the same cards as other providers, read-only.
+- A model's `limit.context` falls back to a default, so `settings.reportedContextWindow` holds the window Claude Code reported, and is absent when it reported none.
 - There is no models endpoint, so fetching models is `experimental.model.discover` for `claude-agent`: it runs the login check and fails with its reason.
 - Activating an external connection again reports a switch, even when it is already in use. Every Location then checks `claude` again, and discovery uses this to reach the other project folders.
 
