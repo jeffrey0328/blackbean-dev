@@ -1,6 +1,8 @@
 export * as ClaudeIO from "./io.js"
 
 import type { Options } from "@anthropic-ai/claude-agent-sdk"
+import { Option, Schema } from "effect"
+import { existsSync, readFileSync } from "node:fs"
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { which } from "../../../../util/which.js"
@@ -14,14 +16,32 @@ export interface Interface {
   readonly which: () => string | undefined
   // Before our isolation settings
   readonly env: () => Record<string, string | undefined>
+  // The `env` in a folder's settings.json, which Claude Code applies when it starts
+  readonly settingsEnv: (configDir: string) => Record<string, string>
   readonly sessionExists: (sessionID: string, configDir?: string) => Promise<boolean>
   readonly fork: (sessionID: string, messageID: string, configDir?: string) => Promise<ClaudeFork.Result | undefined>
   readonly remove: (sessionID: string, configDir?: string) => Promise<void>
 }
 
+const Settings = Schema.fromJsonString(
+  Schema.Struct({ env: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)) }),
+)
+const decodeSettings = Schema.decodeUnknownOption(Settings)
+
 export const real: Interface = {
   which: () => process.env.OPENCODE_CLAUDE_PATH || which("claude") || undefined,
   env: () => process.env,
+  settingsEnv: (configDir) => {
+    const file = path.join(configDir, "settings.json")
+    if (!existsSync(file)) return {}
+    const settings = decodeSettings(readFileSync(file, "utf8").replace(/^\uFEFF/, ""))
+    if (Option.isNone(settings)) return {}
+    return Object.fromEntries(
+      Object.entries(settings.value.env ?? {}).flatMap(([key, value]) =>
+        typeof value === "string" ? [[key, value]] : [],
+      ),
+    )
+  },
   sessionExists: async (sessionID, configDir) => {
     if (configDir) {
       // Look for the transcript the way the SDK does. Loading the SDK in a worker for this would slow every resume.

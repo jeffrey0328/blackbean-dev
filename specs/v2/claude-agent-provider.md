@@ -49,11 +49,11 @@ The provider is called "Claude Agent", with the ID `claude-agent`. The SDK's [br
 
 ## Claude Code Settings
 
-Claude Code reads none of the user's Claude settings. The plugin passes every setting directly when it starts Claude.
+Claude Code reads only the `env` in its folder's `settings.json`, which is the folder the chat's account uses. The plugin passes every other setting directly when it starts Claude.
 
 ### Turned Off
 
-- Settings files in `~/.claude` and the project's `.claude` folder, CLAUDE.md files, hooks, MCP servers and skills. opencode has its own versions of these.
+- Settings files in `~/.claude` and the project's `.claude` folder, except the `env` in them, CLAUDE.md files, hooks, MCP servers and skills. opencode has its own versions of these.
 - Built-in tools. Claude uses opencode's tools instead.
 - Auto compaction. opencode compacts instead.
 - Auto memory. Claude saves notes about the user and project to its own files and reads them in later sessions. Only Claude models would see them, and opencode could not show or control them.
