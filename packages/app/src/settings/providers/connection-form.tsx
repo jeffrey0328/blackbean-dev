@@ -1,4 +1,5 @@
 import { Button } from "@opencode/ui/button"
+import { DialogBody } from "@opencode/ui/dialog"
 import { Field } from "@opencode/ui/field"
 import { Loader } from "@opencode/ui/loader"
 import { TextInput } from "@opencode/ui/text-input"
@@ -76,15 +77,18 @@ function ClaudeAccountEdit(props: {
     props.catalog.filter((model) => model.provider.id === props.providerID && model.status !== "deprecated")
 
   return (
-    <ClaudeEditForm
-      directory={props.directory}
-      account={props.account}
-      name={props.name}
-      methods={methods()}
-      models={models()}
-      onCancel={props.onCancel}
-      onSaved={props.onSaved}
-    />
+    <DialogBody class="settings-custom-provider-body" data-scrollable>
+      <ClaudeEditForm
+        directory={props.directory}
+        account={props.account}
+        name={props.name}
+        methods={methods()}
+        models={models()}
+        loadOnOpen
+        onCancel={props.onCancel}
+        onSaved={props.onSaved}
+      />
+    </DialogBody>
   )
 }
 

@@ -1561,6 +1561,64 @@ test("edits and deletes a connection from the manage added providers dialog", as
   await expect(manage.getByRole("radio", { name: "Personal", exact: true })).toBeChecked()
 })
 
+test("Claude Agent's edit page from the manage dialog shows its reported models read only, on open", async ({ page }) => {
+  const claude = ["claude-opus-5", "claude-sonnet-5", "claude-haiku-5", "claude-sonnet-4"]
+  const catalog = provider({ id: "paid", name: "Paid", cost: { input: 1, output: 1 } })
+
+  await openSession(page, {
+    name: "ManageClaude",
+    provider: {
+      ...catalog,
+      all: [
+        ...catalog.all,
+        {
+          id: "claude-agent",
+          name: "Claude Agent",
+          models: Object.fromEntries(
+            claude.map((id) => [id, { id, name: id, cost: { input: 1, output: 1 }, limit: { context: 200_000 } }]),
+          ),
+        },
+      ],
+      connected: ["opencode", "claude-agent"],
+    },
+    integrations: () => [
+      {
+        id: "claude-agent",
+        name: "Claude Agent",
+        methods: [
+          { type: "external", id: "claude-account", label: "Claude account" },
+          { type: "external", id: "claude-settings", label: "Claude settings file" },
+        ],
+        connections: [
+          {
+            type: "credential",
+            id: "cred_claude",
+            label: "Claude settings file",
+            method: "external",
+            methodID: "claude-settings",
+          },
+        ],
+      },
+    ],
+  })
+
+  await page.locator('[data-component="composer"] [data-action="composer-model"]').click()
+  const models = page.getByRole("dialog", { name: "Select model", exact: true })
+  await models.locator('[data-slot="model-dialog-manage-connections"]').click()
+
+  const manage = page.getByRole("dialog", { name: "Manage added providers", exact: true })
+  await manage.getByRole("button", { name: "Claude Agent", exact: true }).click()
+  await manage.getByRole("button", { name: "Claude settings file options", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
+
+  const edit = page.locator('[data-component="claude-agent-edit"]')
+  await expect(edit).toBeVisible()
+  const fields = edit.getByRole("textbox", { name: /^Max context for model/ })
+  await expect(fields).toHaveCount(claude.length)
+  await expect(fields.evaluateAll((items) => items.map((item) => item instanceof HTMLInputElement && item.readOnly))).resolves.toEqual(claude.map(() => true))
+  await expect(edit.getByRole("button", { name: "Add model", exact: true })).toHaveCount(0)
+})
+
 test("lists OpenCode's free models in the model picker however old they are", async ({ page }) => {
   await page.clock.setFixedTime(T0)
   const year = { released: T0 - 365 * 24 * 60 * 60 * 1000 }
