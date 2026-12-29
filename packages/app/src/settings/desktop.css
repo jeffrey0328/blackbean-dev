@@ -480,12 +480,16 @@
     padding-inline: 10px;
     border-radius: 10px;
     font-size: 14px;
-    box-shadow: none;
     border: 0;
-    background: transparent;
 
-    &:hover {
-      background: var(--bean-highlight);
+    /* Submit keeps the primary fill from index.css, which its label colour is made for. `:where` adds no specificity. */
+    &:where(:not([data-variant="submit"])) {
+      box-shadow: none;
+      background: transparent;
+
+      &:hover {
+        background: var(--bean-highlight);
+      }
     }
 
     &[data-variant="contrast"] {
