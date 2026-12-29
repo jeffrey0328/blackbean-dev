@@ -249,7 +249,9 @@ const layer = Layer.effect(
               const credential = yield* tx.select().from(CredentialTable).where(eq(CredentialTable.id, id)).get()
               if (!credential?.integration_id) return
               const active = yield* currentActive(tx, credential.integration_id)
-              if (active?.id === id) return
+              // An external credential stands for a login opencode does not hold, so activating it again reports a
+              // switch and its integration reads the source again.
+              if (active?.id === id && credential.value.type !== "external") return
               yield* switchActive(tx, credential.integration_id, id)
               return credential.integration_id
             }),

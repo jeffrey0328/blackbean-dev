@@ -4,6 +4,7 @@ import { App } from "./app.js"
 import { Artifact } from "./artifact.js"
 import { AISDK } from "./aisdk.js"
 import { Model } from "./model.js"
+import { ModelDiscovery } from "./model-discovery.js"
 import { Provider } from "./provider.js"
 import { Command } from "./command.js"
 import { Config } from "./config.js"
@@ -78,6 +79,7 @@ const nodes = [
   Integration.node,
   Provider.node,
   Model.node,
+  ModelDiscovery.node,
   ModelResolver.node,
   AISDK.node,
   Plugin.node,

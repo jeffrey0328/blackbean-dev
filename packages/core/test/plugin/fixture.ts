@@ -29,6 +29,7 @@ import { Location } from "@opencode/core/location"
 import { Machines } from "@opencode/core/machine/machines"
 import { Mcp } from "@opencode/core/mcp/index"
 import { Model } from "@opencode/core/model"
+import { ModelDiscovery } from "@opencode/core/model-discovery"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { Npm } from "@opencode/util/npm"
 import { Plugin } from "@opencode/core/plugin"
@@ -139,6 +140,7 @@ export const makePluginTestLayer = (
       BlobStore.node,
       Provider.node,
       Model.node,
+      ModelDiscovery.node,
       ModelsDev.node,
       Command.node,
       InstructionDiscovery.node,

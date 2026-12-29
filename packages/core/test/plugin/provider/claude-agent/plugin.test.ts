@@ -18,6 +18,7 @@ import { Integration } from "@opencode/core/integration"
 import { KV } from "@opencode/core/kv"
 import { Location } from "@opencode/core/location"
 import { Model } from "@opencode/core/model"
+import { ModelDiscovery } from "@opencode/core/model-discovery"
 import { Money } from "@opencode/schema/money"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
@@ -429,6 +430,50 @@ describe("ClaudeAgentPlugin connection", () => {
       yield* eventually(claudeModels, (models) => models.length > 0)
       expect(yield* connectionStatus).toBeUndefined()
       claude.check()
+    }),
+  )
+})
+
+describe("ClaudeAgentPlugin model discovery", () => {
+  it.live("fetching models asks claude again, also for the other project folders", () =>
+    Effect.gen(function* () {
+      const onConnect = FakeClaude.expectStartup()
+      const onFetch = FakeClaude.expectStartup()
+      // Activating the connection again is how every folder hears of the fetch
+      const onActivate = FakeClaude.expectStartup()
+      const claude = FakeClaude.make([onConnect, onFetch, onActivate])
+      yield* addPlugin(FakeIO.make({ claude }))
+      yield* connectWith(ClaudeIntegration.ACCOUNT_METHOD_ID)
+      yield* eventually(claudeModels, (models) => models.length > 0)
+
+      const source = (yield* ModelDiscovery.Service).source(ClaudeProvider.ID)
+      const listed = yield* source!
+      expect(listed.map((model) => model.id)).toContain("sonnet")
+      expect(listed.map((model) => model.id)).not.toContain("default")
+      yield* Effect.promise(() => claude.reached(onActivate))
+
+      const integrations = yield* Integration.Service
+      expect((yield* integrations.get(integrationID))?.connections[0]).toMatchObject({
+        methodID: ClaudeIntegration.ACCOUNT_METHOD_ID,
+      })
+      claude.check()
+    }),
+  )
+
+  it.live("fetching models while logged out fails with the reason", () =>
+    Effect.gen(function* () {
+      const claude = FakeClaude.make([
+        FakeClaude.expectStartup({ recording: "startup-logged-out" }),
+        FakeClaude.expectStartup({ recording: "startup-logged-out" }),
+        FakeClaude.expectStartup({ recording: "startup-logged-out" }),
+      ])
+      yield* addPlugin(FakeIO.make({ claude }))
+      yield* connectWith(ClaudeIntegration.ACCOUNT_METHOD_ID)
+      yield* eventually(connectionStatus, (status) => status !== undefined)
+
+      const source = (yield* ModelDiscovery.Service).source(ClaudeProvider.ID)
+      const error = yield* source!.pipe(Effect.flip)
+      expect(error.message).toContain("claude auth login")
     }),
   )
 })

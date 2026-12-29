@@ -161,7 +161,7 @@ export function ConnectionForm(props: {
     selected: () => props.integrationID,
     onSelect: () => undefined,
     connectionName: () => name().trim() || undefined,
-    onConnected: () => dispatch({ type: "connected", providerID: props.providerID }),
+    onConnected: () => dispatch({ type: "connected" }),
   })
 
   const connect = () => controller.view().connect

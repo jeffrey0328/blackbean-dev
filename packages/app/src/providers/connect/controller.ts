@@ -28,6 +28,7 @@ import {
   type ProviderDialogEffect,
   type ProviderDialogEvent,
 } from "./dialog-machine"
+import { claudeDefaultNames, claudeServer, replaceClaudeConnection } from "./claude-switch"
 import { connectMethods, type ProviderConnectEffect, type ProviderConnectEvent } from "./machine"
 
 const signInDefaults = new Map([["google-ai-plan", { modelID: "gemini-4-hydrogen", variant: "high" }]])
@@ -180,11 +181,7 @@ export function createProviderDialogController(options: {
   }
 
   const run = (effect: ProviderDialogEffect) => {
-    if (
-      options.connectionOnly &&
-      (effect.type === "models.reveal" || effect.type === "model.apply" || effect.type === "claude.replace")
-    )
-      return
+    if (options.connectionOnly && (effect.type === "models.reveal" || effect.type === "model.apply")) return
 
     if (effect.type === "connect.effect") return runConnect(effect)
 
@@ -216,11 +213,18 @@ export function createProviderDialogController(options: {
       return
     }
 
-    if (effect.type === "claude.replace") {
-      void Promise.all(
-        effect.credentialIDs.map((credentialID) =>
-          serverSDK.api.credential.remove({ credentialID }).catch(() => undefined),
-        ),
+    if (effect.type === "claude.switch") {
+      const copy = claudeAgentMethodCopy(effect.methodID)
+      const settled = { type: "claude.switched", session: effect.session, check: effect.check } as const
+
+      // The server calls run to the end when the dialog is closed, so a failed switch is always undone.
+      void replaceClaudeConnection(claudeServer(serverSDK.api, location), {
+        methodID: effect.methodID,
+        label: options.connectionName?.(CLAUDE_AGENT_INTEGRATION) ?? (copy && language.t(copy.label)),
+        defaultNames: claudeDefaultNames(language),
+      }).then(
+        () => sync().then(() => dispatch(settled)),
+        (error) => sync().then(() => dispatch({ ...settled, error: formatServerError(error, language.t) })),
       )
 
       return
@@ -467,7 +471,7 @@ export function createProviderDialogController(options: {
     const failed = (error: string) => result({ type: "start.failed", attempt: effect.attempt, error })
 
     const claude = claudeAgentMethodCopy(effect.method.id)
-    // Claude Agent's two connections are told apart by the name they are saved under.
+    // A Claude Agent connection is named after its method unless the person named it.
     const label = options.connectionName?.(integrationID) ?? (claude && language.t(claude.label))
 
     if (effect.method.type === "command") {
@@ -621,26 +625,18 @@ export function createProviderDialogController(options: {
     return state.status === "provider" && state.step.kind === "claude" ? state.step.phase.status : undefined
   })
 
-  // The Claude Agent connections that the setup on screen stands for: those saved under its method's name. A server
-  // with a single method has only one kind of connection.
-  const claudeReplaced = () => {
-    const accounts = serverAccounts(CLAUDE_AGENT_INTEGRATION)
+  // The connection in use, when it is the one the setup on screen stands for. A server with a single method has only
+  // one kind of connection.
+  const claudeConnected = () => {
+    const active = serverAccounts(CLAUDE_AGENT_INTEGRATION)[0]
     const body = view().body
-    const claude = body.kind === "claude" && body.method ? claudeAgentMethodCopy(body.method) : undefined
+    const method = body.kind === "claude" ? body.method : undefined
 
-    if (!claude) return accounts
-    const label = options.connectionName?.(CLAUDE_AGENT_INTEGRATION) ?? language.t(claude.label)
-
-    return accounts.filter((account) => account.label === label)
+    return !method || active?.methodID === method ? active : undefined
   }
 
   // The status is the active connection's, which says nothing about the other method's setup.
-  const claudeProblem = () => {
-    if (provider() !== CLAUDE_AGENT_INTEGRATION) return
-    const active = serverAccounts(CLAUDE_AGENT_INTEGRATION)[0]
-
-    return claudeReplaced().some((account) => account.id === active?.id) ? active?.status : undefined
-  }
+  const claudeProblem = () => (provider() === CLAUDE_AGENT_INTEGRATION ? claudeConnected()?.status : undefined)
 
   const initial = untrack(options.selected)
 
@@ -689,7 +685,7 @@ export function createProviderDialogController(options: {
     connectionGroups,
     managedProviders,
     claudeProblem,
-    claudeReplaced,
+    claudeConnected,
     // Sorted by name so rows stay put when the server moves the active account first.
     accounts: () => {
       const id = provider()
@@ -701,11 +697,7 @@ export function createProviderDialogController(options: {
     input: (event: ProviderConnectEvent) => dispatch({ type: "connect.input", event }),
     rename: accountActions.rename,
     navigate: (target: ProviderBackTarget) => dispatch({ type: "navigate", target }),
-    checkClaude: () =>
-      dispatch({
-        type: "claude.check",
-        replacing: options.connectionOnly ? [] : claudeReplaced().map((account) => account.id),
-      }),
+    checkClaude: () => dispatch({ type: "claude.check" }),
     // A connection that needs a fresh sign-in either has its own link or signs in again.
     chooseAccount: (account: ProviderAccount) => {
       if (account.status?.url) return void platform.openExternal(account.status.url)

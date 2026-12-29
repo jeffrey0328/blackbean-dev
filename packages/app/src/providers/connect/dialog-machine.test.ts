@@ -155,7 +155,7 @@ function claudeSetup(list = accounts(1)) {
 
 // Runs a Claude Agent check until the server's check of `claude` is the only thing left.
 function claudeChecking(from: Run) {
-  const started = replay([{ type: "claude.check", replacing: ["cred_1"] }], from.state)
+  const started = replay([{ type: "claude.check" }], from.state)
   const start = connectEffect(started.effects, "start")
   const saved = replay([result(started.state, { type: "external.saved", attempt: start.attempt })], started.state)
   const refresh = connectEffect(saved.effects, "refresh")
@@ -234,12 +234,20 @@ test("OpenCode starts on the account sign-in, and its API key step leads back to
   expect(selectProviderDialogView(signIn.state).body).toEqual({ kind: "busy" })
 })
 
-test("Back from a Claude Agent check started from Add account returns to the accounts", () => {
+function claudeSwitch(effects: readonly ProviderDialogEffect[]) {
+  const found = effects.find((effect) => effect.type === "claude.switch")
+
+  if (found?.type !== "claude.switch") throw new Error("expected a Claude Agent switch")
+
+  return found
+}
+
+test("Back from a Claude Agent switch returns to the accounts and ignores how it ended", () => {
   const setup = claudeSetup()
   expect(selectProviderDialogView(setup.state).body.kind).toBe("claude")
 
-  const started = replay([{ type: "claude.check", replacing: ["cred_1"] }], setup.state)
-  const start = connectEffect(started.effects, "start")
+  const started = replay([{ type: "claude.check" }], setup.state)
+  const { session, check } = claudeSwitch(started.effects)
   expect(selectProviderDialogView(started.state).crumbs).toEqual([
     { kind: "root", target: "picker" },
     { kind: "provider", target: "accounts" },
@@ -248,20 +256,44 @@ test("Back from a Claude Agent check started from Add account returns to the acc
   const back = replay([goBack(started.state)], started.state)
   expect(selectProviderDialogView(back.state).frame).toBe("accounts")
 
-  // The server still saves the connection, so its late result only reloads the catalogs.
-  const late = replay([result(back.state, { type: "external.saved", attempt: start.attempt })], back.state)
+  const late = replay([{ type: "claude.switched", session, check }], back.state)
   expect(late.state).toBe(back.state)
-  expect(types(late.effects)).toEqual(["connect.sync"])
+  expect(late.effects).toEqual([])
 })
 
-test("a Claude Agent check replaces the accounts it was started with", () => {
-  const checking = claudeChecking(claudeSetup())
+// The connection in use may only be removed by the switch itself, after the new one checked out
+test("a connected Claude Agent switches instead of adding a connection", () => {
+  const started = replay([{ type: "claude.check" }], claudeSetup().state)
+  const { session, check, methodID } = claudeSwitch(started.effects)
+  expect(methodID).toBe("claude-login")
+  expect(types(started.effects)).toEqual(["claude.timer.stop", "claude.switch"])
+  expect(selectProviderDialogView(started.state).body).toMatchObject({ kind: "claude", checking: true })
+  expect(replay([{ type: "claude.check" }], started.state).state).toBe(started.state)
 
-  expect(selectProviderDialogView(checking.state).body).toMatchObject({ kind: "claude", checking: true })
-  expect(checking.effects).toContainEqual({ type: "claude.replace", credentialIDs: ["cred_1"] })
-  expect(checking.effects).toContainEqual(
-    expect.objectContaining({ type: "claude.timer.start", check: claudeCheck(checking.state), timeoutMs: 65_000 }),
+  const failed = replay([{ type: "claude.switched", session, check, error: "Not logged in" }], started.state)
+  expect(selectProviderDialogView(failed.state).body).toMatchObject({
+    kind: "claude",
+    checking: false,
+    error: "Not logged in",
+  })
+
+  const again = replay([{ type: "claude.check" }], failed.state)
+  const stale = replay([{ type: "claude.switched", session, check }], again.state)
+  expect(stale.state).toBe(again.state)
+
+  const retried = claudeSwitch(again.effects).check
+  const switched = replay([{ type: "claude.switched", session, check: retried }], again.state)
+  expect(types(switched.effects)).toEqual(["connected.notify", "claude.timer.start"])
+
+  const done = replay(
+    [
+      { type: "claude.status.changed", hasProblem: false, hasModels: true },
+      { type: "claude.confirmed", session, check: retried, hasProblem: false, hasModels: true },
+    ],
+    switched.state,
   )
+
+  expect(selectProviderDialogView(done.state).body).toEqual({ kind: "models" })
 })
 
 test("leaving a Claude Agent check ignores its late confirmation", () => {
@@ -290,7 +322,7 @@ test("a new Claude Agent check ignores the confirmation of the one it replaced",
   const first = claudeCheck(confirming.state)
   const session = provider(confirming.state).session
   const idle = replay([{ type: "claude.status.changed", hasProblem: true, hasModels: true }], confirming.state)
-  const again = replay([{ type: "claude.check", replacing: [] }], idle.state)
+  const again = replay([{ type: "claude.check" }], idle.state)
   expect(claudeCheck(again.state)).not.toBe(first)
 
   const late = replay(
@@ -332,12 +364,12 @@ test("Claude Agent asks which connection to use and connects with the chosen met
   const picked = replay([selected("claude-agent", true)])
   const choosing = replay([loaded(picked.state, [claudeAccount, claudeSettings])], picked.state)
   expect(selectProviderDialogView(choosing.state).body).toEqual({ kind: "claude-methods" })
-  expect(replay([{ type: "claude.check", replacing: [] }], choosing.state).state).toBe(choosing.state)
+  expect(replay([{ type: "claude.check" }], choosing.state).state).toBe(choosing.state)
 
   const chosen = replay([{ type: "claude.method.selected", method: "claude-settings" }], choosing.state)
   expect(selectProviderDialogView(chosen.state).body).toMatchObject({ kind: "claude", method: "claude-settings" })
 
-  const started = replay([{ type: "claude.check", replacing: [] }], chosen.state)
+  const started = replay([{ type: "claude.check" }], chosen.state)
   expect(connectEffect(started.effects, "start").method).toEqual(claudeSettings)
 })
 
@@ -361,21 +393,15 @@ test("Back from a Claude Agent method returns to the choice, then to the account
   const added = replay([loaded(picked.state, [claudeAccount, claudeSettings]), { type: "account.add" }], picked.state)
 
   const started = replay(
-    [
-      { type: "claude.method.selected", method: "claude-account" },
-      { type: "claude.check", replacing: [] },
-    ],
+    [{ type: "claude.method.selected", method: "claude-account" }, { type: "claude.check" }],
     added.state,
   )
 
-  const start = connectEffect(started.effects, "start")
+  const { session, check } = claudeSwitch(started.effects)
 
   const choice = replay([goBack(started.state)], started.state)
   expect(selectProviderDialogView(choice.state).body).toEqual({ kind: "claude-methods" })
-
-  const late = replay([result(choice.state, { type: "external.saved", attempt: start.attempt })], choice.state)
-  expect(late.state).toBe(choice.state)
-  expect(types(late.effects)).toEqual(["connect.sync"])
+  expect(replay([{ type: "claude.switched", session, check }], choice.state).state).toBe(choice.state)
   expect(selectProviderDialogView(replay([goBack(choice.state)], choice.state).state).frame).toBe("accounts")
 })
 

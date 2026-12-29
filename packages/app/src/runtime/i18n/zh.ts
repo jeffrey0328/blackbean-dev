@@ -1410,6 +1410,7 @@ export const dict = {
   "provider.connect.claudeAgent.checkAgain": "重新检查",
   "provider.connect.claudeAgent.checking": "正在检查 Claude Code",
   "provider.connect.claudeAgent.timeout": "无法确认 Claude Code 是否就绪。请确保已安装并登录，然后重新检查。",
+  "provider.connect.claudeAgent.method.change": "更换接入方式",
   "provider.connect.claudeAgent.method.account": "账号登录",
   "provider.connect.claudeAgent.method.account.description": "使用 Claude Code 里登录的账号",
   "provider.connect.claudeAgent.method.settings": "设置文件接入",

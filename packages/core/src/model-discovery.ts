@@ -1,7 +1,8 @@
 export * as ModelDiscovery from "./model-discovery.js"
 
-import { Effect, Option, Schema } from "effect"
+import { Context, Effect, Layer, Option, Schema, Scope } from "effect"
 import { ConfigProvider } from "@opencode/schema/config/provider"
+import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { ModelsDev } from "./models-dev.js"
 import { ModelRelay } from "./model-relay.js"
 import { OpenAISubscriptionCatalog } from "./openai-subscription-catalog.js"
@@ -27,6 +28,35 @@ export class Error extends Schema.TaggedError<Error>()("ModelDiscovery.Error", {
     "failed",
   ]),
 }) {}
+
+/** The model list of a provider whose plugin finds it itself instead of asking an HTTP endpoint. */
+export type Source = Effect.Effect<readonly ConfigProvider.ModelSuggestion[], Error>
+
+export interface Interface {
+  readonly register: (providerID: string, source: Source) => Effect.Effect<void, never, Scope.Scope>
+  readonly source: (providerID: string) => Source | undefined
+}
+
+export class Service extends Context.Service<Service, Interface>()("@opencode/ModelDiscovery") {}
+
+export const node = makeLocationNode({
+  service: Service,
+  layer: Layer.sync(Service, () => {
+    const sources = new Map<string, Source>()
+    return Service.of({
+      register: (providerID, source) =>
+        Effect.acquireRelease(
+          Effect.sync(() => sources.set(providerID, source)),
+          () =>
+            Effect.sync(() => {
+              if (sources.get(providerID) === source) sources.delete(providerID)
+            }),
+        ).pipe(Effect.asVoid),
+      source: (providerID) => sources.get(providerID),
+    })
+  }),
+  deps: [],
+})
 
 const failure = (reason: Error["reason"] = "failed") =>
   new Error({ reason, message: "Model discovery failed. Check the address and credentials, or enter models manually." })

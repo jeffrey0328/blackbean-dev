@@ -2,7 +2,9 @@ export * as ClaudeIntegration from "./integration.js"
 
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { Effect, Stream, SubscriptionRef } from "effect"
+import { Credential } from "../../../credential.js"
 import type { IntegrationConnection } from "../../../integration/connection.js"
+import { ModelDiscovery } from "../../../model-discovery.js"
 import { ProviderRefresh } from "../refresh.js"
 import { ClaudeProbe } from "./claude/probe.js"
 import type { ClaudeQueryOptions } from "./claude/query-options.js"
@@ -64,6 +66,30 @@ export const register = Effect.fn("ClaudeIntegration.register")(function* (
   // Check again when the user connects. opencode keeps a problem per connection, so a new connection starts with
   // none, and the user may have just run `claude auth login`.
   yield* ProviderRefresh.onSwitch(ClaudeProvider.ID, status.refresh())
+
+  // Fetching models asks `claude` again: there is no models endpoint to call.
+  const discovery = yield* ModelDiscovery.Service
+  yield* discovery.register(
+    ClaudeProvider.ID,
+    Effect.gen(function* () {
+      yield* status.refresh()
+      const state = yield* SubscriptionRef.get(status.state)
+      // Activating the current connection again makes the other project folders check too
+      const connection = yield* ctx.integration.connection.active(ClaudeProvider.ID)
+      if (connection?.type === "credential")
+        yield* ctx.credential.activate({ credentialID: Credential.ID.make(connection.id) }).pipe(Effect.orDie)
+      const issue = problem(state)
+      if (issue)
+        return yield* new ModelDiscovery.Error({
+          reason: "failed",
+          message: issue.message,
+        })
+      if (state.type !== "ready") return []
+      return state.probe.models
+        .filter((model) => model.value !== "default")
+        .map((model) => ({ id: model.value, name: model.displayName }))
+    }),
+  )
 })
 
 function problem(state: ClaudeStatus.State): IntegrationConnection.Status | undefined {

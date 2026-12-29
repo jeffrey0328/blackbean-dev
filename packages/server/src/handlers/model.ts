@@ -257,6 +257,22 @@ export const ModelHandler = HttpApiBuilder.group(Api, "server.model", (handlers)
       .handle(
         "experimental.model.discover",
         Effect.fnUntraced(function* (ctx) {
+          const source = (yield* ModelDiscovery.Service).source(ctx.payload.providerID)
+          if (source) {
+            const listed = yield* response(
+              source.pipe(
+                Effect.mapError(
+                  (error) =>
+                    new InvalidRequestError({
+                      message: error.message,
+                      kind: "model_discovery",
+                      field: error.reason,
+                    }),
+                ),
+              ),
+            )
+            return { location: listed.location, data: listed.data }
+          }
           const resolved = yield* resolve(ctx.payload)
           if (resolved.endpointMismatch)
             return yield* new InvalidRequestError({

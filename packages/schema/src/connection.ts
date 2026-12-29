@@ -22,6 +22,8 @@ export const CredentialInfo = Schema.Struct({
   label: Schema.String,
   /** Whether the connection stores a key, an OAuth grant, or an external credential-source reference. */
   method: Schema.Literals(["key", "oauth", "external"]),
+  /** Which of the integration's sign-in methods made an OAuth or external connection. */
+  methodID: optional(Schema.String),
   status: optional(Status),
 }).annotate({ identifier: "Connection.CredentialInfo" })
 
