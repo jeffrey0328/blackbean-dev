@@ -99,6 +99,34 @@ test("provider management matches the picker rows and returns by keyboard", asyn
   await expect(picker).toBeVisible()
 })
 
+test("another computer's picker switches accounts and picks models without adding or managing", async ({
+  mount,
+  page,
+}) => {
+  const component = await mount("app-dialog-model-selector--other-computer")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await expect(picker.getByRole("option", { name: /^Anthropic .*1 model$/ })).toBeVisible()
+  await expect(picker.getByRole("button", { name: "Add provider", exact: true })).toHaveCount(0)
+  await expect(picker.getByRole("button", { name: "Manage added providers", exact: true })).toHaveCount(0)
+
+  await picker.getByRole("combobox", { name: "Search models", exact: true }).fill("Claude Opus")
+  await picker.getByRole("button", { name: /· Personal$/ }).click()
+  await expect(page.getByRole("menuitemradio", { name: /Acme/ })).toBeVisible()
+  await expect(page.getByRole("menuitem")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  await picker.getByRole("option", { name: /^Claude Opus 5\.5/ }).click()
+  await expect(component.getByRole("button", { name: "Claude Opus 5.5", exact: true })).toBeVisible()
+})
+
+test("another computer without models says to add a provider there", async ({ mount, page }) => {
+  await mount("app-dialog-model-selector--other-computer-no-models")
+  const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+  await expect(picker.getByText("No models yet. Add a provider on that computer.")).toBeVisible()
+  await expect(picker.getByRole("button", { name: "Add provider", exact: true })).toHaveCount(0)
+  await expect(picker.getByRole("button", { name: "Manage added providers", exact: true })).toHaveCount(0)
+})
+
 test("the subscription footer follows the picker content column", async ({ mount, page }) => {
   await mount("app-dialog-model-selector--chatgpt-plan")
   const picker = page.getByRole("dialog", { name: "Select model", exact: true })

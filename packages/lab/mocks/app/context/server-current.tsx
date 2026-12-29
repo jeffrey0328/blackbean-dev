@@ -1,5 +1,5 @@
 import { createContext, Show, useContext, type ParentProps } from "solid-js"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 
 // Pages render without a connected server by default: no location has synced integrations or usage limits yet.
@@ -70,7 +70,7 @@ export function useServer() {
 
   if (active) return active
 
-  return { ctx: { data: fallbackData, handoff: fallbackHandoff } }
+  return { isLocal: true, ctx: { data: fallbackData, handoff: fallbackHandoff } }
 }
 
 export function useData() {
@@ -82,6 +82,7 @@ export function ServerProvider(props: ParentProps<{ conn?: ServerConnection.Any 
   const conn = props.conn
 
   const global = useGlobal()
+  const servers = useServers()
 
   const key = ServerConnection.key(conn)
 
@@ -94,7 +95,7 @@ export function ServerProvider(props: ParentProps<{ conn?: ServerConnection.Any 
           value={{
             conn,
             key,
-            isLocal: ServerConnection.local(conn),
+            isLocal: servers.local(conn),
             ctx: resolved,
             get health() {
               return global.servers.health[key]

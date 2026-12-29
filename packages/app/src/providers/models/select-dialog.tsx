@@ -37,7 +37,7 @@ import { SearchHighlight, SearchList, type SearchListHandle, type SearchListRow 
 import { TextInput } from "@opencode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ExternalLink } from "@/runtime/platform/external-link"
-import { useData } from "@/runtime/server/current"
+import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { createModelUsage, ModelUsageTag } from "@/usage/model"
@@ -998,6 +998,7 @@ function ModelPickerDialog(props: {
   const dialog = useDialog()
   const language = useLanguage()
   const data = useData()
+  const server = useServer()
   const location = useWorkspaceLocation()
   const integrations = useIntegrations(() => location().directory)
   const accountActions = useProviderAccountActions(() => location().directory)
@@ -1555,6 +1556,7 @@ function ModelPickerDialog(props: {
                                 account,
                               })
                             }
+                            editable={server.isLocal}
                             onAdd={() => void connectOpenCode(false)}
                             onManage={() => void connectOpenCode(true)}
                             onViewUsage={() => void dialog.show(() => <DialogUsage location={location().ref} />)}
@@ -1625,7 +1627,9 @@ function ModelPickerDialog(props: {
                 </span>
               ) : undefined
             }
-            empty={language.t("dialog.model.empty")}
+            empty={language.t(
+              !server.isLocal && controller.all().length === 0 ? "dialog.model.remote.empty" : "dialog.model.empty",
+            )}
             onSelect={(row) => {
               if (row.type === "provider") return navigate({ type: "provider.opened", providerID: row.id })
               select(row.item)
@@ -1653,7 +1657,8 @@ function ModelPickerDialog(props: {
               )
             }}
           </SearchList>
-          <Show when={view().type === "providers" || view().type === "search"}>
+          {/* A connected computer's providers are added and managed on that computer. */}
+          <Show when={server.isLocal && (view().type === "providers" || view().type === "search")}>
             <div data-slot="model-dialog-connect-wrap" class="shrink-0">
               <Button
                 variant="ghost-muted"

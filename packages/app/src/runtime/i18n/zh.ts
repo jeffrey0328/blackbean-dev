@@ -415,6 +415,7 @@ export const dict = {
   "dialog.model.provider.count.one": "{{count}} 个模型",
   "dialog.model.provider.count.other": "{{count}} 个模型",
   "dialog.model.empty": "未找到模型",
+  "dialog.model.remote.empty": "还没有模型。请在那台电脑上添加提供商。",
   "dialog.model.manage": "管理模型",
   "dialog.model.manage.description": "自定义模型选择器中显示的模型。",
   "dialog.model.unpaid.freeModels.title": "OpenCode 提供的免费模型",

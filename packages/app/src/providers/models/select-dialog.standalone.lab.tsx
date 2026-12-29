@@ -4,6 +4,7 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import { DialogLabRuntime } from "@/lab/dialog-runtime"
+import type { ServerConnection } from "@/runtime/server/registry"
 import type { ModelSelection } from "./selection"
 import { DialogSelectModel } from "./select-dialog"
 
@@ -273,6 +274,9 @@ function SelectorLab(props: {
   )
 }
 
+// A server this window is connected to on another computer.
+const otherComputer: ServerConnection.Http = { type: "http", http: { url: "http://devbox.test:4096" } }
+
 export default {
   title: "App/Dialogs/Model Selector",
   id: "app-dialog-model-selector",
@@ -357,6 +361,22 @@ export const WorkspaceOneAccount = {
   render: () => (
     <DialogLabRuntime integrations={consoleAccounts("Personal")}>
       <SelectorLab workspace />
+    </DialogLabRuntime>
+  ),
+}
+
+export const OtherComputer = {
+  render: () => (
+    <DialogLabRuntime servers={[otherComputer]} integrations={consoleAccounts("Personal", "Acme")}>
+      <SelectorLab workspace />
+    </DialogLabRuntime>
+  ),
+}
+
+export const OtherComputerNoModels = {
+  render: () => (
+    <DialogLabRuntime servers={[otherComputer]}>
+      <SelectorLab empty />
     </DialogLabRuntime>
   ),
 }

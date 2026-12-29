@@ -296,6 +296,7 @@ export const dict = {
   "dialog.model.provider.count.other": "{{count}} models",
   "dialog.model.backToProviders": "Back to providers",
   "dialog.model.empty": "No model results",
+  "dialog.model.remote.empty": "No models yet. Add a provider on that computer.",
   "dialog.model.unavailable": "{{model}} (unavailable)",
   "dialog.model.manage": "Manage models",
   "dialog.model.manage.description": "Customize which models appear in the model selector.",
