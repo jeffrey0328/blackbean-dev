@@ -8,11 +8,13 @@ export const EXECUTABLE = "/fake/bin/claude"
 export function make(input: {
   readonly claude: FakeClaude.Fake
   readonly env?: Record<string, string | undefined>
+  readonly settings?: Record<string, string>
 }): ClaudeIO.Interface {
   return {
     spawn: input.claude.spawn,
     which: () => EXECUTABLE,
     env: () => input.env ?? {},
+    settingsEnv: () => input.settings ?? {},
     sessionExists: async () => true,
     fork: input.claude.fork,
     remove: input.claude.remove,

@@ -82,6 +82,21 @@ export function withoutDefaultFolder(connection: Readonly<Record<string, string>
   return rest
 }
 
+// Claude Code reads the env in settings.json, which settingSources: [] would skip. The folder's settings can point at
+// another address, so when the connection names one, its key and address are not sent along with settings' ones.
+const CREDENTIAL_KEYS: string[] = ["ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]
+
+export function launchEnv(connection: Readonly<Record<string, string>>, io: ClaudeIO.Interface) {
+  const own = withoutDefaultFolder(connection, io)
+  const dir = own.CLAUDE_CONFIG_DIR ?? io.env().CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), ".claude")
+  const { CLAUDE_CONFIG_DIR: _, ...settings } = io.settingsEnv(dir)
+  const credentialed = CREDENTIAL_KEYS.some((key) => own[key] !== undefined)
+  const kept = credentialed
+    ? Object.fromEntries(Object.entries(settings).filter(([key]) => !CREDENTIAL_KEYS.includes(key)))
+    : settings
+  return { ...kept, ...own }
+}
+
 export function base(input: {
   executable: string
   io: ClaudeIO.Interface

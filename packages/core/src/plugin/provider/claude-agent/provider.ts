@@ -69,7 +69,8 @@ export const register = Effect.fn("ClaudeProvider.register")(function* (
     Stream.runForEach((state) =>
       Effect.gen(function* () {
         if (state.type !== "ready") return
-        const baseURL = (yield* connection(ctx)).ANTHROPIC_BASE_URL ?? io.env().ANTHROPIC_BASE_URL
+        const baseURL =
+          ClaudeQueryOptions.launchEnv(yield* connection(ctx), io).ANTHROPIC_BASE_URL ?? io.env().ANTHROPIC_BASE_URL
         // Another project folder may have saved IDs since this one loaded
         const stored = Schema.decodeUnknownOption(Catalog)(yield* ctx.storage.get(CATALOG_KEY))
         const next = {

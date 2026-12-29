@@ -34,7 +34,7 @@ Claude Code calls the model, and OpenCode does everything else.
 
 - Claude gets Claude Code's system prompt, plus your agent's prompt, `AGENTS.md` files, skills, and MCP instructions.
 - Claude uses OpenCode's tools and permissions instead of Claude Code's built-in tools.
-- Your Claude Code settings, `CLAUDE.md` files, hooks, MCP servers, skills, and memory are not loaded.
+- The `env` in your Claude Code `settings.json` is loaded. Your other settings, `CLAUDE.md` files, hooks, MCP servers, skills, and memory are not.
 - OpenCode runs compaction and subagents.
 - You can switch between Claude Agent and other models in the same session.
 

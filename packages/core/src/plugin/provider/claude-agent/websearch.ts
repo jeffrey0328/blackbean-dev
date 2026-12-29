@@ -48,10 +48,7 @@ const search = Effect.fn("ClaudeWebSearchProvider.search")(function* (
   return yield* ClaudeWebSearch.search({
     executable,
     io,
-    connection: ClaudeQueryOptions.withoutDefaultFolder(
-      dir ? { ...connection, CLAUDE_CONFIG_DIR: dir } : connection,
-      io,
-    ),
+    connection: ClaudeQueryOptions.launchEnv(dir ? { ...connection, CLAUDE_CONFIG_DIR: dir } : connection, io),
     query,
   })
 })
