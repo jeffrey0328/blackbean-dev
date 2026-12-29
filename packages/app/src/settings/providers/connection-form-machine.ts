@@ -1,3 +1,5 @@
+import { CLAUDE_AGENT_INTEGRATION } from "@/providers/connect/dialog-machine"
+
 export type ConnectionSetupState =
   | { status: "loading" }
   | { status: "ready"; before: readonly string[] }
@@ -11,7 +13,7 @@ export type ConnectionSetupState =
 
 export type ConnectionSetupEvent =
   | { type: "loaded"; before: readonly string[] }
-  | { type: "connected" }
+  | { type: "connected"; providerID: string }
   | { type: "identified"; credentialID: string }
   | { type: "saved" }
   | { type: "failed"; error: unknown }
@@ -26,7 +28,12 @@ export function transitionConnectionSetup(
 
   if (state.status === "loading" && event.type === "loaded") return { status: "ready", before: event.before }
 
-  if (state.status === "ready" && event.type === "connected") return { status: "identifying", before: state.before }
+  // A new connection starts with no models selected. Claude Agent's models come from Claude Code and every connection
+  // offers all of them, so it records no selection.
+  if (state.status === "ready" && event.type === "connected")
+    return event.providerID === CLAUDE_AGENT_INTEGRATION
+      ? { status: "done" }
+      : { status: "identifying", before: state.before }
 
   if (state.status === "identifying" && event.type === "identified")
     return { status: "saving", before: state.before, credentialID: event.credentialID }
