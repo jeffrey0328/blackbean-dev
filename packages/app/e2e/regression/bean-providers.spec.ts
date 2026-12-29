@@ -2456,6 +2456,75 @@ test("single gateway connection can correct its protocol and address", async ({ 
   expect(verified).toEqual([])
 })
 
+// A saved key records the address it was saved for; chats refuse it at any other until the save moves the record
+test("a changed request URL saves without retyping the key and takes the saved key along", async ({ page }) => {
+  const updates: unknown[] = []
+  const saved = { base_url: "https://acme.test", list: { model: { visible: true } }, models: { model: {} } }
+
+  await mockWorkspace(page, {
+    name: "MovedAddress",
+    provider: { all: [{ id: "acme", name: "Acme", models: { model: { id: "model", name: "Model" } } }], connected: ["acme"] },
+    integrations: [
+      {
+        id: "acme",
+        name: "Acme",
+        methods: [{ type: "key", label: "API key" }],
+        connections: [{ type: "credential", id: "cred_acme", label: "Acme key", method: "key" }],
+      },
+    ],
+    credentials: [
+      {
+        id: "cred_acme",
+        integrationID: "acme",
+        label: "Acme key",
+        active: true,
+        value: { type: "key", key: "sk-saved", metadata: { modelBaseURL: "https://acme.test" } },
+      },
+    ],
+    configEntries: [
+      {
+        type: "document",
+        path: "/home/test/.blackbean/opencode.jsonc",
+        info: {
+          providers: {
+            acme: {
+              name: "Acme",
+              package: "@ai-sdk/openai-compatible",
+              settings: { baseURL: "https://acme.test" },
+              models: { model: {} },
+            },
+          },
+          experimental: { connection_models: { cred_acme: { acme: saved } } },
+        },
+      },
+      { type: "directory", path: "/home/test/.blackbean", experimental: { global: true } },
+    ],
+    onCredentialUpdate: (id, body) => updates.push({ id, body }),
+    seed: { tabs: [], settings: { appearance: { conversationSidebar: true } } },
+  })
+  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable({ timeout: APP_READY_TIMEOUT })
+  await page.keyboard.press("Control+,")
+  const settings = page.getByTestId("settings-screen")
+  await settings.getByRole("tab", { name: "Providers and models", exact: true }).click()
+  await settings.getByRole("button", { name: /Acme/ }).click()
+  await settings.getByRole("button", { name: "Edit", exact: true }).click()
+  await settings.getByLabel("Request URL", { exact: true }).fill("https://acme.test/v1")
+  await expect(settings.getByRole("button", { name: "Fetch models", exact: true })).toBeEnabled()
+
+  const written = page.waitForRequest(
+    (request) => request.method() === "PATCH" && new URL(request.url()).pathname === "/api/experimental/config",
+  )
+
+  await settings.getByRole("button", { name: "Save", exact: true }).click()
+  expect((await written).postDataJSON()).toMatchObject({
+    experimental: { model_credential: "cred_acme", model_base_url: "https://acme.test/v1" },
+  })
+  expect(updates).toMatchObject([
+    { id: "cred_acme", body: { experimental: { key: "sk-saved", baseURL: "https://acme.test/v1" } } },
+  ])
+})
+
 test("built-in connection model settings survive save and reopening", async ({ page }) => {
   await mockWorkspace(page, {
     name: "BuiltinConnectionSettings",

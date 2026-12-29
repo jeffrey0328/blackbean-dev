@@ -15,10 +15,7 @@ function documents(entries: readonly ConfigEntry[]) {
  * patch writes. An id declared only in a project file is not one of these, since no patch reaches that file.
  */
 export function customProviderIDs(entries: readonly ConfigEntry[]) {
-  const boundary = entries.findIndex((entry) => entry.type === "directory")
-  const global = documents(boundary === -1 ? entries : entries.slice(0, boundary))
-
-  return [...new Set(global.flatMap((entry) => Object.keys(entry.info.providers ?? {})))]
+  return [...new Set(documents(globalEntries(entries)).flatMap((entry) => Object.keys(entry.info.providers ?? {})))]
 }
 
 /** Provider ids only a project file declares, which this page can show but never edit. */
@@ -50,16 +47,46 @@ export function customProviderDefinition(entries: readonly ConfigEntry[], id: st
   return models.length ? { ...merged, models: Object.fromEntries(models) } : merged
 }
 
+// The documents above the first directory entry, which is where a config patch writes.
+function globalEntries(entries: readonly ConfigEntry[]) {
+  const boundary = entries.findIndex((entry) => entry.type === "directory")
+
+  return boundary === -1 ? entries : entries.slice(0, boundary)
+}
+
+/** The address the global configuration gives `providers[id]`. */
+export function globalBaseURL(entries: readonly ConfigEntry[], id: string) {
+  return customProviderDefinition(globalEntries(entries), id)?.settings?.baseURL
+}
+
+/**
+ * Whether only a project's config names this address. A saved key is never moved to such an address, since nobody
+ * entered it in the app.
+ */
+export function projectOnlyBaseURL(entries: readonly ConfigEntry[], id: string, baseURL: string) {
+  const names = (list: readonly ConfigEntry[]) =>
+    documents(list).some((entry) => entry.info.providers?.[id]?.settings?.baseURL === baseURL)
+
+  return names(entries) && !names(globalEntries(entries))
+}
+
+/**
+ * The provider as the edit form of one connection shows it. Its address is the connection's, or else the global one,
+ * so that saving the form cannot write back an address a project's config gave.
+ */
 export function connectionDefinition(entries: readonly ConfigEntry[], id: string, credentialID?: string) {
   const definition = customProviderDefinition(entries, id)
   const scoped = connectionModels(entries, credentialID, id)
 
-  if (!definition || !scoped) return definition
+  if (!definition) return
 
   const settings = { ...definition.settings }
   delete settings.baseURL
+  const baseURL = scoped ? scoped.base_url : globalBaseURL(entries, id)
 
-  if (scoped.base_url !== undefined) settings.baseURL = scoped.base_url
+  if (baseURL !== undefined) settings.baseURL = baseURL
 
-  return { ...definition, models: scoped.models ?? {}, settings }
+  if (scoped) return { ...definition, models: scoped.models ?? {}, settings }
+
+  return { ...definition, settings }
 }

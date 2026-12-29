@@ -969,13 +969,16 @@ export function customProviderFormBusy(state: CustomProviderFormState) {
   return state.status === "saving" || state.relogin?.status === "signing" || state.relogin?.status === "taking-over"
 }
 
-export function customProviderAccountConfigChanged(state: CustomProviderFormState) {
-  const urlChanged = state.googleEndpointChoice
+/** Whether the person changed the address the form opened with. */
+export function customProviderEndpointChanged(state: CustomProviderFormState) {
+  return state.googleEndpointChoice
     ? !isGoogleEndpointUnchanged(state.draft, state.savedBaseURL)
     : state.draft.baseURL.trim() !== state.savedBaseURL.trim()
+}
 
+export function customProviderAccountConfigChanged(state: CustomProviderFormState) {
   return (
-    urlChanged ||
+    customProviderEndpointChanged(state) ||
     (!!state.original?.package && state.draft.package.trim() !== state.original.package.trim()) ||
     JSON.stringify(state.draft.models) !== JSON.stringify(state.savedRows)
   )
@@ -996,11 +999,9 @@ export function isGoogleEndpointUnchanged(
   return normalizeGoogleURL(effectiveGoogleBaseURL(draft)) === normalizeGoogleURL(savedBaseURL)
 }
 
-/** The server can reuse a saved key only at the provider's saved address. */
-export function customProviderFetchReady(draft: CustomProviderDraft, savedURL?: string) {
-  const url = draft.baseURL.trim()
-
-  return (draft.apiKey.trim() !== "" || url === savedURL) && isRequestURL(url)
+/** A fetch needs a key to type unless the provider is already saved: the server then uses its key at any address. */
+export function customProviderFetchReady(draft: CustomProviderDraft, saved: boolean) {
+  return (draft.apiKey.trim() !== "" || saved) && isRequestURL(draft.baseURL.trim())
 }
 
 /**
@@ -1265,13 +1266,6 @@ function submit(state: Extract<CustomProviderFormState, { status: "editing" }>):
   if (state.envMode && !state.draft.envVar.trim()) errors.envVar = "settings.providers.custom.error.envRequired"
 
   if (!state.envMode && state.mode === "add" && !state.draft.apiKey.trim())
-    errors.apiKey = "settings.providers.custom.error.keyRequired"
-
-  const endpointChanged = state.googleEndpointChoice
-    ? !isGoogleEndpointUnchanged(state.draft, state.savedBaseURL)
-    : state.draft.baseURL.trim() !== (state.original?.settings?.baseURL ?? "")
-
-  if (state.accountEdit && !state.subscription && endpointChanged && !state.draft.apiKey.trim())
     errors.apiKey = "settings.providers.custom.error.keyRequired"
 
   if (Object.keys(errors).length > 0)

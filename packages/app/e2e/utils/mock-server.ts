@@ -56,6 +56,8 @@ export interface MockServerConfig {
   integrations?: Resolvable<unknown[]>
   // Runs on POST /api/credential/:id/activate; the fixture swaps its integrations and catalog to the new account.
   onCredentialActivate?: (credentialID: string) => void
+  // Stored credentials with their secret values, as GET /api/credential lists them.
+  credentials?: Resolvable<unknown[]>
   // Runs on PATCH /api/credential/:id with the request body; the fixture applies the new label.
   onCredentialUpdate?: (
     credentialID: string,
@@ -1311,6 +1313,7 @@ function mockHandlers(
         integrationOAuthCancel: (ctx) =>
           Effect.sync(() => config.onIntegrationOAuthCancel?.(ctx.params.attemptID)).pipe(Effect.andThen(noContent)),
         integrationConnectExternal: () => noContent,
+        credentialList: () => Effect.sync(() => ({ data: resolve(config.credentials ?? []) })),
         credentialActivate: (ctx) =>
           Effect.sync(() => config.onCredentialActivate?.(ctx.params.credentialID)).pipe(Effect.andThen(noContent)),
         credentialUpdate: (ctx) =>
