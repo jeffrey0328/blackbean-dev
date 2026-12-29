@@ -168,6 +168,8 @@ function toModel(model: CatalogModel, prices: ReadonlyMap<string, Model.Info> | 
     name: model.name,
     // The SDK reports context windows before a prompt, but not output limits. 0 means unknown in OpenCode.
     limit: { context: model.contextWindow ?? defaults.limit.context, output: 0 },
+    // The limit above falls back to a default, so the connection's page reads what Claude Code itself reported.
+    settings: model.contextWindow === undefined ? undefined : { reportedContextWindow: model.contextWindow },
     // OpenCode picks the title model by family (Model.small).
     family: model.id.includes("haiku") ? Model.Family.make("claude-haiku") : undefined,
     capabilities: { tools: true, input: ["text", "image", "pdf"], output: ["text"] },

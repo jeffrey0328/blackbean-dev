@@ -26,7 +26,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useServerSDK } from "@/runtime/server/client"
 import { ServerProvider } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
-import { CLAUDE_AGENT_INTEGRATION, CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
+import { CLAUDE_AGENT_INTEGRATION, claudeAgentMethodCopy, CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { DialogConnectProvider, useProviderConnectController } from "@/providers/connect/dialog"
 import { connectMethods } from "@/providers/connect/machine"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
@@ -52,7 +52,6 @@ import { ModelLibrary } from "./model-library"
 import { ProviderRelay } from "./relay"
 import { ConnectionForm, EditConnectionForm } from "./connection-form"
 import { DialogConfirmProviderRemoval } from "./confirm-removal"
-import { ClaudeConnectionChoice } from "./claude-connection"
 import { ClaudeEditForm } from "./claude-edit"
 import {
   availableProviders,
@@ -772,7 +771,9 @@ export const SettingsProviders: Component<{
       configEntries.invalidate()
       void accountActions.refresh().catch(() => undefined)
       setCombinedPage({ type: "provider", id: page.provider.id })
-      queueMicrotask(() => editButtons.get(page.account.id)?.focus({ preventScroll: true }))
+      // Claude Agent's one connection is replaced when its method changes, so its button is kept under the provider.
+      const button = page.provider.id === CLAUDE_AGENT_INTEGRATION ? CLAUDE_AGENT_INTEGRATION : page.account.id
+      queueMicrotask(() => editButtons.get(button)?.focus({ preventScroll: true }))
     }
 
     const returnFromEditEnv = (page: Extract<CombinedPage, { type: "edit-env" }>) => {
@@ -794,6 +795,14 @@ export const SettingsProviders: Component<{
 
     const claudeMethods = (item: ProviderItem) =>
       integration(item)?.methods.flatMap((method) => (method.type === "external" ? [method.id] : [])) ?? []
+
+    // Said beside the connection's name when the name does not already say how it connects.
+    const claudeMethodHint = (account: ProviderAccount) => {
+      const copy = claudeAgentMethodCopy(account.methodID ?? "")
+      const name = copy && language.t(copy.label)
+
+      return name === account.label ? undefined : name
+    }
 
     // An integration that only reads environment variables has no connectable method and no credential, so there is
     // no connection to add. Its models stay managed on the page, as before the connection list existed.
@@ -1073,41 +1082,43 @@ export const SettingsProviders: Component<{
           </Show>
           <Show when={editedConnection()} keyed>
             {(page) => (
+              // Claude Agent's page reads no configuration, so a configuration reload during a switch leaves it in place.
               <Show
-                when={configEntries.view().status === "ready"}
+                when={page.provider.id !== CLAUDE_AGENT_INTEGRATION}
                 fallback={
-                  <>
-                    <Button variant="ghost-muted" icon="chevron-left" onClick={() => returnFromEdit(page)}>
-                      {language.t("settings.providerModels.back")}
-                    </Button>
-                    <Show
-                      when={configEntries.view().status !== "error"}
-                      fallback={
-                        <Button variant="neutral" onClick={() => configEntries.retry()}>
-                          {language.t("common.retry")}
-                        </Button>
-                      }
-                    >
-                      <div role="status">
-                        <Loader class="size-4" /> {language.t("common.loading")}
-                      </div>
-                    </Show>
-                  </>
+                  <ClaudeEditForm
+                    directory={props.directory}
+                    account={page.account}
+                    name={names.label(page.provider.id, page.provider.name)}
+                    methods={claudeMethods(page.provider)}
+                    models={models
+                      .listed()
+                      .filter((model) => model.provider.id === page.provider.id && model.status !== "deprecated")}
+                    onCancel={() => returnFromEdit(page)}
+                    onSaved={() => returnFromEdit(page)}
+                  />
                 }
               >
                 <Show
-                  when={page.provider.id !== CLAUDE_AGENT_INTEGRATION}
+                  when={configEntries.view().status === "ready"}
                   fallback={
-                    <ClaudeEditForm
-                      directory={props.directory}
-                      account={page.account}
-                      name={names.label(page.provider.id, page.provider.name)}
-                      models={models
-                        .listed()
-                        .filter((model) => model.provider.id === page.provider.id && model.status !== "deprecated")}
-                      onCancel={() => returnFromEdit(page)}
-                      onSaved={() => returnFromEdit(page)}
-                    />
+                    <>
+                      <Button variant="ghost-muted" icon="chevron-left" onClick={() => returnFromEdit(page)}>
+                        {language.t("settings.providerModels.back")}
+                      </Button>
+                      <Show
+                        when={configEntries.view().status !== "error"}
+                        fallback={
+                          <Button variant="neutral" onClick={() => configEntries.retry()}>
+                            {language.t("common.retry")}
+                          </Button>
+                        }
+                      >
+                        <div role="status">
+                          <Loader class="size-4" /> {language.t("common.loading")}
+                        </div>
+                      </Show>
+                    </>
                   }
                 >
                   <EditConnectionForm
@@ -1199,24 +1210,33 @@ export const SettingsProviders: Component<{
                       <Show
                         when={item().id !== CLAUDE_AGENT_INTEGRATION}
                         fallback={
-                          <ClaudeConnectionChoice
-                            directory={props.directory}
-                            name={names.label(item().id, item().name)}
-                            connection={connection(item())}
-                            methods={claudeMethods(item())}
-                            disabled={accountView().busy}
-                            onSwitched={() => {
-                              dispatch({ type: "provider.reconnected", providerID: item().id })
-                              configEntries.invalidate()
-                              void accountActions.refresh().catch(() => undefined)
-                            }}
-                            actions={(account, busy) => (
-                              <>
+                          <Show
+                            when={connection(item())}
+                            fallback={
+                              <div class="settings-provider-empty">
+                                {language.t("settings.providers.connections.empty")}
+                              </div>
+                            }
+                          >
+                            {(account) => (
+                              <div class="settings-provider-account-row">
+                                <div class="flex min-w-0 flex-1 items-baseline gap-2">
+                                  <bdi dir="auto" class="truncate">
+                                    {account().label}
+                                  </bdi>
+                                  <Show when={claudeMethodHint(account())}>
+                                    {(hint) => (
+                                      <span class="shrink-0 text-13-regular text-v2-text-text-muted">{hint()}</span>
+                                    )}
+                                  </Show>
+                                </div>
                                 <Button
                                   variant="ghost-muted"
                                   size="normal"
-                                  disabled={busy()}
-                                  ref={(element: HTMLButtonElement) => editButtons.set(account().id, element)}
+                                  disabled={accountView().busy}
+                                  ref={(element: HTMLButtonElement) =>
+                                    editButtons.set(CLAUDE_AGENT_INTEGRATION, element)
+                                  }
                                   onClick={() =>
                                     setCombinedPage({ type: "edit-connection", provider: item(), account: account() })
                                   }
@@ -1226,16 +1246,16 @@ export const SettingsProviders: Component<{
                                 <Button
                                   variant="ghost-muted"
                                   size="normal"
-                                  disabled={busy()}
+                                  disabled={accountView().busy}
                                   onClick={() =>
                                     remove(item(), names.label(item().id, item().name), account(), account().label)
                                   }
                                 >
                                   {language.t("common.delete")}
                                 </Button>
-                              </>
+                              </div>
                             )}
-                          />
+                          </Show>
                         }
                       >
                         <div role="radiogroup" aria-label={names.label(item().id, item().name)} data-focus-scope>

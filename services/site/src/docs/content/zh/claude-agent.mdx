@@ -23,9 +23,9 @@ claude auth login
 | **账号登录**（Claude account） | 你的 Claude 登录。shell 和 `settings.json` 里的中转地址、密钥、云平台开关和模型名称都不使用。 |
 | **设置文件接入**（Claude settings file） | `settings.json` 的 `env` 里的中转地址、密钥或云平台开关。shell 里的同类变量不使用。 |
 
-应用里 Claude Agent 只保留一条连接。在设置里选另一种方式会替换它，新的连接用不了时保留原来的连接。连接从下一次请求起生效，OpenCode 配置里的设置优先于两种方式。在有两种连接方式之前保存的连接，在你选定一种之前仍然使用 Claude Code 在 shell 和 `settings.json` 中找到的值。
+应用里 Claude Agent 只保留一条连接。要换接入方式，在设置里编辑这条连接，选另一种方式后保存；新的方式用不了时保留原来的连接。连接从下一次请求起生效，OpenCode 配置里的设置优先于两种方式。在有两种连接方式之前保存的连接，在你选定一种之前仍然使用 Claude Code 在 shell 和 `settings.json` 中找到的值。
 
-要更新模型列表，编辑这条连接，然后点**获取模型**。
+同一个页面会显示每个模型的最大上下文和思考强度，这些内容不能修改。要更新列表，点**获取模型**。
 
 你也可以在 CLI 中运行 `auth login claude-agent` 来连接。在非交互终端中，请加上 `--method claude-account` 或 `--method claude-settings`。
 
