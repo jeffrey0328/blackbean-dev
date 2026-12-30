@@ -4,7 +4,7 @@
   content.
 -->
 
-# Extend OpenCode
+# Extend BlackBean
 
 Use this skill to add to OpenCode without changing the app: no rebuild, no
 release, no app update. Pick the lightest way that does the job. Most requests

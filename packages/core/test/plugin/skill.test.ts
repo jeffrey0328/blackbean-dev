@@ -52,9 +52,9 @@ describe("SkillPlugin.Plugin", () => {
 
       expect(skills).toContainEqual(
         expect.objectContaining({
-          id: "opencode",
-          name: "OpenCode",
-          path: "skill://opencode/SKILL.md",
+          id: "blackbean",
+          name: "BlackBean",
+          path: "skill://blackbean/SKILL.md",
           description: expect.stringContaining("any question about BlackBean"),
         }),
       )
@@ -69,7 +69,7 @@ describe("SkillPlugin.Plugin", () => {
       expect(skills).toContainEqual(
         expect.objectContaining({
           id: "extend",
-          name: "Extend OpenCode",
+          name: "Extend BlackBean",
           path: "skill://extend/SKILL.md",
           description: expect.stringContaining("without changing the app"),
           content: SkillPlugin.ExtendContent,
@@ -117,7 +117,7 @@ describe("SkillPlugin.Plugin", () => {
       )
       const skills = yield* skill.list()
       expect(skills.some((item) => item.id === "new-conversation" || item.id === "ssh-setup")).toBe(false)
-      const opencode = skills.find((item) => item.id === "opencode")
+      const opencode = skills.find((item) => item.id === "blackbean")
       expect(opencode?.content).toBe(SkillPlugin.OpencodeContent)
       expect(opencode?.content).not.toContain("opencode://")
     }),
@@ -135,7 +135,7 @@ describe("SkillPlugin.Plugin", () => {
         Effect.provide(Flag.testLayer([], { app: { channel: "local" } })),
         Effect.provide(localEnvironment),
       )
-      const opencode = (yield* skill.list()).find((item) => item.id === "opencode")
+      const opencode = (yield* skill.list()).find((item) => item.id === "blackbean")
       expect(opencode?.content).toContain("opencode://")
     }),
   )
