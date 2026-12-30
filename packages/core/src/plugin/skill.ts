@@ -17,6 +17,7 @@ import reportContent from "./skill/report.md" with { type: "text" }
 import extendContent from "./skill/extend.md" with { type: "text" }
 import conversationContent from "./skill/new-conversation.md" with { type: "text" }
 import setupContent from "./skill/ssh-setup.md" with { type: "text" }
+import readContent from "./skill/read-conversation.md" with { type: "text" }
 import apiContent from "./skill/opencode-api.md" with { type: "text" }
 import { files } from "./skill/opencode/api.js"
 
@@ -63,6 +64,16 @@ export const Plugin = define({
           }),
         )
       }
+      editor.add(
+        Skill.Info.make({
+          id: Skill.ID.make("read-conversation"),
+          name: Skill.Name.make("Read conversation"),
+          description:
+            "Find and read other BlackBean conversations when the user refers to earlier work, another chat or a session ID. 读取其他对话、查看之前的对话、上次聊过、历史会话。",
+          path: AbsolutePath.make("skill://read-conversation/SKILL.md"),
+          content: readContent,
+        }),
+      )
       editor.add(
         Skill.Info.make({
           id: Skill.ID.make("opencode"),

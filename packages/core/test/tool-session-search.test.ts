@@ -3,6 +3,7 @@ import { DateTime, Effect, Layer, Schema } from "effect"
 import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
 import { Database } from "@opencode/core/database/database"
+import { Flag } from "@opencode/core/flag"
 import { Location } from "@opencode/core/location"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
@@ -59,6 +60,9 @@ describe("SessionSearchTools", () => {
       const plugins = yield* Plugin.Service
       const tools = yield* Tool.Service
       yield* config.setEntries(documents(false))
+      yield* bus.publish(Event.Updated, {})
+      const flags = yield* Flag.Service
+      while (flags.current().sqlite_fts.enabled) yield* Effect.sleep("5 millis")
       yield* SessionSearchTools.Plugin.effect(yield* PluginHost.make(plugins, "test"))
 
       expect(yield* paths(tools)).not.toContain("opencode.session.search")

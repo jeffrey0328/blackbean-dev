@@ -30,7 +30,7 @@ const document = (experimental?: ConstructorParameters<typeof ConfigExperimental
     info: new Info(experimental === undefined ? {} : { experimental: new ConfigExperimental.Info(experimental) }),
   })
 
-// todo, model_speeds, draft_side_region and session_watch default on in every build; opencode_api follows the
+// todo, model_speeds, draft_side_region, session_watch and sqlite_fts default on in every build; opencode_api follows the
 // local and dev builds.
 const every = (state: Flag.State, local: Flag.State = { enabled: false, source: "default" }): Record<Flag.Key, Flag.State> => ({
   ...Record.map(ConfigFlag.registry, () => state),
@@ -50,13 +50,14 @@ describe("Flag.resolve", () => {
       model_speeds: { enabled: true, source: "default" },
       draft_side_region: { enabled: true, source: "default" },
       session_watch: { enabled: true, source: "default" },
+      sqlite_fts: { enabled: true, source: "default" },
     })
   })
 
-  test.each(["todo", "model_speeds", "draft_side_region"] as const)(
+  test.each(["todo", "model_speeds", "draft_side_region", "sqlite_fts"] as const)(
     "%s defaults to on in every build and still turns off by config or OPENCODE_FLAGS",
     (key) => {
-      const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean; model_speeds?: boolean; todo?: boolean }) =>
+      const resolve = (channel: string, overrides?: string, experimental?: { draft_side_region?: boolean; model_speeds?: boolean; sqlite_fts?: boolean; todo?: boolean }) =>
         Flag.resolve({ entries: experimental ? [document(experimental)] : [], channel, overrides })[key]
       for (const channel of ["local", "dev", "latest", "beta", "unknown"])
         expect([
@@ -87,7 +88,7 @@ describe("Flag.resolve", () => {
       ])
   })
 
-  test.each(["full_codemode", "sqlite_fts"] as const)(
+  test.each(["full_codemode"] as const)(
     "%s defaults to on in local and dev builds, off in releases, and follows overrides and wildcards",
     (key) => {
       expect(Flag.resolve({ entries: [], channel: "local" })[key]).toEqual({
@@ -195,6 +196,7 @@ describe("Flag.resolve", () => {
       model_speeds: { enabled: true, source: "default" },
       draft_side_region: { enabled: true, source: "default" },
       session_watch: { enabled: true, source: "default" },
+      sqlite_fts: { enabled: true, source: "default" },
     })
   })
 })
