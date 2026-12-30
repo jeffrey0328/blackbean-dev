@@ -27,6 +27,7 @@ export type {
   FileAttachmentPart,
   FileContextItem,
   ImageAttachmentPart,
+  MentionPart,
   NoteComment,
   NoteContextItem,
   PathAttachmentPart,

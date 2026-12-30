@@ -6,9 +6,11 @@ import {
   MENTION_SEARCH_TIMEOUT_MS,
   isMentionFileStale,
   selectMentionFiles,
+  selectMentionPluginItems,
   selectMentionSessionsPending,
   transitionMentionSearch,
   type MentionSearchEvent,
+  type MentionSearchProvider,
   type MentionSearchState,
   type MentionSearchTransition,
 } from "./mention-search-machine"
@@ -21,8 +23,16 @@ function replay(events: MentionSearchEvent[], state: MentionSearchState = INITIA
   return events.reduce((result, event) => transitionMentionSearch(result.state, event), initial)
 }
 
-function changed(query: string, hasSessions = true): MentionSearchEvent {
-  return { type: "context.changed", query, hasSessions }
+function changed(query: string, hasSessions = true, providers: MentionSearchProvider[] = []): MentionSearchEvent {
+  return { type: "context.changed", query, hasSessions, providers }
+}
+
+function provider(key: string): MentionSearchProvider {
+  return { key, search: () => Promise.resolve([]) }
+}
+
+function row(label: string): ComposerSuggestion {
+  return { id: `mention:${label}`, kind: "mention", label, tag: "Custom" }
 }
 
 describe("transitionMentionSearch", () => {
@@ -107,5 +117,100 @@ describe("transitionMentionSearch", () => {
 
     expect(disposed).toEqual({ state: { status: "disposed" }, effects: [{ type: "file.abort", attempt: 2 }] })
     expect(transitionMentionSearch(disposed.state, changed("re")).state).toBe(disposed.state)
+  })
+
+  test("plugin rows show as each provider resolves, in contribution order, and closing aborts the search", () => {
+    const first = provider("plugin/a")
+    const second = provider("plugin/b")
+    const started = replay([changed("te", false, [first, second])])
+
+    expect(started.effects).toContainEqual({
+      type: "plugin.search",
+      attempt: 2,
+      query: "te",
+      providers: [first, second],
+      timeoutMs: MENTION_SEARCH_TIMEOUT_MS,
+    })
+
+    const late = transitionMentionSearch(started.state, {
+      type: "plugin.resolved",
+      attempt: 2,
+      key: "plugin/b",
+      items: [row("b1")],
+    })
+
+    expect(selectMentionPluginItems(late.state)).toEqual([row("b1")])
+
+    const both = transitionMentionSearch(late.state, {
+      type: "plugin.resolved",
+      attempt: 2,
+      key: "plugin/a",
+      items: [row("a1")],
+    })
+
+    expect(selectMentionPluginItems(both.state)).toEqual([row("a1"), row("b1")])
+    expect(both.effects).toEqual([{ type: "plugin.abort", attempt: 2 }])
+    expect(transitionMentionSearch(both.state, { type: "context.closed" }).effects).toContainEqual({
+      type: "plugin.abort",
+      attempt: 2,
+    })
+  })
+
+  test("a provider that fails contributes nothing and the other providers still list", () => {
+    const started = replay([changed("te", false, [provider("plugin/a"), provider("plugin/b")])])
+
+    const settled = replay(
+      [
+        { type: "plugin.failed", attempt: 2, key: "plugin/a" },
+        { type: "plugin.resolved", attempt: 2, key: "plugin/b", items: [row("b1")] },
+      ],
+      started.state,
+    )
+
+    expect(selectMentionPluginItems(settled.state)).toEqual([row("b1")])
+    expect(settled.effects).toEqual([{ type: "plugin.abort", attempt: 2 }])
+  })
+
+  test("a result for an earlier query is dropped", () => {
+    const first = replay([changed("te", false, [provider("plugin/a")])])
+    const next = transitionMentionSearch(first.state, changed("tes", false, [provider("plugin/a")]))
+
+    expect(next.effects).toContainEqual({ type: "plugin.abort", attempt: 2 })
+    expect(
+      transitionMentionSearch(next.state, { type: "plugin.resolved", attempt: 2, key: "plugin/a", items: [row("old")] })
+        .state,
+    ).toBe(next.state)
+    expect(selectMentionPluginItems(next.state)).toEqual([])
+  })
+
+  test("a timed-out search fails the providers still pending and keeps the rows that arrived", () => {
+    const started = replay([
+      changed("te", false, [provider("plugin/a"), provider("plugin/b")]),
+      { type: "plugin.resolved", attempt: 2, key: "plugin/a", items: [row("a1")] },
+    ])
+
+    const timedOut = transitionMentionSearch(started.state, { type: "plugin.timed-out", attempt: 2 })
+
+    expect(selectMentionPluginItems(timedOut.state)).toEqual([row("a1")])
+    expect(timedOut.effects).toEqual([{ type: "plugin.abort", attempt: 2 }])
+  })
+
+  test("plugins do not search a query with a space or without a provider", () => {
+    const spaced = replay([changed("te word", false, [provider("plugin/a")])])
+    const none = replay([changed("te", false, [])])
+
+    expect(spaced.effects.some((effect) => effect.type === "plugin.search")).toBe(false)
+    expect(none.effects.some((effect) => effect.type === "plugin.search")).toBe(false)
+    expect(selectMentionPluginItems(spaced.state)).toEqual([])
+  })
+
+  test("a provider that appears while the list is open searches the open query", () => {
+    const open = replay([changed("te", false)])
+    const first = provider("plugin/a")
+    const appeared = transitionMentionSearch(open.state, changed("te", false, [first]))
+
+    expect(appeared.effects).toEqual([
+      { type: "plugin.search", attempt: 2, query: "te", providers: [first], timeoutMs: MENTION_SEARCH_TIMEOUT_MS },
+    ])
   })
 })

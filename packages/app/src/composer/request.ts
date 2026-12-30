@@ -23,6 +23,7 @@ import {
   formatQuoteComment,
   type PromptAttachmentReference,
   type PromptComment,
+  type PromptMention,
 } from "@/composer/comment-note"
 
 // Network fields feed both boundaries; display fields keep desktop-only rendering details in the local echo.
@@ -40,6 +41,7 @@ type PromptRequest = {
   skills: { id: string; name: string; mention?: { start: number; end: number; text: string } }[]
   comments: PromptComment[]
   attachments: PromptAttachmentReference[]
+  mentions: PromptMention[]
 }
 
 type BuildPromptRequestInput = {
@@ -123,6 +125,25 @@ export function quoteComment(item: QuoteContextItem) {
   if (item.source) quote.source = { ...item.source }
 
   return quote
+}
+
+/** The plugin entries a prompt names, with their pills' places in its text, as presentation metadata keeps them. */
+export function promptMentions(prompt: Prompt): PromptMention[] {
+  return prompt.flatMap((part): PromptMention[] =>
+    part.type === "mention"
+      ? [
+          {
+            plugin: part.plugin,
+            id: part.id,
+            label: part.label,
+            content: part.content,
+            start: part.start,
+            end: part.end,
+            context: part.context,
+          },
+        ]
+      : [],
+  )
 }
 
 export function buildPromptRequest(input: BuildPromptRequestInput): PromptRequest {
@@ -220,6 +241,21 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
     return [file, ...mentioned(comment)]
   })
 
+  // A plugin entry's context reaches the model once per entry, however many pills name it.
+  const named = new Set<string>()
+
+  const mentionContexts = prompt.flatMap((part) => {
+    if (part.type !== "mention" || !part.context) return []
+    const key = `${part.plugin}\n${part.id}`
+
+    if (named.has(key)) return []
+    named.add(key)
+
+    return [`The user referenced ${part.content}:\n${part.context}`]
+  })
+
+  const mentions = promptMentions(prompt)
+
   const inline = input.images.map((attachment) => ({
     uri: attachment.dataUrl,
     mime: attachment.mime,
@@ -242,6 +278,7 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
               `Prefer the following selected plugins when relevant. Read their skills and use their MCP servers as needed; do not load skill content unless needed:\n${bundles.join("\n")}`,
             ]
           : []),
+        ...mentionContexts,
         ...attachments.map(formatAttachmentReference),
         ...comments.flatMap((comment) => {
           if (comment.type === "note") return [formatNoteComment(comment)]
@@ -260,5 +297,6 @@ export function buildPromptRequest(input: BuildPromptRequestInput): PromptReques
     skills,
     comments,
     attachments,
+    mentions,
   }
 }

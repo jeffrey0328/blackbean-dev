@@ -118,6 +118,9 @@ function matchMention(element: HTMLElement, prompt: ComposerPrompt) {
 
   if (part.type === "skill" && (element.dataset.id !== part.id || element.dataset.name !== part.name)) return false
 
+  if (part.type === "mention" && (element.dataset.plugin !== part.plugin || element.dataset.id !== part.id))
+    return false
+
   if (
     part.type === "file" &&
     (element.dataset.path !== part.path ||

@@ -43,6 +43,16 @@ type Inline =
       id: Skill.ID
       name: Skill.Name
     }
+  | {
+      type: "mention"
+      start: number
+      end: number
+      value: string
+      plugin: string
+      id: string
+      label: string
+      context?: string
+    }
 
 function selectionFromFileUrl(url: string): Extract<Inline, { type: "file" }>["selection"] {
   const queryIndex = url.indexOf("?")
@@ -167,6 +177,19 @@ export function extractPromptFromMessage(
     if (mention) inline.push({ ...part, start: mention.start, end: mention.end, value: mention.text })
   }
 
+  for (const mention of presentation?.mentions ?? []) {
+    inline.push({
+      type: "mention",
+      start: mention.start,
+      end: mention.end,
+      value: mention.content,
+      plugin: mention.plugin,
+      id: mention.id,
+      label: mention.label,
+      context: mention.context,
+    })
+  }
+
   for (const attached of message.skills ?? []) {
     const mention = attached.mention
     const part = { type: "skill" as const, id: Skill.ID.make(attached.id), name: Skill.Name.make(attached.name) }
@@ -282,6 +305,19 @@ function buildPrompt(
 
     if (item.type === "skill") {
       result.push({ type: "skill", id: item.id, name: item.name, ...span })
+
+      return
+    }
+
+    if (item.type === "mention") {
+      result.push({
+        type: "mention",
+        plugin: item.plugin,
+        id: item.id,
+        label: item.label,
+        context: item.context,
+        ...span,
+      })
 
       return
     }

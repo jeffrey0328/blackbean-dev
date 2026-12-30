@@ -26,6 +26,27 @@ export type MentionSessionSearchState =
   | { readonly status: "loading"; readonly attempt: number; readonly word: string }
   | { readonly status: "settled"; readonly word: string }
 
+/** One plugin's `Mention` search. A provider that throws or rejects contributes nothing; the others still show. */
+export type MentionSearchProvider = {
+  readonly key: string
+  search(query: string, signal: AbortSignal): Promise<readonly ComposerSuggestion[]>
+}
+
+export type MentionPluginResult =
+  | { readonly key: string; readonly status: "pending" }
+  | { readonly key: string; readonly status: "resolved"; readonly items: readonly ComposerSuggestion[] }
+  | { readonly key: string; readonly status: "failed" }
+
+/** The plugin searches for the open query, one result per provider in contribution order. */
+export type MentionPluginSearchState =
+  | { readonly status: "idle" }
+  | {
+      readonly status: "searching"
+      readonly attempt: number
+      readonly query: string
+      readonly results: readonly MentionPluginResult[]
+    }
+
 /**
  * The searches an `@` menu runs while it is open.
  * - `closed`: no menu; closing aborts every search, so reopening on the same word searches again.
@@ -40,11 +61,17 @@ export type MentionSearchState =
       readonly query: string
       readonly files: MentionFileSearchState
       readonly sessions: MentionSessionSearchState
+      readonly plugins: MentionPluginSearchState
     }
   | { readonly status: "disposed" }
 
 export type MentionSearchEvent =
-  | { readonly type: "context.changed"; readonly query: string; readonly hasSessions: boolean }
+  | {
+      readonly type: "context.changed"
+      readonly query: string
+      readonly hasSessions: boolean
+      readonly providers: readonly MentionSearchProvider[]
+    }
   | { readonly type: "context.closed" }
   | { readonly type: "file.debounce.fired"; readonly attempt: number }
   | { readonly type: "file.resolved"; readonly attempt: number; readonly items: readonly ComposerSuggestion[] }
@@ -52,15 +79,34 @@ export type MentionSearchEvent =
   | { readonly type: "file.timed-out"; readonly attempt: number }
   | { readonly type: "session.settled"; readonly attempt: number }
   | { readonly type: "session.timed-out"; readonly attempt: number }
+  | {
+      readonly type: "plugin.resolved"
+      readonly attempt: number
+      readonly key: string
+      readonly items: readonly ComposerSuggestion[]
+    }
+  | { readonly type: "plugin.failed"; readonly attempt: number; readonly key: string }
+  | { readonly type: "plugin.timed-out"; readonly attempt: number }
   | { readonly type: "disposed" }
 
-/** `file.abort` and `session.abort` also release a settled attempt's timer; aborting a settled request does nothing. */
+/**
+ * `file.abort`, `session.abort` and `plugin.abort` also release a settled attempt's timer; aborting a settled request
+ * does nothing.
+ */
 export type MentionSearchEffect =
   | { readonly type: "file.debounce"; readonly attempt: number; readonly delayMs: number }
   | { readonly type: "file.search"; readonly attempt: number; readonly query: string; readonly timeoutMs: number }
   | { readonly type: "file.abort"; readonly attempt: number }
   | { readonly type: "session.search"; readonly attempt: number; readonly word: string; readonly timeoutMs: number }
   | { readonly type: "session.abort"; readonly attempt: number }
+  | {
+      readonly type: "plugin.search"
+      readonly attempt: number
+      readonly query: string
+      readonly providers: readonly MentionSearchProvider[]
+      readonly timeoutMs: number
+    }
+  | { readonly type: "plugin.abort"; readonly attempt: number }
 
 export type MentionSearchTransition = {
   readonly state: MentionSearchState
@@ -75,6 +121,8 @@ const IDLE_FILES: MentionFileSearchState = Object.freeze({ status: "idle" })
 
 const DISABLED_SESSIONS: MentionSessionSearchState = Object.freeze({ status: "disabled" })
 
+const IDLE_PLUGINS: MentionPluginSearchState = Object.freeze({ status: "idle" })
+
 const NO_EFFECTS: readonly MentionSearchEffect[] = Object.freeze([])
 
 const NO_SUGGESTIONS: readonly ComposerSuggestion[] = Object.freeze([])
@@ -85,12 +133,15 @@ export function transitionMentionSearch(state: MentionSearchState, event: Mentio
   if (event.type === "disposed")
     return { state: DISPOSED, effects: state.status === "active" ? abortSearches(state) : NO_EFFECTS }
 
-  if (event.type === "context.changed") return change(state, event.query, event.hasSessions)
+  if (event.type === "context.changed") return change(state, event.query, event.hasSessions, event.providers)
 
   if (state.status === "closed") return stay(state)
 
   if (event.type === "context.closed")
     return { state: { status: "closed", issued: state.issued }, effects: abortSearches(state) }
+
+  if (event.type === "plugin.resolved" || event.type === "plugin.failed" || event.type === "plugin.timed-out")
+    return settlePlugins(state, event)
 
   if (event.type === "session.settled" || event.type === "session.timed-out") {
     if (state.sessions.status !== "loading" || state.sessions.attempt !== event.attempt) return stay(state)
@@ -129,6 +180,13 @@ export function transitionMentionSearch(state: MentionSearchState, event: Mentio
   }
 }
 
+/** The plugin rows of the open query, in contribution order; a provider's rows show once its search resolves. */
+export function selectMentionPluginItems(state: MentionSearchState) {
+  if (state.status !== "active" || state.plugins.status !== "searching") return NO_SUGGESTIONS
+
+  return state.plugins.results.flatMap((result) => (result.status === "resolved" ? result.items : []))
+}
+
 /** The file rows to list: the current query's, or the previous query's while the next search runs. */
 export function selectMentionFiles(state: MentionSearchState) {
   return state.status === "active" && state.files.status !== "idle" ? state.files.items : NO_SUGGESTIONS
@@ -161,10 +219,16 @@ function change(
   state: Exclude<MentionSearchState, { status: "disposed" }>,
   query: string,
   hasSessions: boolean,
+  providers: readonly MentionSearchProvider[],
 ): MentionSearchTransition {
   const active = state.status === "active" ? state : undefined
 
-  if (active?.query === query && (active.sessions.status !== "disabled") === hasSessions) return stay(state)
+  if (
+    active?.query === query &&
+    (active.sessions.status !== "disabled") === hasSessions &&
+    pluginsCurrent(active.plugins, query, providers)
+  )
+    return stay(state)
   const effects: MentionSearchEffect[] = []
   const issued = { value: state.issued }
   const files = active?.query === query ? active.files : nextFiles(active?.files ?? IDLE_FILES, query, issued, effects)
@@ -176,8 +240,77 @@ function change(
   if (!keep && previous.status === "loading") effects.push({ type: "session.abort", attempt: previous.attempt })
 
   const sessions = keep ? previous : hasSessions ? startSessions(word, issued, effects) : DISABLED_SESSIONS
+  const plugins = nextPlugins(active?.plugins ?? IDLE_PLUGINS, query, providers, issued, effects)
 
-  return { state: { status: "active", issued: issued.value, query, files, sessions }, effects }
+  return { state: { status: "active", issued: issued.value, query, files, sessions, plugins }, effects }
+}
+
+// Plugins search whenever the query has no space and a provider is contributed, as skills and agents do; a query that
+// changes or a provider set that changes starts a new search and aborts the one it replaces.
+function wantsPlugins(query: string, providers: readonly MentionSearchProvider[]) {
+  return providers.length > 0 && !/\s/.test(query)
+}
+
+function pluginsCurrent(plugins: MentionPluginSearchState, query: string, providers: readonly MentionSearchProvider[]) {
+  if (plugins.status === "idle") return !wantsPlugins(query, providers)
+
+  return (
+    plugins.query === query &&
+    plugins.results.length === providers.length &&
+    plugins.results.every((result, index) => result.key === providers[index]?.key)
+  )
+}
+
+function nextPlugins(
+  previous: MentionPluginSearchState,
+  query: string,
+  providers: readonly MentionSearchProvider[],
+  issued: { value: number },
+  effects: MentionSearchEffect[],
+): MentionPluginSearchState {
+  if (pluginsCurrent(previous, query, providers)) return previous
+
+  if (previous.status === "searching") effects.push({ type: "plugin.abort", attempt: previous.attempt })
+
+  if (!wantsPlugins(query, providers)) return IDLE_PLUGINS
+  const attempt = ++issued.value
+  effects.push({ type: "plugin.search", attempt, query, providers, timeoutMs: MENTION_SEARCH_TIMEOUT_MS })
+
+  return {
+    status: "searching",
+    attempt,
+    query,
+    results: providers.map((provider) => ({ key: provider.key, status: "pending" as const })),
+  }
+}
+
+function settlePlugins(
+  state: Extract<MentionSearchState, { status: "active" }>,
+  event: Extract<MentionSearchEvent, { type: "plugin.resolved" | "plugin.failed" | "plugin.timed-out" }>,
+): MentionSearchTransition {
+  const plugins = state.plugins
+
+  if (plugins.status !== "searching" || plugins.attempt !== event.attempt) return stay(state)
+
+  const results = plugins.results.map((result): MentionPluginResult => {
+    if (result.status !== "pending") return result
+
+    if (event.type === "plugin.timed-out") return { key: result.key, status: "failed" }
+
+    if (event.key !== result.key) return result
+
+    return event.type === "plugin.resolved"
+      ? { key: result.key, status: "resolved", items: event.items }
+      : { key: result.key, status: "failed" }
+  })
+
+  if (results.every((result, index) => result === plugins.results[index])) return stay(state)
+  const done = results.every((result) => result.status !== "pending")
+
+  return {
+    state: { ...state, plugins: { ...plugins, results } },
+    effects: done ? [{ type: "plugin.abort", attempt: event.attempt }] : NO_EFFECTS,
+  }
 }
 
 function nextFiles(
@@ -216,9 +349,13 @@ function abortSearches(state: Extract<MentionSearchState, { status: "active" }>)
       ? [{ type: "file.abort", attempt: state.files.attempt }]
       : NO_EFFECTS
 
-  return state.sessions.status === "loading"
-    ? [...files, { type: "session.abort" as const, attempt: state.sessions.attempt }]
-    : files
+  const sessions: readonly MentionSearchEffect[] =
+    state.sessions.status === "loading" ? [{ type: "session.abort", attempt: state.sessions.attempt }] : NO_EFFECTS
+
+  const plugins: readonly MentionSearchEffect[] =
+    state.plugins.status === "searching" ? [{ type: "plugin.abort", attempt: state.plugins.attempt }] : NO_EFFECTS
+
+  return [...files, ...sessions, ...plugins]
 }
 
 function stay(state: MentionSearchState): MentionSearchTransition {

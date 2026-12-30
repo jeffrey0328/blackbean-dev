@@ -388,6 +388,7 @@ export const dict = {
   "palette.empty": "未找到结果",
   "palette.group.commands": "命令",
   "palette.group.files": "文件",
+  "prompt.mention.custom": "自定义",
   "prompt.mention.folders": "文件夹",
   "prompt.mention.references": "参考目录",
 

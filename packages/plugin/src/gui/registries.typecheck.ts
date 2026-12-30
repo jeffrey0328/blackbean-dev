@@ -1,7 +1,7 @@
 // Type-level contract of the registries, checked by `bun typecheck`. Nothing imports this file. Each `@ts-expect-error`
 // fails the typecheck if its line stops being an error.
 import { Plugin } from "./index.js"
-import { CodeBlock, CodeBlockAction, MenuItem, Page, Theme, TitlebarItem } from "./index.js"
+import { CodeBlock, CodeBlockAction, Mention, MenuItem, Page, Theme, TitlebarItem } from "./index.js"
 
 const Fixture = Plugin.define({})
 
@@ -68,6 +68,22 @@ export const codeBlocks: Plugin.Setup<typeof Fixture> = (ctx) => {
 
   // @ts-expect-error an action needs an icon
   ctx.add(CodeBlockAction, { id: "run", languages: ["sh"], title: "Run", run() {} })
+}
+
+export const mentions: Plugin.Setup<typeof Fixture> = (ctx) => {
+  // A tag, icon and context are optional; the search returns entries, or a promise of them.
+  ctx.add(Mention, { id: "tickets", search: (input) => [{ id: "1", label: input.query, context: "body" }] })
+  ctx.add(Mention, {
+    id: "tickets",
+    tag: "Tickets",
+    icon: "cube",
+    search: async () => [{ id: "1", label: "Fix", description: "open" }],
+  })
+
+  // @ts-expect-error a mention needs a search
+  ctx.add(Mention, { id: "tickets", tag: "Tickets" })
+  // @ts-expect-error a search returns entries, not strings
+  ctx.add(Mention, { id: "tickets", search: () => ["Fix"] })
 }
 
 const palette = {

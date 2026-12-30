@@ -2,11 +2,12 @@ import { ImagePreview } from "@opencode/ui/image-preview"
 import { createMediaQuery } from "@solid-primitives/media"
 import { useDialog } from "@opencode/ui/context/dialog"
 import type { ReferenceInfo, SessionInfo } from "@opencode/client/promise"
-import type { Links, MountedSession } from "@opencode/plugin/gui"
+import { Mention, type Links, type MountedSession } from "@opencode/plugin/gui"
 import { createComponent, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { Predicate } from "effect"
 import type { ComposerSuggestion } from "./types"
 import { createComposerEditor, type ComposerEditorModel } from "./editor/interaction"
+import type { MentionSearchProvider } from "./editor/mention-search-machine"
 import { selectionFromLines, type SelectedLineRange, useFile } from "@/workspaces/files/model"
 import { useComments } from "@/composer/comments"
 import { useCommand } from "@/shell/commands/command"
@@ -217,6 +218,44 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
   const skills = createMemo(() => data.location.skill.list({ directory: sdk().directory }) ?? [])
 
+  // A plugin whose search throws or rejects is recorded under it, and its rows are left out; an aborted search is not
+  // a failure, since the query moved on.
+  const mentionProviders = createMemo<MentionSearchProvider[]>(() => {
+    const sessionID = adapter.kind === "active-session" ? adapter.session().id : undefined
+
+    return host.items(Mention).map((item) => ({
+      key: item.key,
+      search: (query, signal) =>
+        Promise.try(() => item.value.search({ query, directory: sdk().directory, sessionID, signal })).then(
+          (items) =>
+            items.map(
+              (entry): ComposerSuggestion => ({
+                id: `mention:${item.key}:${entry.id}`,
+                kind: "mention",
+                label: entry.label,
+                description: entry.description,
+                tag: item.value.tag?.trim() || language.t("prompt.mention.custom"),
+                icon: item.value.icon,
+                mention: {
+                  type: "mention",
+                  plugin: item.plugin,
+                  id: entry.id,
+                  label: entry.label,
+                  context: entry.context,
+                  content: `@${entry.label}`,
+                  start: 0,
+                  end: 0,
+                },
+              }),
+            ),
+          (error) => {
+            if (!signal.aborted) host.fail(item.plugin, error)
+            throw error
+          },
+        ),
+    }))
+  })
+
   // Keep searched sessions local until one is actually picked, so opening `@` does not flush the global session
   // store once per search result across every open tab.
   const searchedSessions = new Map<string, SessionInfo>()
@@ -387,6 +426,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     },
     commands,
     context: () => [...context(), ...pluginSuggestions()],
+    mentions: mentionProviders,
     // The server narrows by the first word; the title match then needs the whole query.
     requestSessionSearch: (word, signal) => sessions.search(word, signal).then(() => undefined),
     searchSessions: (query) => {

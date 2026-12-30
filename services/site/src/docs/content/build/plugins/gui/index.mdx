@@ -1427,6 +1427,58 @@ interface ComposerPillRow {
 type ComposerPillTone = "success" | "warning" | "danger"
 ```
 
+### Mentions
+
+`Mention` adds entries to the composer's `@` list. Its `search` runs as the user types and returns the entries that
+match. A picked entry inserts an `@label` pill, and the entry's `context` goes to the model with the message.
+
+```ts
+ctx.add(Mention, {
+  id: "tickets",
+  tag: "Tickets",
+  search: (input) =>
+    tickets
+      .filter((ticket) => ticket.title.includes(input.query))
+      .map((ticket) => ({ id: ticket.id, label: ticket.title, context: ticket.body })),
+})
+```
+
+- `search` filters by `input.query` itself. The host does not filter the results again.
+- `tag` names the heading the rows list under. Entries with the same tag share one heading, also across plugins.
+  Without a tag, or with a blank one, the heading is "Custom".
+- `icon` is the row's icon. Omit it for the host's default.
+- `description` is muted text after the label.
+- `context` reaches the model once per message, however many pills name the entry. Omit it when the model needs no
+  content.
+- A query with a space does not search mentions. `sessionID` is set only in a session's composer.
+- Each plugin's rows appear when its search answers. A search that throws or rejects is recorded under your plugin,
+  and its rows are left out. A search that takes longer than 10 seconds shows no rows.
+
+#### Reference
+
+```ts
+interface Mention {
+  id: string
+  tag?: string
+  icon?: IconName
+  search(input: MentionSearchInput): readonly MentionItem[] | Promise<readonly MentionItem[]>
+}
+
+interface MentionSearchInput {
+  query: string
+  directory: string
+  sessionID?: string
+  signal: AbortSignal
+}
+
+interface MentionItem {
+  id: string
+  label: string
+  description?: string
+  context?: string
+}
+```
+
 ### Code blocks
 
 `CodeBlock` renders the fenced code blocks of the languages you list as your own UI, in place of the highlighted code.

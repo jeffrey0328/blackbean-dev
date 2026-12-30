@@ -772,6 +772,60 @@ export interface ComposerPill {
   menu?(input: ComposerPillMenuProps): JSX.Element
 }
 
+/** What a mention's `search` receives. Do not destructure. */
+export interface MentionSearchInput {
+  /**
+   * The text typed after `@`, empty before anything is typed. Filter by it: the host does not filter the results
+   * again.
+   */
+  readonly query: string
+  /** The directory of the project the composer works in. */
+  readonly directory: string
+  /** The session whose composer is open; omitted in the new-session composer. */
+  readonly sessionID?: string
+  /** Aborted when the query changes, the list closes or the search takes too long. Pass it to any request you make. */
+  readonly signal: AbortSignal
+}
+
+/** One entry a mention's `search` returns, listed under the mention's tag. */
+export interface MentionItem {
+  /** The entry's id, unique within the results of its mention. */
+  readonly id: string
+  /** The text of the row, and of the `@` pill the entry inserts. */
+  readonly label: string
+  /** Muted text after the label in the row. */
+  readonly description?: string
+  /**
+   * Text the model receives with each message that mentions the entry, introduced as content the user referenced.
+   * Omit it for an entry the model needs no content for.
+   */
+  readonly context?: string
+}
+
+/**
+ * An entry the composer's `@` list offers, as a plugin's own mention. Its `search` runs as the user types: the host
+ * shows each result when it arrives and drops a result for a query the user has since left. A picked entry inserts an
+ * `@<label>` pill that keeps its `context`, so a draft and a sent message keep the entry without the plugin.
+ */
+export interface Mention {
+  /** The mention's id, unique within the plugin. */
+  readonly id: string
+  /**
+   * The heading the mention's rows list under. Entries with the same tag share one heading, also across plugins.
+   * Omitted or blank, the heading is the localized "Custom".
+   */
+  readonly tag?: string
+  /** The icon of the mention's rows. Omit it for the host's default. */
+  readonly icon?: IconName
+  /**
+   * The entries that match the query. Runs once per query while the list is open; a throw or a rejection is recorded
+   * under the plugin, and the list shows the other plugins' entries.
+   *
+   * @param input - The query and the composer's context. Do not destructure.
+   */
+  search(input: MentionSearchInput): readonly MentionItem[] | Promise<readonly MentionItem[]>
+}
+
 /**
  * One complete fenced code block, as a `CodeBlock` render and a `CodeBlockAction` receive it. Do not destructure:
  * `session` is a getter.
@@ -1120,6 +1174,26 @@ export const Page = Registry.define<Page>("page")
  * ```
  */
 export const ComposerPill = Registry.define<ComposerPill>("composer-pill")
+
+/**
+ * The registry of entries in the composer's `@` list that a plugin supplies, each found by its `search`.
+ *
+ * @example
+ * ```ts
+ * ctx.add(Mention, {
+ *   id: "tickets",
+ *   get tag() {
+ *     return ctx.t("tickets")
+ *   },
+ *   icon: "cube",
+ *   search: (input) =>
+ *     tickets()
+ *       .filter((ticket) => ticket.title.toLowerCase().includes(input.query.toLowerCase()))
+ *       .map((ticket) => ({ id: ticket.id, label: ticket.title, context: ticket.body })),
+ * })
+ * ```
+ */
+export const Mention = Registry.define<Mention>("mention")
 
 /**
  * The registry of renderers for fenced code blocks, by language.
