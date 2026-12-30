@@ -18,6 +18,7 @@ import extendContent from "./skill/extend.md" with { type: "text" }
 import conversationContent from "./skill/new-conversation.md" with { type: "text" }
 import setupContent from "./skill/ssh-setup.md" with { type: "text" }
 import readContent from "./skill/read-conversation.md" with { type: "text" }
+import guideContent from "./skill/app-guide.md" with { type: "text" }
 import apiContent from "./skill/opencode-api.md" with { type: "text" }
 import { files } from "./skill/opencode/api.js"
 
@@ -64,6 +65,16 @@ export const Plugin = define({
           }),
         )
       }
+      editor.add(
+        Skill.Info.make({
+          id: Skill.ID.make("app-guide"),
+          name: Skill.Name.make("App guide"),
+          description:
+            "Answer where something is or how to do something in the BlackBean desktop or phone interface: menus, settings, shortcuts, panels, pairing. 界面操作、功能在哪、怎么设置、快捷键、怎么用这个应用。",
+          path: AbsolutePath.make("skill://app-guide/SKILL.md"),
+          content: guideContent,
+        }),
+      )
       editor.add(
         Skill.Info.make({
           id: Skill.ID.make("read-conversation"),

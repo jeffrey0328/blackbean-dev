@@ -1,5 +1,7 @@
 # BlackBean
 
+For where something is in the BlackBean desktop or phone interface, load the `app-guide` skill.
+
 This is an index of core OpenCode concepts. Before answering a question or
 editing config, fetch the linked page at <https://opencode.ai/docs/> and use it
 as the source of truth. Follow links from that page for detail, or fetch

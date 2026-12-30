@@ -49,6 +49,7 @@ describe("SkillPlugin.Plugin", () => {
       expect(skills.find((item) => item.id === "new-conversation")?.content).toContain("tools.opencode.session.create")
       expect(skills.find((item) => item.id === "ssh-setup")?.content).toContain("127.0.0.1")
       expect(skills.find((item) => item.id === "read-conversation")?.content).toContain("tools.opencode.session.read")
+      expect(skills.find((item) => item.id === "app-guide")?.content).toContain("Phone web app")
 
       expect(skills).toContainEqual(
         expect.objectContaining({
