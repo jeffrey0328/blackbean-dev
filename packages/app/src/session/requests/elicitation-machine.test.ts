@@ -192,6 +192,16 @@ describe("transitionElicitationDock", () => {
   })
 })
 
+test("a secret answer keeps its surrounding spaces", () => {
+  const secret = [{ key: "s0", type: "string", format: "secret" }] as const
+
+  const draft = selectElicitationDraft(
+    last([{ type: "text.set", key: "s0", value: " pass " }], createElicitationDockState(secret)).state,
+  )
+
+  expect(buildElicitationAnswer(secret, draft)).toEqual({ s0: " pass " })
+})
+
 test("buildElicitationAnswer", () => {
   const draft = selectElicitationDraft(
     last(

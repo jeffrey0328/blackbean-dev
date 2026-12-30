@@ -19,7 +19,13 @@ type Field = FormInfo["fields"][number]
 
 const decodeMessage = Schema.decodeUnknownOption(Schema.String)
 
-const inputTypes = { email: "email", uri: "url", date: "text", "date-time": "text" } as const satisfies Record<
+const inputTypes = {
+  email: "email",
+  uri: "url",
+  date: "text",
+  "date-time": "text",
+  secret: "password",
+} as const satisfies Record<
   NonNullable<FormStringField["format"]>,
   string
 >
@@ -39,7 +45,12 @@ export function SessionElicitationDock(props: {
     onSubmit: props.onSubmit,
   })
 
-  const message = () => Option.getOrUndefined(decodeMessage(props.request.metadata?.message))
+  const secret = () => props.request.metadata?.kind === "secret"
+
+  const message = () =>
+    secret()
+      ? language.t("session.secret.description")
+      : Option.getOrUndefined(decodeMessage(props.request.metadata?.message))
 
   return (
     <div data-component="session-elicitation-dock">
@@ -55,7 +66,12 @@ export function SessionElicitationDock(props: {
             return
           }
 
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.altKey) {
+          const submits =
+            event.metaKey ||
+            event.ctrlKey ||
+            (event.target instanceof HTMLInputElement && event.target.type === "password" && !event.isComposing)
+
+          if (event.key === "Enter" && submits && !event.altKey) {
             event.preventDefault()
             dock.reply()
           }
@@ -64,7 +80,7 @@ export function SessionElicitationDock(props: {
           <>
             <div data-slot="question-header-top">
               <div data-slot="question-header-title">
-                <bdi>{props.request.title}</bdi>
+                <bdi>{secret() ? language.t("session.secret.title") : props.request.title}</bdi>
               </div>
             </div>
             <Show when={message()}>
@@ -144,6 +160,7 @@ export function SessionElicitationDock(props: {
                         <Label field={text()} />
                         <TextInput
                           type={inputType(text().format)}
+                          autocomplete={text().format === "secret" ? "new-password" : undefined}
                           value={dock.draft().text[text().key] ?? ""}
                           placeholder={text().placeholder}
                           disabled={dock.busy()}

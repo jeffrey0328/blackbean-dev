@@ -1593,6 +1593,8 @@ export const dict = {
   "session.activity.section.shells": "Shell",
   "session.question.title": "问题",
   "session.elicitation.selectPlaceholder": "选择一个选项",
+  "session.secret.title": "私密输入",
+  "session.secret.description": "内容不会进入聊天记录，存成临时文件，这一轮回复结束后删除。",
   "session.websearch.unavailable": "该搜索提供商已不可用。请选择其他提供商。",
   "session.new.project.trigger.tooltip": "选择项目",
   "session.new.starting": "正在启动会话",

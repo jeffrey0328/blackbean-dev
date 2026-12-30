@@ -5193,6 +5193,143 @@
         "summary": "Get session messages"
       }
     },
+    "/api/experimental/model/relay": {
+      "post": {
+        "tags": ["model"],
+        "operationId": "experimental.model.relay",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Absolute path of the directory."
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Model.Relays",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Model.Relays"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Test or configure an SSH relay shared by the provider's connections.",
+        "summary": "Manage a provider's model relay",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": ["read", "verify", "save", "remove", "bind"]
+                  },
+                  "serverID": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "relay": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Model.Relay"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "binding": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Model.RelayBinding"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["action"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/model": {
       "get": {
         "tags": ["model"],
@@ -5361,6 +5498,17 @@
                       "items": {
                         "$ref": "#/components/schemas/Config.Provider.ModelSuggestion"
                       }
+                    },
+                    "apiPath": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": ["/v1"]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": ["location", "data"],
@@ -9365,6 +9513,160 @@
           },
           "required": true
         }
+      }
+    },
+    "/api/experimental/project/unassigned": {
+      "get": {
+        "tags": ["project"],
+        "operationId": "experimental.project.unassigned",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "directory": {
+                      "$ref": "#/components/schemas/AbsolutePath"
+                    },
+                    "defaultDirectory": {
+                      "$ref": "#/components/schemas/AbsolutePath"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AbsolutePath"
+                      }
+                    }
+                  },
+                  "required": ["directory", "defaultDirectory", "roots"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Where conversations with no project are kept on the server's computer: `directory` is the root new ones go under, `defaultDirectory` is the one used unless the user chose another, and `roots` lists every root that holds some. None of them is listed as a project.",
+        "summary": "Get the no-project folders"
+      },
+      "post": {
+        "tags": ["project"],
+        "operationId": "experimental.project.prepareUnassigned",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "directory": {
+                      "$ref": "#/components/schemas/AbsolutePath"
+                    }
+                  },
+                  "required": ["directory"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Return an existing folder that a new conversation with no project can be drafted in, creating the root if missing. No conversation folder is created.",
+        "summary": "Prepare the no-project folder"
+      }
+    },
+    "/api/experimental/project/unassigned/conversation": {
+      "post": {
+        "tags": ["project"],
+        "operationId": "experimental.project.createUnassigned",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "directory": {
+                      "$ref": "#/components/schemas/AbsolutePath"
+                    }
+                  },
+                  "required": ["directory"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Experimental: may change without compatibility guarantees. Create a new folder under the no-project root, dated and timed, for one conversation. Create the Session in the returned directory.",
+        "summary": "Create a no-project conversation folder"
       }
     },
     "/api/form": {
@@ -20330,6 +20632,9 @@
             },
             "required": ["global"],
             "additionalProperties": false
+          },
+          "project": {
+            "type": "boolean"
           }
         },
         "required": ["type", "path"],
@@ -20751,6 +21056,9 @@
           "experimental": {
             "type": "object",
             "properties": {
+              "no_project": {
+                "$ref": "#/components/schemas/ConfigExperimental.NoProject"
+              },
               "model_list": {
                 "$ref": "#/components/schemas/Config.Provider.ModelList"
               },
@@ -20777,7 +21085,6 @@
                         "type": "string"
                       }
                     },
-                    "required": ["list"],
                     "additionalProperties": false
                   }
                 }
@@ -21343,6 +21650,23 @@
                     }
                   ]
                 }
+              },
+              "no_project": {
+                "type": "object",
+                "properties": {
+                  "directory": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": ["directory"],
+                "additionalProperties": false
               }
             },
             "additionalProperties": false
@@ -21676,6 +22000,21 @@
         "required": ["directory"],
         "additionalProperties": false
       },
+      "ConfigExperimental.NoProject": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "previous": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ConfigShell.Option": {
         "type": "object",
         "properties": {
@@ -21751,6 +22090,9 @@
           "method": {
             "type": "string",
             "enum": ["key", "oauth", "external"]
+          },
+          "methodID": {
+            "type": "string"
           },
           "status": {
             "$ref": "#/components/schemas/Connection.Status"
@@ -22810,7 +23152,7 @@
           },
           "format": {
             "type": "string",
-            "enum": ["email", "uri", "date", "date-time"]
+            "enum": ["email", "uri", "date", "date-time", "secret"]
           },
           "minLength": {
             "type": "integer",
@@ -22874,7 +23216,7 @@
           },
           "format": {
             "type": "string",
-            "enum": ["email", "uri", "date", "date-time"]
+            "enum": ["email", "uri", "date", "date-time", "secret"]
           },
           "minLength": {
             "type": "integer",
@@ -25347,6 +25689,16 @@
           },
           "integrationID": {
             "$ref": "#/components/schemas/Integration.ID"
+          },
+          "experimental": {
+            "type": "object",
+            "properties": {
+              "pluginID": {
+                "type": "string"
+              }
+            },
+            "required": ["pluginID"],
+            "additionalProperties": false
           }
         },
         "required": ["name", "status"],
@@ -25738,6 +26090,105 @@
         "required": ["id", "providerID"],
         "additionalProperties": false
       },
+      "Model.Relay": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "host": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "proxyPort": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "required": ["name", "host", "proxyPort"],
+        "additionalProperties": false
+      },
+      "Model.RelayBinding": {
+        "type": "object",
+        "properties": {
+          "providerID": {
+            "type": "string",
+            "minLength": 1
+          },
+          "serverID": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["providerID", "serverID", "enabled"],
+        "additionalProperties": false
+      },
+      "Model.RelayServer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "host": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "proxyPort": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "required": ["id", "name", "host", "proxyPort"],
+        "additionalProperties": false
+      },
+      "Model.Relays": {
+        "type": "object",
+        "properties": {
+          "servers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Model.RelayServer"
+            }
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Model.RelayBinding"
+            }
+          }
+        },
+        "required": ["servers", "bindings"],
+        "additionalProperties": false
+      },
       "Model.Settings": {
         "type": "object",
         "properties": {
@@ -25910,6 +26361,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "exact": {
+            "type": "string"
           },
           "metadata": {
             "type": "object"
@@ -26406,6 +26860,59 @@
           },
           "state": {
             "$ref": "#/components/schemas/Plugin.State"
+          },
+          "experimental": {
+            "type": "object",
+            "properties": {
+              "bundle": {
+                "type": "object",
+                "properties": {
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "mcps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "hooks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "event": {
+                          "type": "string"
+                        },
+                        "matcher": {
+                          "type": "string"
+                        },
+                        "command": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["event", "command"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": ["skills", "mcps", "hooks", "files"],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": ["source", "features", "state"],
@@ -32015,6 +32522,9 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "exact": {
+                "type": "string"
               },
               "metadata": {
                 "type": "object"

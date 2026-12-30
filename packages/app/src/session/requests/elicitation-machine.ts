@@ -256,7 +256,9 @@ export function buildElicitationAnswer(fields: readonly ElicitationField[], draf
         return list.length ? [[field.key, [...list]]] : []
       }
 
-      const text = (field.type === "string" ? draft.text[field.key] : draft.number[field.key])?.trim()
+      const raw = field.type === "string" ? draft.text[field.key] : draft.number[field.key]
+      // A password may begin or end with a space.
+      const text = field.type === "string" && field.format === "secret" ? raw : raw?.trim()
 
       if (!text) return []
 

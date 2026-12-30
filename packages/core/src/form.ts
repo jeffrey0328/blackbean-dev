@@ -190,17 +190,18 @@ export const layer = Layer.effect(
           if (invalid) return yield* new InvalidAnswerError({ id: input.id, message: invalid })
           const unknown = validateIgnored(entry.form.fields, input.ignored)
           if (unknown) return yield* new InvalidAnswerError({ id: input.id, message: unknown })
-          const next: TerminalState = {
-            status: "answered",
+          const next = {
+            status: "answered" as const,
             answer: input.answer,
             ...(input.ignored?.length ? { ignored: input.ignored } : {}),
           }
+          const shown = maskSecrets(entry.form.fields, input.answer)
           yield* bus.publish(Form.Event.Replied, {
             id: input.id,
             sessionID: entry.form.sessionID,
-            answer: input.answer,
+            answer: shown,
           })
-          yield* Cache.set(forms, input.id, { ...entry, state: next })
+          yield* Cache.set(forms, input.id, { ...entry, state: { ...next, answer: shown } })
           yield* Deferred.succeed(entry.deferred, next)
         }),
       ),
@@ -279,6 +280,13 @@ export function validateIgnored(fields: ReadonlyArray<Form.Field>, ignored: Read
 }
 
 type InputField = Exclude<Form.Field, Form.ExternalField>
+
+function maskSecrets(fields: ReadonlyArray<Form.Field>, answer: Answer): Answer {
+  const secret = new Set(
+    fields.flatMap((field) => (field.type === "string" && field.format === "secret" ? [field.key] : [])),
+  )
+  return Object.fromEntries(Object.entries(answer).map(([key, value]) => [key, secret.has(key) ? "••••••" : value]))
+}
 
 function isActive(field: InputField, answer: Answer) {
   if (!field.when) return true

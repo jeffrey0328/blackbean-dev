@@ -743,7 +743,7 @@ export type FormStringField = {
   hidden?: boolean
   when?: Array<FormWhen>
   type: "string"
-  format?: "email" | "uri" | "date" | "date-time"
+  format?: "email" | "uri" | "date" | "date-time" | "secret"
   minLength?: number
   maxLength?: number
   pattern?: string
@@ -1097,7 +1097,7 @@ export type FormStringField1 = {
   hidden?: boolean
   when?: Array<FormWhen1>
   type: "string"
-  format?: "email" | "uri" | "date" | "date-time"
+  format?: "email" | "uri" | "date" | "date-time" | "secret"
   minLength?: number
   maxLength?: number
   pattern?: string
@@ -4048,7 +4048,7 @@ export type SessionFormCreateInput = {
             readonly value: string | number | "Infinity" | "-Infinity" | "NaN" | boolean
           }>
           readonly type: "string"
-          readonly format?: "email" | "uri" | "date" | "date-time"
+          readonly format?: "email" | "uri" | "date" | "date-time" | "secret"
           readonly minLength?: number
           readonly maxLength?: number
           readonly pattern?: string
@@ -4150,7 +4150,7 @@ export type SessionFormCreateInput = {
             readonly value: string | number | "Infinity" | "-Infinity" | "NaN" | boolean
           }>
           readonly type: "string"
-          readonly format?: "email" | "uri" | "date" | "date-time"
+          readonly format?: "email" | "uri" | "date" | "date-time" | "secret"
           readonly minLength?: number
           readonly maxLength?: number
           readonly pattern?: string

@@ -36,6 +36,14 @@ export const elicitationCache = {
   delete: (key: string) => void drafts.delete(key),
 }
 
+function withoutSecrets(draft: ElicitationDraft, fields: FormInfo["fields"]): ElicitationDraft {
+  const secret = new Set(
+    fields.flatMap((field) => (field.type === "string" && field.format === "secret" ? [field.key] : [])),
+  )
+
+  return { ...draft, text: Object.fromEntries(Object.entries(draft.text).filter(([key]) => !secret.has(key))) }
+}
+
 // The fields, answers and reply of one MCP elicitation dock. The data layer sends the reply: it addresses Location
 // elicitations by directory, counts a form already settled elsewhere as sent, and drops the answered form from the list.
 export function createElicitationDock(input: {
@@ -65,7 +73,9 @@ export function createElicitationDock(input: {
     result.effects.forEach((effect) => {
       if (effect.type === "notify.submit") return input.onSubmit()
 
-      if (effect.type === "cache.save") return elicitationCache.set(cacheKey, effect.draft)
+      // Typed secrets are not kept once their dock goes away.
+      if (effect.type === "cache.save")
+        return elicitationCache.set(cacheKey, withoutSecrets(effect.draft, untrack(input.request).fields))
 
       if (effect.type === "cache.delete") return elicitationCache.delete(cacheKey)
 

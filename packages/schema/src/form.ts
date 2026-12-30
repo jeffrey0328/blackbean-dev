@@ -53,7 +53,8 @@ const FieldBase = {
 export const StringField = Schema.Struct({
   ...FieldBase,
   type: Schema.Literal("string"),
-  format: Schema.Literals(["email", "uri", "date", "date-time"]).pipe(optional),
+  // A "secret" answer reaches only the asker: the replied event and the stored state carry a mask instead.
+  format: Schema.Literals(["email", "uri", "date", "date-time", "secret"]).pipe(optional),
   minLength: NonNegativeInt.pipe(optional),
   maxLength: NonNegativeInt.pipe(optional),
   pattern: Schema.String.pipe(optional),
