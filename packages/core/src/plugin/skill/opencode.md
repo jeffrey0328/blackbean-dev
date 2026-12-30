@@ -172,22 +172,4 @@ project:
 
 ### Read another session
 
-Read another session through the session tools, not by opening `opencode.db`.
-
-- With `tools.opencode.session.search` and `tools.opencode.session.read` (Code
-  Mode), search for the session, then read around a returned `messageID`. These
-  tools exist only while the `sqlite_fts` flag is on.
-- Otherwise use the HTTP API, with the session ID from the user or a log line:
-
-```sh
-opencode api session.get --param sessionID=<sessionID>
-opencode api session.message.list --param sessionID=<sessionID> --param order=desc --param limit=20
-```
-
-- Page older messages with `cursor.previous` from the response. Pass `cursor`
-  alone, not with `order`, and repeat the same `type` filter. Messages still in
-  the inbox are not listed.
-
-```sh
-opencode api session.message.list --param sessionID=<sessionID> --param cursor=<cursor>
-```
+Load the `read-conversation` skill to find and read other sessions.
