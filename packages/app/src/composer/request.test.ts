@@ -10,6 +10,52 @@ function inline(filename: string, mime: string, extra?: Partial<ImageAttachmentP
   return { type: "image" as const, id: `img_${filename}`, filename, mime, dataUrl: `data:${mime};base64,AAA`, ...extra }
 }
 
+describe("plugin mentions in buildPromptRequest", () => {
+  test("sends each entry's context once and keeps the visible text to the pill labels", () => {
+    const pill = {
+      type: "mention" as const,
+      plugin: "tickets",
+      id: "t1",
+      label: "Fix login",
+      context: "Users cannot log in.",
+    }
+
+    const result = buildPromptRequest({
+      prompt: [
+        { ...pill, content: "@Fix login", start: 0, end: 10 },
+        { type: "text", content: " and ", start: 10, end: 15 },
+        { ...pill, content: "@Fix login", start: 15, end: 25 },
+      ],
+      context: [],
+      images: [],
+      text: "@Fix login and @Fix login",
+      sessionDirectory: "/repo",
+    })
+
+    expect(result.displayText).toBe("@Fix login and @Fix login")
+    expect(result.text).toBe("@Fix login and @Fix login\nThe user referenced @Fix login:\nUsers cannot log in.")
+
+    const record = { plugin: "tickets", id: "t1", label: "Fix login", context: "Users cannot log in." }
+
+    expect(result.mentions).toEqual([
+      { ...record, content: "@Fix login", start: 0, end: 10 },
+      { ...record, content: "@Fix login", start: 15, end: 25 },
+    ])
+  })
+
+  test("an entry without context adds no text", () => {
+    const result = buildPromptRequest({
+      prompt: [{ type: "mention", plugin: "tickets", id: "t2", label: "Ref", content: "@Ref", start: 0, end: 4 }],
+      context: [],
+      images: [],
+      text: "@Ref",
+      sessionDirectory: "/repo",
+    })
+
+    expect(result.text).toBe("@Ref")
+  })
+})
+
 describe("buildPromptRequest", () => {
   test("serializes session chips and keeps subsequent file offsets aligned with the wire text", () => {
     const result = buildPromptRequest({

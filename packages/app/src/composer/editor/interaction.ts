@@ -36,13 +36,30 @@ import {
   INITIAL_MENTION_SEARCH_STATE,
   isMentionFileStale,
   selectMentionFiles,
+  selectMentionPluginItems,
   selectMentionSessionsPending,
   transitionMentionSearch,
   type MentionSearchEffect,
   type MentionSearchEvent,
+  type MentionSearchProvider,
 } from "./mention-search-machine"
 
 const MENTION_CONTEXT_CLOSED: MentionSearchEvent = Object.freeze({ type: "context.closed" })
+
+const NO_MENTION_PROVIDERS: readonly MentionSearchProvider[] = Object.freeze([])
+
+// Plugin rows follow the built-in rows of the same heading and keep contribution order within it.
+const MENTION_GROUP_ORDER = ["skill", "plugin", "agent", "mention", "session", "reference", "resource", "folder", "file"]
+
+/** The heading a row lists under: a plugin mention's tag, else its kind. */
+export function suggestionGroup(item: ComposerSuggestion) {
+  return item.kind === "mention" ? `mention:${item.tag}` : item.kind
+}
+
+/** Where a heading sorts: every plugin mention heading shares the rank of the `mention` slot. */
+export function suggestionGroupRank(category: string) {
+  return MENTION_GROUP_ORDER.indexOf(category.startsWith("mention:") ? "mention" : category)
+}
 
 export type ComposerSelectControl = {
   options: Accessor<ComposerOption[]>
@@ -105,6 +122,8 @@ export function createComposerEditor(input: {
   searchContextFiles: (query: string, signal?: AbortSignal) => ComposerSuggestion[] | Promise<ComposerSuggestion[]>
   /** Reads reactively, so newly found sessions refresh the list without waiting on file search. */
   searchSessions?: (query: string) => ComposerSuggestion[]
+  /** The plugins' `Mention` searches, read reactively: a provider that appears or leaves re-runs the open search. */
+  mentions?: Accessor<readonly MentionSearchProvider[]>
   /** Loads sessions matching `word` into what `searchSessions` reads; settles once they are in. */
   requestSessionSearch?: (word: string, signal: AbortSignal) => Promise<void>
   openAttachment?: (attachment: ComposerAttachment, origin?: HTMLElement) => void
@@ -264,7 +283,7 @@ export function createComposerEditor(input: {
 
     clearTimeout(mentionRuns.get(attempt)?.timer)
 
-    if (effect.type === "file.abort" || effect.type === "session.abort") {
+    if (effect.type === "file.abort" || effect.type === "session.abort" || effect.type === "plugin.abort") {
       const controller = mentionRuns.get(attempt)?.controller
       mentionRuns.delete(attempt)
 
@@ -288,6 +307,21 @@ export function createComposerEditor(input: {
       return
     }
 
+    if (effect.type === "plugin.search") {
+      mentionRuns.set(attempt, {
+        controller,
+        timer: setTimeout(() => dispatchMentionSearch({ type: "plugin.timed-out", attempt }), effect.timeoutMs),
+      })
+      effect.providers.forEach((provider) => {
+        void Promise.try(() => provider.search(effect.query, controller.signal)).then(
+          (items) => dispatchMentionSearch({ type: "plugin.resolved", attempt, key: provider.key, items }),
+          () => dispatchMentionSearch({ type: "plugin.failed", attempt, key: provider.key }),
+        )
+      })
+
+      return
+    }
+
     mentionRuns.set(attempt, {
       controller,
       timer: setTimeout(() => dispatchMentionSearch({ type: "session.timed-out", attempt }), effect.timeoutMs),
@@ -300,12 +334,21 @@ export function createComposerEditor(input: {
   createEffect(() => {
     if (state.popover.type !== "context") return untrack(() => dispatchMentionSearch(MENTION_CONTEXT_CLOSED))
     const query = state.popover.query
-    untrack(() => dispatchMentionSearch({ type: "context.changed", query, hasSessions: !!input.requestSessionSearch }))
+    const providers = input.mentions?.() ?? NO_MENTION_PROVIDERS
+    untrack(() =>
+      dispatchMentionSearch({
+        type: "context.changed",
+        query,
+        hasSessions: !!input.requestSessionSearch,
+        providers,
+      }),
+    )
   })
   onCleanup(() => dispatchMentionSearch({ type: "disposed" }))
 
   const contextOpen = createMemo(() => state.popover.type === "context")
   const fileRows = createMemo(() => selectMentionFiles(mentionSearch()))
+  const pluginRows = createMemo(() => selectMentionPluginItems(mentionSearch()))
 
   const contextList = useFilteredList<ComposerSuggestion>({
     items: (query) => {
@@ -322,17 +365,17 @@ export function createComposerEditor(input: {
 
       const seen = new Set(recent.map((item) => item.id))
 
-      return [...fixed, ...sessions, ...recent, ...fileRows().filter((item) => !seen.has(item.id))]
+      return [...fixed, ...pluginRows(), ...sessions, ...recent, ...fileRows().filter((item) => !seen.has(item.id))]
     },
     key: (item) => item.id,
     filterKeys: ["label"],
-    skipFilter: (item) => item.kind === "session" || item.kind === "folder" || (item.kind === "file" && !item.recent),
-    groupBy: (item) => item.kind,
-    sortGroupsBy: (a, b) => {
-      const order = ["skill", "plugin", "agent", "session", "reference", "resource", "folder", "file"]
-
-      return order.indexOf(a.category) - order.indexOf(b.category)
-    },
+    skipFilter: (item) =>
+      item.kind === "session" ||
+      item.kind === "folder" ||
+      item.kind === "mention" ||
+      (item.kind === "file" && !item.recent),
+    groupBy: suggestionGroup,
+    sortGroupsBy: (a, b) => suggestionGroupRank(a.category) - suggestionGroupRank(b.category),
   })
 
   const commandList = useFilteredList<ComposerSuggestion>({

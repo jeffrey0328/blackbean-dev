@@ -52,7 +52,7 @@ import type {
   ComposerSkillPart,
   ComposerSuggestion,
 } from "../types"
-import type { ComposerEditorModel, ComposerSelectControl } from "./interaction"
+import { suggestionGroup, type ComposerEditorModel, type ComposerSelectControl } from "./interaction"
 import { isAttachment, promptLength } from "../prompt-parts"
 import { editorMatchesPrompt, getCursorPosition, isEditorDomBlank, isPromptInlineBlank } from "./dom"
 import {
@@ -790,6 +790,11 @@ function renderComposerEditor(editor: HTMLDivElement, prompt: ComposerPrompt) {
         mention.dataset.name = part.name
       }
 
+      if (part.type === "mention") {
+        mention.dataset.plugin = part.plugin
+        mention.dataset.id = part.id
+      }
+
       if (part.type === "file") {
         mention.dataset.path = part.path
 
@@ -854,6 +859,26 @@ function parseComposerEditor(editor: HTMLDivElement) {
       }
 
       parts.push(original?.type === "agent" ? { ...original, ...agent } : agent)
+      position += content.length
+
+      return
+    }
+
+    if (element.dataset.mention === "mention") {
+      const mentionPart: ComposerMention =
+        original?.type === "mention"
+          ? { ...original, content, start: position, end: position + content.length }
+          : {
+              type: "mention",
+              plugin: element.dataset.plugin ?? "",
+              id: element.dataset.id ?? "",
+              label: content.slice(1),
+              content,
+              start: position,
+              end: position + content.length,
+            }
+
+      parts.push(mentionPart)
       position += content.length
 
       return
@@ -1629,12 +1654,20 @@ function ComposerEditorPopover(props: {
           <Key each={props.items} by="id">
             {(item, index) => {
               const type = () => {
-                const kind = item().kind
+                const current = item()
 
-                if (kind !== "command" && kind !== "history") return mentionTypes[kind]
+                if (current.kind === "command" || current.kind === "history") return
+
+                if (current.kind === "mention") return { title: current.tag ?? "", icon: current.icon ?? "cube" }
+
+                return { title: language.t(mentionTypes[current.kind].title), icon: mentionTypes[current.kind].icon }
               }
 
-              const heading = () => props.context && props.items[index() - 1]?.kind !== item().kind && type()
+              const heading = () => {
+                const previous = props.items[index() - 1]
+
+                return props.context && (!previous || suggestionGroup(previous) !== suggestionGroup(item())) && type()
+              }
 
               return (
                 <>
@@ -1645,7 +1678,7 @@ function ComposerEditorPopover(props: {
                         class="flex h-7 shrink-0 items-center px-2 text-[12px] font-medium leading-[16px] text-v2-text-text-muted"
                         classList={{ "mt-1 border-t border-v2-border-border-base": index() > 0 }}
                       >
-                        {language.t(group().title)}
+                        {group().title}
                       </div>
                     )}
                   </Show>

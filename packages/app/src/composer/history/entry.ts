@@ -126,6 +126,17 @@ function isPromptEqual(entryA: PromptHistoryStoredEntry, entryB: PromptHistorySt
       if (partB.type !== "skill" || partA.id !== partB.id || partA.name !== partB.name) return false
     }
 
+    if (partA.type === "mention") {
+      if (
+        partB.type !== "mention" ||
+        partA.plugin !== partB.plugin ||
+        partA.id !== partB.id ||
+        partA.label !== partB.label ||
+        partA.context !== partB.context
+      )
+        return false
+    }
+
     if (isAttachment(partA) && partA.id !== (isAttachment(partB) ? partB.id : "")) return false
   }
 

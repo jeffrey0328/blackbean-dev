@@ -605,6 +605,7 @@ async function editedPromptInput(
       comments: notes ? (payload?.metadata?.["comments"] ?? []) : [],
       displayText: request.displayText,
       attachments: request.attachments,
+      mentions: request.mentions,
     },
   }
 }

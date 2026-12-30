@@ -5,6 +5,47 @@ import { extractPromptContext, extractPromptFromMessage, type PromptSource } fro
 import { buildPromptRequest } from "./request"
 import { contextItemKey, Prompt } from "./schema"
 
+describe("extractPromptFromMessage plugin mentions", () => {
+  test("restores a sent plugin pill with its context, and resending it adds the context once", () => {
+    const prompt = extractPromptFromMessage({
+      id: "msg_mention",
+      text: "The user referenced @Fix login:\nUsers cannot log in.",
+      metadata: {
+        displayText: "Look at @Fix login please",
+        comments: [],
+        mentions: [
+          {
+            plugin: "tickets",
+            id: "t1",
+            label: "Fix login",
+            content: "@Fix login",
+            start: 8,
+            end: 18,
+            context: "Users cannot log in.",
+          },
+        ],
+      },
+    })
+
+    expect(prompt).toMatchObject([
+      { type: "text", content: "Look at ", start: 0, end: 8 },
+      { type: "mention", plugin: "tickets", id: "t1", label: "Fix login", context: "Users cannot log in." },
+      { type: "text", content: " please", start: 18, end: 25 },
+    ])
+
+    const request = buildPromptRequest({
+      prompt,
+      context: [],
+      images: [],
+      text: "Look at @Fix login please",
+      sessionDirectory: "/repo",
+    })
+
+    expect(request.displayText).toBe("Look at @Fix login please")
+    expect(request.text).toBe("Look at @Fix login please\nThe user referenced @Fix login:\nUsers cannot log in.")
+  })
+})
+
 describe("extractPromptFromMessage", () => {
   test("restores a renamed session and preserves file offsets when resubmitted", () => {
     const id = "ses_0123456789abcdefghijklmnop"

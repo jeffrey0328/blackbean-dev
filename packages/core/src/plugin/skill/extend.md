@@ -661,8 +661,21 @@ Each is registered with `ctx.add(Registry, item)`; read its docs section first.
 | `TitlebarItem`, `ComposerPill` | titlebar and composer controls; a `TitlebarItem` with `page` opens a page |
 | `Page`                         | a full page in the main area, opened from a titlebar item with `page`     |
 | `CodeBlock`, `CodeBlockAction` | renderers and actions for fenced code blocks                              |
+| `Mention`                      | entries in the composer's `@` list, found by the plugin's own `search`    |
 | `LinkHandler`, `Server`        | handlers for links; extra server sources                                  |
 | `Style`, `Theme`               | CSS; a desktop color theme                                                |
+
+A `Mention` search gets the typed query and filters it itself; the host does not filter again. A picked entry becomes an `@label` pill that keeps its `context`, and the context goes to the model with the message:
+
+```ts
+ctx.add(Mention, {
+  id: "notes",
+  search: (input) =>
+    [{ id: "readme", label: "README", context: "The project README." }].filter((item) =>
+      item.label.toLowerCase().includes(input.query.toLowerCase()),
+    ),
+})
+```
 
 Stored state (`stores`) and the main process (`main`, Ipc) are in the docs too.
 

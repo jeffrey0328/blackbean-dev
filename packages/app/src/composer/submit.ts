@@ -12,7 +12,7 @@ import type {
   ComposerSession,
   ComposerSubmissionHandle,
 } from "./adapter"
-import { buildPromptRequest, commentMentions, noteComment, quoteComment } from "./request"
+import { buildPromptRequest, commentMentions, noteComment, promptMentions, quoteComment } from "./request"
 import { getDirectory, getFilename } from "@opencode/util/path"
 import { setCursorPosition } from "./editor/dom"
 import { blobDataUrl, resolveBlobUrl } from "@/runtime/persistence/drafts"
@@ -614,6 +614,7 @@ function handoffMessage(
     })),
     metadata: {
       displayText: text,
+      mentions: promptMentions(serializePrompt(value.prompt)),
       attachments: value.prompt.flatMap((part) =>
         part.type === "path" ? [{ name: part.filename, mime: part.mime, path: part.path }] : [],
       ),
@@ -1004,6 +1005,7 @@ async function admitPrompt(
       displayText: request.displayText,
       comments: request.comments,
       attachments: request.attachments,
+      mentions: request.mentions,
       agent: value.selection.agent,
       model: selectionModel(value.selection),
     },

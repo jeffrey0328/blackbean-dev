@@ -1,3 +1,4 @@
+import type { IconName } from "@opencode/plugin/gui"
 import type {
   AgentPart,
   ComposerStore,
@@ -49,11 +50,26 @@ export type ComposerOption = {
 
 export type ComposerSuggestion = {
   id: string
-  kind: "agent" | "command" | "file" | "folder" | "plugin" | "reference" | "resource" | "skill" | "session" | "history"
+  kind:
+    | "agent"
+    | "command"
+    | "file"
+    | "folder"
+    | "mention"
+    | "plugin"
+    | "reference"
+    | "resource"
+    | "skill"
+    | "session"
+    | "history"
   label: string
   title?: string
   trigger?: string
   description?: string
+  /** A plugin mention's heading, resolved from its tag. */
+  tag?: string
+  /** A plugin mention row's icon. */
+  icon?: IconName
   path?: string
   keybind?: string[]
   recent?: boolean

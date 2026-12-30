@@ -27,13 +27,27 @@ export const PromptAttachmentReference = Persistence.struct({
 
 export type PromptAttachmentReference = typeof PromptAttachmentReference.Type
 
-// Presentation metadata needs a comments list, which prompts from other clients lack; a malformed comment or
-// attachment is skipped rather than discarding the rest.
+/** A plugin's `@` entry the message names, where its pill sits in the display text, and the context it sent. */
+export const PromptMention = Persistence.struct({
+  plugin: Schema.String,
+  id: Schema.String,
+  label: Schema.String,
+  content: Schema.String,
+  start: Schema.Number,
+  end: Schema.Number,
+  context: Persistence.optional(Schema.String),
+})
+
+export type PromptMention = typeof PromptMention.Type
+
+// Presentation metadata needs a comments list, which prompts from other clients lack; a malformed comment, attachment
+// or mention is skipped rather than discarding the rest.
 const decodePromptPresentation = Schema.decodeUnknownOption(
   Schema.Struct({
     displayText: Schema.String,
     comments: Schema.Array(Schema.Unknown),
     attachments: Persistence.array(PromptAttachmentReference),
+    mentions: Persistence.array(PromptMention),
   }),
 )
 
@@ -46,6 +60,7 @@ export function readPromptPresentation(metadata: SessionMessageUser["metadata"])
     Option.map(decodePromptPresentation(metadata), (presentation) => ({
       displayText: presentation.displayText,
       attachments: presentation.attachments,
+      mentions: presentation.mentions,
       comments: presentation.comments.flatMap((item): PromptComment[] => Option.toArray(decodePromptComment(item))),
     })),
   )

@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test"
-import { shouldHandlePasteAsAttachment } from "./interaction"
+import type { ComposerSuggestion } from "../types"
+import { shouldHandlePasteAsAttachment, suggestionGroup, suggestionGroupRank } from "./interaction"
+
+test("plugin mentions head their tag's group, which sorts between agents and sessions", () => {
+  const ticket: ComposerSuggestion = { id: "m1", kind: "mention", label: "Fix", tag: "Tickets" }
+  const custom: ComposerSuggestion = { id: "m2", kind: "mention", label: "Other", tag: "Custom" }
+
+  expect(suggestionGroup(ticket)).toBe("mention:Tickets")
+  expect(suggestionGroupRank(suggestionGroup(ticket))).toBe(suggestionGroupRank(suggestionGroup(custom)))
+  expect(suggestionGroupRank("agent")).toBeLessThan(suggestionGroupRank(suggestionGroup(ticket)))
+  expect(suggestionGroupRank(suggestionGroup(ticket))).toBeLessThan(suggestionGroupRank("session"))
+})
 
 test("handles clipboard files, and native images only when the clipboard has no text", () => {
   expect(shouldHandlePasteAsAttachment(clipboard(), false)).toBe(false)

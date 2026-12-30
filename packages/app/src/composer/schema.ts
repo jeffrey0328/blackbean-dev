@@ -71,6 +71,18 @@ export const SessionPart = Persistence.struct({
 
 export type SessionPart = typeof SessionPart.Type
 
+// A plugin's `@` entry is atomic in a draft and keeps its context, so restoring or resending it needs no plugin.
+export const MentionPart = Persistence.struct({
+  type: Schema.Literal("mention"),
+  ...PartBase,
+  plugin: Schema.String,
+  id: Schema.String,
+  label: Schema.String,
+  context: Persistence.optional(Schema.String),
+})
+
+export type MentionPart = typeof MentionPart.Type
+
 const ImageFields = {
   type: Schema.Literal("image"),
   id: Schema.String,
@@ -135,6 +147,7 @@ export const ContentPart = Schema.Union([
   SkillPart,
   PluginPart,
   SessionPart,
+  MentionPart,
   ImageAttachmentPart,
   PathAttachmentPart,
 ])
