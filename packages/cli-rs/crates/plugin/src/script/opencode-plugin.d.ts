@@ -1971,7 +1971,7 @@ declare module "opencode:plugin" {
     hidden?: boolean
     when?: FormWhen[]
     type: "string"
-    format?: "email" | "uri" | "date" | "date-time"
+    format?: "email" | "uri" | "date" | "date-time" | "secret"
     minLength?: number
     maxLength?: number
     pattern?: string
@@ -1989,7 +1989,7 @@ declare module "opencode:plugin" {
     hidden?: boolean
     when?: FormWhen1[]
     type: "string"
-    format?: "email" | "uri" | "date" | "date-time"
+    format?: "email" | "uri" | "date" | "date-time" | "secret"
     minLength?: number
     maxLength?: number
     pattern?: string

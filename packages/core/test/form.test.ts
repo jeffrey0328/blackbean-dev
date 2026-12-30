@@ -88,6 +88,36 @@ describe("Form", () => {
     }),
   )
 
+  it.effect("gives a secret answer to the asker only", () =>
+    Effect.gen(function* () {
+      const service = yield* Form.Service
+      const bus = yield* Bus.Service
+      const created = yield* Deferred.make<Form.Info>()
+      const published: unknown[] = []
+      const unsubscribe = yield* bus.listen((event) => {
+        if (event.type === Form.Event.Replied.type) published.push(event.data)
+        return event.type === Form.Event.Created.type
+          ? Deferred.succeed(created, (event.data as { readonly form: Form.Info }).form).pipe(Effect.asVoid)
+          : Effect.void
+      })
+      yield* Effect.addFinalizer(() => unsubscribe)
+      const fiber = yield* service
+        .ask({
+          sessionID: "ses_form_secret",
+          title: "Private input",
+          fields: [{ key: "s0", type: "string", format: "secret" }],
+        })
+        .pipe(Effect.forkScoped)
+      const form = yield* Deferred.await(created)
+
+      yield* service.reply({ id: form.id, answer: { s0: "hunter2-secret" } })
+
+      expect(yield* Fiber.join(fiber)).toEqual({ status: "answered", answer: { s0: "hunter2-secret" } })
+      expect(yield* service.state(form.id)).toEqual({ status: "answered", answer: { s0: "••••••" } })
+      expect(published).toEqual([{ id: form.id, sessionID: "ses_form_secret", answer: { s0: "••••••" } }])
+    }),
+  )
+
   it.effect("supports the temporary global mcp elicitation owner", () =>
     Effect.gen(function* () {
       const service = yield* Form.Service

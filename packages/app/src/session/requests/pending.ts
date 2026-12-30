@@ -24,7 +24,7 @@ export function sessionPendingCount(ctx: ServerCtx, settings: Settings, sessionI
     .filter((item) => {
       const kind = item.metadata?.kind
 
-      return kind === "question" || kind === "websearch.provider" || kind === "mcp-elicitation"
+      return kind === "question" || kind === "websearch.provider" || kind === "mcp-elicitation" || kind === "secret"
     })
 
   return permissions.length + forms.length
