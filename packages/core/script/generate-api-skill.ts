@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-// Writes the `opencode` skill's API reference (`skill://opencode/api.md` and `api/<group>.md`) from the protocol's
+// Writes the `blackbean` skill's API reference (`skill://blackbean/api.md` and `api/<group>.md`) from the protocol's
 // OpenAPI document. Protocol's `bun run generate` runs it after writing openapi.json; `bun run generate:api-skill` from
 // packages/core runs it alone. test/opencode-api-skill.test.ts fails when the files are stale.
 

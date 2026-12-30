@@ -76,10 +76,10 @@ export const Plugin = define({
       )
       editor.add(
         Skill.Info.make({
-          id: Skill.ID.make("opencode"),
-          name: Skill.Name.make("OpenCode"),
+          id: Skill.ID.make("blackbean"),
+          name: Skill.Name.make("BlackBean"),
           description: OpencodeDescription,
-          path: AbsolutePath.make("skill://opencode/SKILL.md"),
+          path: AbsolutePath.make("skill://blackbean/SKILL.md"),
           // With opencode:// fetch, its API section points there instead of the `opencode api` command.
           content: api
             ? OpencodeContent.replace(/## \[API\][^]*?(?=## \[Client\])/, `${apiContent}\n`)
@@ -99,7 +99,7 @@ export const Plugin = define({
       editor.add(
         Skill.Info.make({
           id: Skill.ID.make("extend"),
-          name: Skill.Name.make("Extend OpenCode"),
+          name: Skill.Name.make("Extend BlackBean"),
           description: EXTEND_DESCRIPTION,
           path: AbsolutePath.make("skill://extend/SKILL.md"),
           content: ExtendContent,
