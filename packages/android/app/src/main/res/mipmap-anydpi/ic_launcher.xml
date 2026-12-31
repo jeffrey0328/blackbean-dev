@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The art carries its own backdrop, so it fills exactly the visible 72 of the layer's 108dp. -->
+    <background android:drawable="@color/icon_backdrop" />
+    <foreground>
+        <inset android:drawable="@drawable/bean" android:inset="16.7%" />
+    </foreground>
+</adaptive-icon>

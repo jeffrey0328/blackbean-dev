@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean ours(Uri url) {
-        return "https".equals(url.getScheme()) && home.getAuthority().equals(url.getAuthority());
+        return home.getScheme().equals(url.getScheme()) && home.getAuthority().equals(url.getAuthority());
     }
 
     private boolean granted(String permission) {

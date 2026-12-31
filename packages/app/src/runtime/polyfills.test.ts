@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 
-const native = { groupBy: Map.groupBy, withResolvers: Promise.withResolvers, try: Promise.try }
+const native = { groupBy: Map.groupBy, withResolvers: Promise.withResolvers, try: Promise.try, parse: URL.parse }
 
 const maps: Partial<typeof Map> = Map
 
 const promises: Partial<typeof Promise> = Promise
 
+const urls: Partial<typeof URL> = URL
+
 beforeEach(async () => {
+  delete urls.parse
   delete maps.groupBy
   delete promises.withResolvers
   delete promises.try
@@ -17,6 +20,12 @@ afterEach(() => {
   Map.groupBy = native.groupBy
   Promise.withResolvers = native.withResolvers
   Promise.try = native.try
+  URL.parse = native.parse
+})
+
+test("URL.parse resolves against a base and returns null instead of throwing", () => {
+  expect(URL.parse("b?c=1", "https://example.org/a/")?.href).toBe("https://example.org/a/b?c=1")
+  expect(URL.parse("not a url")).toBeNull()
 })
 
 test("Map.groupBy keeps first-seen key order and passes the index", () => {
