@@ -1,8 +1,16 @@
 // Builds ../prototype/index.html from template.html, the GitHub release notes and the images.
-// Usage: bun .stride/134/build/build.ts
+// With --site <dir>, builds the public site into that folder instead: media and the Android package as files, real download links, no prototype script.
+// Usage: bun .stride/134/build/build.ts [--site <dir>]
 import { $ } from "bun"
+import { createHash } from "node:crypto"
+import { mkdir, rm } from "node:fs/promises"
 import path from "node:path"
 import { createRequire } from "node:module"
+
+const siteFlag = process.argv.indexOf("--site")
+if (siteFlag !== -1 && !process.argv[siteFlag + 1]) throw new Error("--site needs a folder")
+const site = siteFlag === -1 ? undefined : path.resolve(process.argv[siteFlag + 1])
+if (site) await rm(site, { recursive: true, force: true })
 
 const repo = "jeffrey0328/blackbean-dev"
 const root = path.resolve(import.meta.dir, "../../..")
@@ -12,6 +20,10 @@ const list: { tagName: string }[] = await $`gh release list --repo ${repo} --lim
 const releases: { tagName: string; publishedAt: string; body: string }[] = await Promise.all(
   list.map((item) => $`gh release view ${item.tagName} --repo ${repo} --json tagName,publishedAt,body`.json()),
 )
+const version = releases[0].tagName.slice(1)
+const androidVersion = "1.3.0"
+const androidSource = path.join(root, `.stride/133/BlackBean-${androidVersion}-android.apk`)
+const androidKilobytes = Math.round(Bun.file(androidSource).size / 1000)
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 const inline = (text: string) => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -57,8 +69,13 @@ async function shrink(file: string, width: number, type: string) {
     { source, width, type },
   )
 }
-async function video(name: string) {
-  return `data:video/mp4;base64,${Buffer.from(await Bun.file(path.join(import.meta.dir, `../media/${name}.mp4`)).arrayBuffer()).toString("base64")}`
+// In the prototype a file is inlined as a data URL; in the site it is written under media/ with a content hash in its name.
+async function emit(name: string, extension: string, bytes: Uint8Array, type: string) {
+  if (!site) return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`
+  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 8)
+  const file = `media/${name}-${hash}.${extension}`
+  await Bun.write(path.join(site, file), bytes)
+  return file
 }
 // The download page's parts for each client, in the order shown. Demos are recorded by clips-desktop.ts and
 // clips-phone.ts. A lead or demo text is shown only when it is given.
@@ -120,11 +137,13 @@ async function sections(client: keyof typeof parts, width: number, height: numbe
   for (const part of parts[client]) {
     const stories: string[] = []
     for (const [key, title, text] of part.demos) {
-      const poster = await shrink(`.stride/134/media/${client}-${key}.png`, width, "image/webp")
+      const posterData = await shrink(`.stride/134/media/${client}-${key}.png`, width, "image/webp")
+      const poster = await emit(`${client}-${key}`, "webp", Buffer.from(posterData.split(",")[1], "base64"), "image/webp")
+      const video = await emit(`${client}-${key}`, "mp4", new Uint8Array(await Bun.file(path.join(import.meta.dir, `../media/${client}-${key}.mp4`)).arrayBuffer()), "video/mp4")
       const full = client === "desktop" ? '<button type="button" data-full>全屏</button>' : ""
       stories.push(
         `<article class="story"><h3>${title}</h3>${text ? `<p>${text}</p>` : ""}` +
-          `<figure class="stage ${client}"><video muted loop playsinline preload="none" width="${width}" height="${height}" poster="${poster}" data-src="${await video(`${client}-${key}`)}" aria-label="${title}的操作演示"></video>` +
+          `<figure class="stage ${client}"><video muted loop playsinline preload="none" width="${width}" height="${height}" poster="${poster}" data-src="${video}" aria-label="${title}的操作演示"></video>` +
           `<div class="controls"><button type="button" data-play>暂停</button>${full}</div></figure></article>`,
       )
     }
@@ -140,12 +159,30 @@ const values: Record<string, string> = {
   ICON_SMALL: await shrink("packages/desktop/icons/prod/icon.png", 64, "image/png"),
   DESKTOP_STORIES: await sections("desktop", 1320, 914),
   PHONE_STORIES: await sections("phone", 540, 1168),
+  ANDROID_KB: String(androidKilobytes),
   RELEASES: items.join("\n"),
 }
 await browser.close()
 
+// The site drops the prototype-only toast and script, and points the download buttons at the real files.
+function sitePage(page: string) {
+  return page
+    .replace(/<!--proto-->[\s\S]*?<!--\/proto-->/g, "")
+    .replace(/\/\*proto\*\/[\s\S]*?\/\*\/proto\*\//g, "")
+    .replace(/\/\*\/?site\*\//g, "")
+    .replace(/<button class="button" type="button" data-download="电脑版[^"]*">([^<]*)<\/button>/g, `<a class="button" href="/download/blackbean-${version}.exe" data-desktop-link>$1</a>`)
+    .replace(/<button class="button" type="button" data-download="安卓版[^"]*">([^<]*)<\/button>/g, `<a class="button" href="/download/BlackBean-${androidVersion}-android.apk" download>$1</a>`)
+}
+
 const template = await Bun.file(path.join(import.meta.dir, "template.html")).text()
 const html = template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key])
-await Bun.write(path.join(import.meta.dir, "../prototype/index.html"), html)
-await Bun.write(path.join(import.meta.dir, "releases.json"), JSON.stringify(releases, null, 2))
-console.log(`index.html ${(html.length / 1024).toFixed(0)} KB, ${releases.map((item) => item.tagName).join(" ")}`)
+if (site) {
+  await mkdir(path.join(site, "download"), { recursive: true })
+  await Bun.write(path.join(site, "index.html"), sitePage(html))
+  await Bun.write(path.join(site, "download", `BlackBean-${androidVersion}-android.apk`), Bun.file(androidSource))
+  console.log(`site ${site}: index.html ${(html.length / 1024).toFixed(0)} KB, desktop ${version}, android ${androidKilobytes} KB`)
+} else {
+  await Bun.write(path.join(import.meta.dir, "../prototype/index.html"), html.replace(/\/\*site\*\/[\s\S]*?\/\*\/site\*\//g, ""))
+  await Bun.write(path.join(import.meta.dir, "releases.json"), JSON.stringify(releases, null, 2))
+  console.log(`index.html ${(html.length / 1024).toFixed(0)} KB, ${releases.map((item) => item.tagName).join(" ")}`)
+}

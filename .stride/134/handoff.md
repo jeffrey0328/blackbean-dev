@@ -7,6 +7,16 @@
 - 原型 `.stride/134/prototype/index.html`，已挂到任务产出。改 `.stride/134/build/template.html` 后重新生成（`build/build.ts`，再跑 `build/check.ts`），直接改 `index.html` 会被覆盖。
 - 首版范围和设计依据见 `.stride/134/plan.md`；截图在 `.stride/134/shots/`。
 
+## 已上线
+
+- 网址 `https://blackbean.jeffrey-hub-private.com`（用户已确认）。服务器上的站点目录是 `/var/www/blackbean`：网页 `index.html`、`media/`（演示和封面，文件名带内容哈希）、`download/`（安卓安装包）。
+- 电脑版安装包不在站点目录里，由现有更新站 `/var/www/app/opencode` 提供：`/download/blackbean-<版本>.exe` 和 `/latest.yml`。页面打开时读 `/latest.yml`，自动更新电脑版按钮的链接和“版本、大小”那一行；所以发新版后电脑版不用重新部署网页。
+- 更新网页内容：在 `.stride/134/build/` 下运行 `powershell -File deploy.ps1`。它读取 `local.md` 里的服务器和密钥，生成正式版到 `D:\BleackBean-Env\tmp\task134\site`，上传 `media/` 和 `download/`，`index.html` 先传成 `index.html.new` 再覆盖。不删服务器上的旧文件。
+- 安卓版安装包和页面上的安卓版版本、大小：要换新包时，先把文件放到 `.stride/133/` 并改 `build.ts` 里的 `androidVersion`，再运行 `deploy.ps1`。更新日志页也是部署时生成的，要重新部署才会变。
+- 线上检查：`bun .stride/134/build/live.ts`（两种屏幕、两个客户端，逐段播放、请求失败、下载链接、页面文字）。
+- 首次建站做过：创建 `/var/www/blackbean` 和 `/var/www/blackbean-acme`；站点配置 `/etc/nginx/sites-enabled/blackbean`（80 端口跳转到 https，443 端口提供网页和下载）；证书 `/etc/letsencrypt/live/blackbean.jeffrey-hub-private.com/`，有效期到 2027-03-31，由 certbot 定时续期。没有改其他站点的配置、证书和文件。
+- 服务器地址和密钥只在 `local.md` 里，不写进仓库。
+
 ## 用户已经定的
 
 - 网址 `blackbean.jeffrey-hub-private.com`，以后黑豆相关内容都在这个站上扩展。
@@ -41,11 +51,10 @@
 
 ## 还没做完的
 
-- 安卓安装包还没有公开下载地址，准备放在网站服务器上。文件在分支 `blackbean/task-610-android-shell-1850a` 的 `.stride/133/`。
+- 安卓安装包已经放在网站服务器上，可从页面下载（文件原在分支 `blackbean/task-610-android-shell-1850a` 的 `.stride/133/`）。
 - Windows 安装包没有数字签名（已查证）。安装与配对页已删，页面不再写拦截提示；但这件事本身没有在干净电脑上实测过弹窗。
 
 ## 原对话仍在处理
 
 - 域名解析已加好：`blackbean` 的 A 记录指向现有云服务器，2026-12-31 查询生效。
-- 服务器上的网站配置、证书和上传还没做。新对话不要同时改服务器或腾讯云控制台。
-- 原型确认后才上线。
+- 服务器上的网站配置、证书和上传已经做完（见“已上线”）。之后改服务器或腾讯云控制台前先确认用户同意。

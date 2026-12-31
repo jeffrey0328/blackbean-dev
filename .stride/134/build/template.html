@@ -203,7 +203,7 @@ main { flex: 1; }
 .story { transition: opacity 600ms ease-out, transform 600ms cubic-bezier(0.22, 1, 0.36, 1); }
 .panels[data-moved="android"] { --from: 28px; }
 .panels[data-moved="windows"] { --from: -28px; }
-.button { transition: background-color 160ms ease-out, transform 160ms ease-out; }
+.button { transition: background-color 160ms ease-out, transform 160ms ease-out; text-decoration: none; }
 .button:hover { transform: translateY(-1px); }
 .button:active { transform: scale(0.98); }
 .nav a { transition: background-color 160ms ease-out, color 160ms ease-out; }
@@ -316,7 +316,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
       <section class="panel" id="panel-windows" aria-label="电脑版" data-client="windows" data-active>
         <div class="get">
           <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
-          <p class="facts">版本 1.3.0，约 323 兆，Windows 64 位</p>
+          <p class="facts" data-desktop-facts>版本 1.3.0，约 323 兆，Windows 64 位</p>
         </div>
 {{DESKTOP_STORIES}}
         <div class="closing wrap">
@@ -327,7 +327,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
       <section class="panel" id="panel-android" aria-label="安卓版" data-client="android">
         <div class="get">
           <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
-          <p class="facts">版本 1.3.0，约 203 千字节，安卓 8.0 及以上。要先和电脑配对</p>
+          <p class="facts">版本 1.3.0，约 {{ANDROID_KB}} 千字节，安卓 8.0 及以上。要先和电脑配对</p>
         </div>
 {{PHONE_STORIES}}
         <div class="closing wrap">
@@ -354,7 +354,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
   </div>
 </footer>
 
-<div class="toast" role="status"></div>
+<!--proto--><div class="toast" role="status"></div><!--/proto-->
 
 <script>
 (function () {
@@ -583,6 +583,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
     }
   })
 
+  /*proto*/
   var toast = document.querySelector(".toast")
   var timer
   document.querySelectorAll("[data-download]").forEach(function (button) {
@@ -593,6 +594,24 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
       timer = setTimeout(function () { delete toast.dataset.open }, 4000)
     })
   })
+  /*/proto*/
+
+  /*site*/
+  fetch("/latest.yml", { cache: "no-store" })
+    .then(function (response) {
+      if (!response.ok) throw new Error(String(response.status))
+      return response.text()
+    })
+    .then(function (text) {
+      var path = text.match(/^path: (.+)$/m)
+      var size = text.match(/^\s*size: (\d+)/m)
+      var version = text.match(/^version: (.+)$/m)
+      if (!path || !size || !version) return
+      document.querySelectorAll("[data-desktop-link]").forEach(function (link) { link.href = "/download/" + path[1].trim() })
+      document.querySelector("[data-desktop-facts]").textContent = "版本 " + version[1].trim() + "，约 " + Math.round(Number(size[1]) / 1048576) + " 兆，Windows 64 位"
+    })
+    .catch(function () {})
+  /*/site*/
 
   show(true)
 })()
