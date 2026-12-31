@@ -3,45 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>下载 · 黑豆</title>
-<meta name="description" content="黑豆（BlackBean）是一个人工智能编程助手应用，基于 OpenCode 定制。下载电脑版和安卓版。">
+<title>Agent · BlackBean</title>
+<meta name="description" content="BlackBean 是一个人工智能编程助手应用，基于 OpenCode 定制。下载电脑版和安卓版。">
 <link rel="icon" type="image/png" href="{{ICON_SMALL}}">
-<script>
-  // Runs before first paint so the page never flashes the wrong theme.
-  (function () {
-    var saved = null
-    try { saved = localStorage.getItem("blackbean-site-theme") } catch (error) {}
-    var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches
-    document.documentElement.dataset.theme = dark ? "dark" : "light"
-  })()
-</script>
 <style>
 /* Colours and radii are the app's own: settings/appearance/desktop-colors.ts, shell/conversations.css, settings/desktop.css. */
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --deep: #f1f2f4;
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --deep: #ebebe7;
+  --band: #eeefea;
   --text: #202123;
-  --muted: #686a70;
-  --line: #e5e5e7;
-  --hover: rgba(23, 24, 32, 0.04);
+  --muted: #62646a;
+  --line: #e2e2de;
+  --hover: rgba(23, 24, 32, 0.05);
   --accent: #3b3b3b;
   --accent-ink: #ffffff;
-  --accent-hover: #353535;
+  --accent-hover: #2b2b2b;
+  --glow-a: rgba(95, 191, 138, 0.24);
+  --glow-b: rgba(108, 134, 214, 0.18);
+  --chat: linear-gradient(150deg, #dde8df, #dfe4e7);
+  --model: linear-gradient(150deg, #dbe2f0, #e4e1ee);
+  --extension: linear-gradient(150deg, #efe6d8, #e9e3df);
   --content: 1080px;
   --header: 64px;
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #15140f;
-  --deep: #23211b;
-  --text: #fafafa;
-  --muted: #aeaeae;
-  --line: #31302b;
-  --hover: rgba(255, 255, 255, 0.06);
-  --accent: #5fbf8a;
-  --accent-ink: #000000;
-  --accent-hover: #56ac7c;
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #15140f;
+    --surface: #1f1e18;
+    --deep: #23211b;
+    --band: #1a1913;
+    --text: #fafafa;
+    --muted: #b0b0aa;
+    --line: #31302b;
+    --hover: rgba(255, 255, 255, 0.07);
+    --accent: #5fbf8a;
+    --accent-ink: #000000;
+    --accent-hover: #56ac7c;
+    --glow-a: rgba(95, 191, 138, 0.17);
+    --glow-b: rgba(108, 134, 214, 0.14);
+    --chat: linear-gradient(150deg, #1f2b22, #1e2425);
+    --model: linear-gradient(150deg, #1e2331, #252230);
+    --extension: linear-gradient(150deg, #2c2619, #27221e);
+  }
+  .stage video { filter: brightness(0.9); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -69,20 +77,33 @@ h1:focus, h2:focus { outline: none; }
 .wrap { width: 100%; max-width: calc(var(--content) + 48px); margin-inline: auto; padding-inline: 24px; }
 
 /* Header */
-.header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
-.header .wrap { display: flex; align-items: center; gap: 28px; min-height: var(--header); }
-.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; text-decoration: none; }
+.header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--header); }
+.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .brand img { width: 30px; height: 30px; border-radius: 8px; }
-.nav { display: flex; gap: 4px; min-width: 0; }
+.nav { display: flex; gap: 4px; }
 .nav a {
   display: flex; align-items: center; flex: none; min-height: 44px; padding-inline: 14px;
   border-radius: 10px; color: var(--muted); font-size: 15px; text-decoration: none; white-space: nowrap;
 }
 .nav a:hover { background: var(--hover); color: var(--text); }
+.product { position: relative; }
+.product > button { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 14px; border-radius: 10px; color: var(--muted); font-size: 15px; white-space: nowrap; }
+.product > button:hover, .product > button[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.product > button[data-current] { color: var(--text); font-weight: 600; }
+.product > button svg { transition: transform 160ms ease-out; }
+.product > button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.product ul {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: 280px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.35);
+}
+.product ul a { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 60px; padding-block: 8px; white-space: normal; }
+.product ul b { color: var(--text); font-size: 15px; line-height: 1.5; }
+.product ul span { font-size: 13px; line-height: 1.5; }
+.product ul ul { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: auto; margin-top: 4px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.product ul ul a { flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); color: var(--text); font-size: 14px; }
+.product ul ul a[aria-current] { background: var(--deep); border-color: transparent; font-weight: 600; }
 .nav a[aria-current="page"] { background: var(--deep); color: var(--text); font-weight: 600; }
-.theme { display: grid; place-items: center; width: 44px; height: 44px; margin-inline-start: auto; border-radius: 10px; color: var(--muted); }
-.theme:hover { background: var(--hover); color: var(--text); }
-:root[data-theme="light"] .theme .sun, :root[data-theme="dark"] .theme .moon { display: none; }
 
 main { flex: 1; }
 .page { padding-block: 56px 88px; }
@@ -98,83 +119,71 @@ main { flex: 1; }
 .more:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Download */
-.lockup { display: flex; align-items: center; gap: 18px; }
-.lockup img { width: 76px; height: 76px; border-radius: 18px; }
-.lockup h1 { font-size: 40px; line-height: 1.2; font-weight: 650; letter-spacing: -0.025em; }
-.lockup span { display: block; margin-top: 2px; font-size: 16px; line-height: 1.4; font-weight: 500; letter-spacing: 0.035em; }
-.intro { margin-top: 26px; max-width: 33em; font-size: 18px; }
-.switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 340px; max-width: 100%; margin-top: 40px; padding: 4px; border-radius: 15px; background: var(--deep); }
-.switch button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px; color: var(--muted); font-size: 15px; font-weight: 600; transition: color 200ms ease-out; }
-.switch button[aria-selected="true"], .switch button:hover { color: var(--text); }
-.switch::before {
-  content: ""; position: absolute; inset-block: 4px; inset-inline-start: 4px; width: calc(50% - 4px); border-radius: 12px;
-  background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+.home { padding: 0; }
+/* The wash of colour behind the first screen; it runs under the header. */
+.hero {
+  margin-top: calc(-1 * var(--header)); padding-top: calc(var(--header) + 64px);
+  background:
+    radial-gradient(52% 70% at 24% 8%, var(--glow-a), transparent 72%),
+    radial-gradient(48% 66% at 78% 14%, var(--glow-b), transparent 72%);
 }
-.switch[data-client="android"]::before { transform: translateX(100%); }
-/* Both panels share one cell, so switching never moves what sits below them. */
-.panels { display: grid; margin-top: 40px; }
-.panel { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 32px; min-width: 0; }
-.panel:not([data-active]) { visibility: hidden; opacity: 0; transition: opacity 140ms ease-out, visibility 0s 140ms; }
-.panel h2 { font-size: 24px; line-height: 1.4; font-weight: 630; letter-spacing: -0.015em; }
-.panel h2 + p { margin-top: 8px; max-width: 36em; }
-.about { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; align-items: start; }
-.about .button { width: 100%; }
-.facts { margin-top: 10px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.hero .wrap { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero img { width: 84px; height: 84px; border-radius: 21px; box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.5); }
+.hero h1 { margin-top: 20px; font-size: 48px; line-height: 1.2; font-weight: 720; letter-spacing: -0.025em; }
+.intro { margin-top: 16px; font-size: 19px; line-height: 1.8; text-wrap: balance; max-width: 30em; }
+.panel:not([data-active]) { display: none; }
+.get { display: flex; flex-direction: column; align-items: center; padding-block: 32px 88px; padding-inline: 20px; text-align: center; }
+.get .button, .closing .button { min-width: 300px; min-height: 52px; border-radius: 15px; font-size: 16px; }
+.facts { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .after { margin-top: 16px; }
-.demo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; }
-.features { display: grid; gap: 2px; }
-.features button { min-height: 44px; padding-inline: 14px; border-radius: 10px; color: var(--muted); font-size: 15px; text-align: start; transition: background-color 160ms ease-out, color 160ms ease-out; }
-.features button:hover { background: var(--hover); color: var(--text); }
-.features button[aria-pressed="true"] { background: var(--deep); color: var(--text); font-weight: 600; }
-.shot video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 26px; background: #fff; }
-.shot figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 16px; margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
-.controls { display: inline-flex; gap: 4px; }
-.controls button { min-width: 56px; min-height: 44px; border-radius: 10px; color: var(--text); font-size: 14px; font-weight: 550; transition: background-color 160ms ease-out; }
-.controls button:hover { background: var(--hover); }
-:root[data-theme="dark"] .shot video { filter: brightness(0.9); }
-.shot.desktop video { border-radius: 12px; }
-.shot.desktop video:fullscreen { border: 0; border-radius: 0; background: #000; filter: none; }
-.shot.phone { width: 270px; justify-self: center; }
+
+/* One part per subject, each on its own ground; inside, one demo after another. */
+.part { padding-block: 96px; scroll-margin-top: var(--header); }
+.part:nth-of-type(odd) { background: var(--band); }
+.part h2 { font-size: 40px; line-height: 1.3; font-weight: 720; letter-spacing: -0.025em; text-align: center; }
+.part h2 + p { max-width: 32em; margin: 12px auto 0; color: var(--muted); font-size: 18px; text-align: center; text-wrap: balance; }
+.stories { margin-top: 64px; display: grid; gap: 96px; }
+.story { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.story h3 { font-size: 24px; line-height: 1.4; font-weight: 660; letter-spacing: -0.015em; text-wrap: balance; }
+.story h3 + p { max-width: 34em; margin-top: 6px; color: var(--muted); text-wrap: balance; }
+.stage { display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 24px; padding: 36px 36px 12px; border-radius: 28px; }
+.chat .stage { background: var(--chat); }
+.model .stage { background: var(--model); }
+.extension .stage { background: var(--extension); }
+.stage video { display: block; height: auto; cursor: pointer; background: #fff; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.5), 0 2px 10px rgba(0, 0, 0, 0.08); }
+.stage.desktop video { width: 100%; border-radius: 12px; }
+.stage.phone { max-width: 560px; }
+.stage.phone video { width: 300px; max-width: 100%; border: 8px solid #1c1c1e; border-radius: 40px; }
+.stage video:fullscreen { border: 0; border-radius: 0; background: #000; box-shadow: none; }
+.controls { display: flex; gap: 4px; margin-top: 8px; }
+.controls button { min-width: 64px; min-height: 44px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 550; transition: background-color 160ms ease-out, color 160ms ease-out; }
+.controls button:hover { background: var(--hover); color: var(--text); }
+.split { background: var(--band); }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: calc(var(--content) + 48px); margin-inline: auto; }
+.columns > .part { background: none; }
+.columns > .part + .part { border-inline-start: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
+.closing { display: flex; flex-direction: column; align-items: center; padding-block: 104px; text-align: center; }
+.closing h2 { font-size: 30px; line-height: 1.4; font-weight: 680; letter-spacing: -0.015em; }
+.closing .button { margin-top: 24px; }
 
 /* Motion: content rises into place once, and a switched panel arrives from the side of its tab. */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes arrive { from { opacity: 0; transform: translateX(var(--from, 0)); } }
-.page:not([hidden]) > * { animation: rise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.page:not([hidden]) > :nth-child(2) { animation-delay: 60ms; }
-.page:not([hidden]) > :nth-child(3) { animation-delay: 120ms; }
-.page:not([hidden]) > :nth-child(4) { animation-delay: 180ms; }
-.page:not([hidden]) > :nth-child(n + 5) { animation-delay: 240ms; }
-.panel[data-active] > * { animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.panel[data-active] > .demo { animation-delay: 80ms; animation-duration: 520ms; }
+.page:not([hidden]):not(.home) > *, .home:not([hidden]) .hero .wrap > * { animation: rise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.page:not([hidden]):not(.home) > :nth-child(2), .home:not([hidden]) .hero .wrap > :nth-child(2) { animation-delay: 60ms; }
+.page:not([hidden]):not(.home) > :nth-child(3), .home:not([hidden]) .hero .wrap > :nth-child(3) { animation-delay: 120ms; }
+.page:not([hidden]):not(.home) > :nth-child(n + 4), .home:not([hidden]) .hero .wrap > :nth-child(n + 4) { animation-delay: 180ms; }
+.panel[data-active] { animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.story.waiting { opacity: 0; transform: translateY(24px); }
+.story { transition: opacity 600ms ease-out, transform 600ms cubic-bezier(0.22, 1, 0.36, 1); }
 .panels[data-moved="android"] { --from: 28px; }
 .panels[data-moved="windows"] { --from: -28px; }
 .button { transition: background-color 160ms ease-out, transform 160ms ease-out; }
 .button:hover { transform: translateY(-1px); }
 .button:active { transform: scale(0.98); }
-.nav a, .theme, .toc a { transition: background-color 160ms ease-out, color 160ms ease-out; }
+.nav a { transition: background-color 160ms ease-out, color 160ms ease-out; }
 .more svg { transition: transform 160ms ease-out; }
 .more:hover svg { transform: translateX(3px); }
-
-/* Install */
-.guide { display: grid; grid-template-columns: 200px minmax(0, 680px); gap: 72px; margin-top: 48px; }
-.toc ul { position: sticky; top: calc(var(--header) + 24px); }
-.toc a { display: flex; align-items: center; min-height: 44px; padding-inline: 12px; margin-inline-start: -12px; border-radius: 10px; color: var(--muted); font-size: 15px; line-height: 1.4; text-decoration: none; }
-.toc a:hover { background: var(--hover); color: var(--text); }
-.guide section { scroll-margin-top: calc(var(--header) + 24px); }
-.guide section + section { margin-top: 48px; padding-top: 48px; border-top: 1px solid var(--line); }
-.guide h2 { font-size: 22px; line-height: 1.4; font-weight: 630; letter-spacing: -0.015em; }
-.guide h2 + p { margin-top: 6px; color: var(--muted); }
-.steps { margin-top: 20px; counter-reset: step; display: grid; gap: 18px; }
-.steps li { counter-increment: step; position: relative; padding-inline-start: 44px; }
-.steps li::before {
-  content: counter(step); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center;
-  width: 28px; height: 28px; border-radius: 50%; background: var(--deep); font-size: 14px; line-height: 1; font-weight: 600;
-}
-.steps p { color: var(--muted); font-size: 15px; }
-.path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-block: 8px 4px; }
-.path b { padding: 3px 12px; border-radius: 10px; background: var(--deep); font-size: 15px; font-weight: 550; }
-.path span { display: inline-flex; align-items: center; gap: 8px; }
-.path svg { color: var(--muted); }
 
 /* Changelog */
 .releases { margin-top: 40px; border-top: 1px solid var(--line); }
@@ -202,33 +211,34 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 900px) {
-  /* One column: the panels no longer share a height, so the hidden one leaves the layout. */
-  .panel:not([data-active]) { display: none; }
-  .about, .demo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .about .get { max-width: 420px; }
-  /* The list turns into a row of choices above the demo. */
-  .features { display: flex; flex-wrap: wrap; gap: 8px; }
-  .features button { border: 1px solid var(--line); }
-  .guide { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 24px; }
-  .toc ul { position: static; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .columns > .part + .part { border-inline-start: 0; border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
   .releases > li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 28px; }
 }
 @media (max-width: 640px) {
-  :root { --header: 105px; }
   .wrap { padding-inline: 20px; }
-  .header .wrap { flex-wrap: wrap; gap: 0; padding-block: 6px; }
-  /* The nav gets its own row that scrolls sideways once more sections are added. */
-  .nav { order: 3; width: calc(100% + 24px); margin-inline: -12px; overflow-x: auto; scrollbar-width: none; }
-  .nav a { padding-inline: 12px; }
-  .theme { margin-inline-end: -10px; }
+  .product { position: static; }
+  .product ul { inset-inline: 20px; top: calc(100% - 4px); width: auto; }
+  .nav a { padding-inline: 10px; }
   .page { padding-block: 32px 64px; }
+  .home { padding: 0; }
   .title { font-size: 28px; }
-  .lockup img { width: 64px; height: 64px; border-radius: 15px; }
-  .lockup h1 { font-size: 34px; }
-  .intro { margin-top: 20px; font-size: 17px; }
-  .switch { width: 100%; margin-top: 28px; }
-  .panels { margin-top: 28px; }
-  .panel h2 { font-size: 22px; }
+  .hero { padding-top: calc(var(--header) + 40px); }
+  .hero img { width: 72px; height: 72px; border-radius: 18px; }
+  .hero h1 { font-size: 34px; }
+  .intro { margin-top: 12px; font-size: 17px; }
+  .get { padding-bottom: 56px; }
+  .get .button, .closing .button { width: 100%; min-width: 0; }
+  .part { padding-block: 56px; }
+  .part h2 { font-size: 28px; }
+  .part h2 + p { font-size: 16px; }
+  .stories { margin-top: 40px; gap: 64px; }
+  .story h3 { font-size: 20px; }
+  .story h3 + p { font-size: 15px; }
+  .stage { margin-top: 16px; border-radius: 20px; }
+  .stage.desktop { padding: 10px 10px 4px; }
+  .stage.phone { padding: 24px 24px 4px; }
+  .closing { padding-block: 72px; }
   .footer .wrap { flex-direction: column; align-items: flex-start; }
 }
 </style>
@@ -238,137 +248,66 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
   <defs>
     <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M12 17v3.5M8 20.5h8"/></symbol>
     <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.500 4.500 4.500L6 12.500"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3.500 6 4.500 4.500L12.500 6"/></symbol>
     <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11 11 5M6 5h5v5"/></symbol>
   </defs>
 </svg>
 
 <header class="header">
   <div class="wrap">
-    <a class="brand" href="#/"><img src="{{ICON}}" alt="">黑豆</a>
+    <a class="brand" href="#/"><img src="{{ICON}}" alt="">BlackBean</a>
     <nav class="nav" aria-label="主导航">
-      <a href="#/">下载</a>
-      <a href="#/install">安装与配对</a>
+      <div class="product">
+        <button type="button" aria-expanded="false" aria-controls="products">产品<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <ul id="products" hidden>
+          <li>
+            <a href="#/agent"><b>Agent</b><span>电脑和手机上的人工智能编程助手</span></a>
+            <ul aria-label="Agent 的客户端">
+              <li><a href="#/windows" data-client="windows"><svg width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg>电脑版</a></li>
+              <li><a href="#/android" data-client="android"><svg width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>安卓版</a></li>
+            </ul>
+          </li>
+        </ul>
+      </div>
       <a href="#/changelog">更新日志</a>
     </nav>
-    <button class="theme" type="button">
-      <svg class="moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/></svg>
-      <svg class="sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg>
-    </button>
   </div>
 </header>
 
 <main>
-  <div class="page wrap" data-page="" data-title="下载">
-    <div class="lockup">
-      <img src="{{ICON}}" alt="">
-      <h1 tabindex="-1">黑豆<span lang="en">BlackBean</span></h1>
-    </div>
-    <p class="intro">一个人工智能编程助手应用，基于 OpenCode 定制。对话和代码都在你的电脑上，手机和电脑配对后也能用。</p>
-    <div class="switch" role="tablist" aria-label="选择客户端" data-client="windows">
-      <button type="button" role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="true" data-client="windows"><svg width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg>Windows</button>
-      <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="false" data-client="android" tabindex="-1"><svg width="20" height="20" aria-hidden="true"><use href="#i-phone"/></svg>安卓</button>
+  <div class="page home" data-page="agent" data-title="Agent">
+    <div class="hero">
+      <div class="wrap">
+        <img src="{{ICON}}" alt="">
+        <h1 tabindex="-1" lang="en">BlackBean</h1>
+        <p class="intro">跑在你自己电脑上的人工智能编程助手，手机也能接着用。基于 OpenCode 定制。</p>
+      </div>
     </div>
     <div class="panels">
-      <section class="panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" data-client="windows" data-active>
-        <div class="about">
-          <div>
-            <h2>电脑版</h2>
-            <p>在自己的 Windows 电脑上，让人工智能帮你处理项目里的代码。点下面的功能看实际操作，画面里的对话是示例内容。</p>
-          </div>
-          <div class="get">
-            <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
-            <p class="facts">版本 1.3.0，约 323 兆，Windows 64 位</p>
-            <a class="more" href="#/install/windows">安装步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-          </div>
+      <section class="panel" id="panel-windows" aria-label="电脑版" data-client="windows" data-active>
+        <div class="get">
+          <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
+          <p class="facts">版本 1.3.0，约 323 兆，Windows 64 位</p>
         </div>
-        <div class="demo">
-          <div class="features" role="group" aria-label="电脑版功能演示">
-{{DESKTOP_FEATURES}}
-          </div>
-          <figure class="shot desktop">
-            <video muted loop playsinline width="1320" height="914"></video>
-            <figcaption>
-              <span data-caption></span>
-              <span class="controls"><button type="button" data-play>暂停</button><button type="button" data-full>全屏</button></span>
-            </figcaption>
-          </figure>
+{{DESKTOP_STORIES}}
+        <div class="closing wrap">
+          <h2>看完了，装一个试试</h2>
+          <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
+          <p class="facts">演示里的对话是示例内容。</p>
         </div>
       </section>
-      <section class="panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android" data-client="android">
-        <div class="about">
-          <div>
-            <h2>安卓版</h2>
-            <p>在手机上接着用电脑上的黑豆。要先和电脑配对，对话和代码都在电脑上。点下面的功能看实际操作，画面里的对话是示例内容。</p>
-          </div>
-          <div class="get">
-            <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
-            <p class="facts">版本 1.3.0，约 333 千字节，安卓 8.0 及以上</p>
-            <a class="more" href="#/install/android">安装和配对步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
-          </div>
+      <section class="panel" id="panel-android" aria-label="安卓版" data-client="android">
+        <div class="get">
+          <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
+          <p class="facts">版本 1.3.0，约 333 千字节，安卓 8.0 及以上。要先和电脑配对</p>
         </div>
-        <div class="demo">
-          <div class="features" role="group" aria-label="安卓版功能演示">
-{{PHONE_FEATURES}}
-          </div>
-          <figure class="shot phone">
-            <video muted loop playsinline width="540" height="1168"></video>
-            <figcaption>
-              <span data-caption></span>
-              <span class="controls"><button type="button" data-play>暂停</button></span>
-            </figcaption>
-          </figure>
+{{PHONE_STORIES}}
+        <div class="closing wrap">
+          <h2>看完了，装一个试试</h2>
+          <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
+          <p class="facts">演示里的对话是示例内容。</p>
         </div>
       </section>
-    </div>
-  </div>
-
-  <div class="page wrap" data-page="install" data-title="安装与配对">
-    <h1 class="title" tabindex="-1">安装与配对</h1>
-    <p class="lead">先装电脑版。要在安卓手机上用，再把手机和电脑配对。</p>
-    <div class="guide">
-      <nav class="toc" aria-label="本页内容">
-        <ul>
-          <li><a href="#/install/windows">安装电脑版</a></li>
-          <li><a href="#/install/android">安装安卓版</a></li>
-          <li><a href="#/install/pair">手机和电脑配对</a></li>
-        </ul>
-      </nav>
-      <div>
-        <section id="windows">
-          <h2 tabindex="-1">安装电脑版</h2>
-          <p>需要 Windows 64 位系统。</p>
-          <ol class="steps">
-            <li>在<a href="#/windows">下载页</a>点“下载电脑版”。安装包约 323 兆。</li>
-            <li>双击下载好的安装包，等它装完。
-              <p>安装包没有数字签名，系统可能会拦一下。如果弹出“Windows 已保护你的电脑”，确认安装包是从本站下载的，点“更多信息”，再点“仍要运行”。</p>
-            </li>
-            <li>打开黑豆。只在电脑上用的话，到这里就装好了。</li>
-          </ol>
-        </section>
-        <section id="android">
-          <h2 tabindex="-1">安装安卓版</h2>
-          <p>需要安卓 8.0 及以上。</p>
-          <ol class="steps">
-            <li>用手机打开<a href="#/android">下载页</a>，点“下载安卓版”。</li>
-            <li>打开下载好的安装包。手机如果提示“未知来源”，点允许，再继续安装。</li>
-            <li>装好后先和电脑配对，才能开始用。步骤见下一节。</li>
-          </ol>
-        </section>
-        <section id="pair">
-          <h2 tabindex="-1">手机和电脑配对</h2>
-          <p>配对时，电脑上的黑豆要开着。</p>
-          <ol class="steps">
-            <li>
-              在电脑上的黑豆里，从侧边栏底部的“更多”开始，依次点：
-              <div class="path"><b>更多</b><span><svg width="14" height="14" aria-hidden="true"><use href="#i-chevron"/></svg><b>连接手机</b></span><span><svg width="14" height="14" aria-hidden="true"><use href="#i-chevron"/></svg><b>允许手机访问</b></span></div>
-              <p>电脑上会显示配对二维码。</p>
-            </li>
-            <li>打开手机上的黑豆，点“扫描二维码”，用<strong>应用里的扫码框</strong>扫这个二维码。不要用系统相机扫。</li>
-            <li>回到电脑上，同意这次配对。</li>
-          </ol>
-        </section>
-      </div>
     </div>
   </div>
 
@@ -384,7 +323,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 
 <footer class="footer">
   <div class="wrap">
-    <p>黑豆（BlackBean）基于 OpenCode 定制，与 OpenCode 官方没有任何关系。原项目 OpenCode 采用 MIT 协议。</p>
+    <p>BlackBean 基于 OpenCode 定制，与 OpenCode 官方没有任何关系。原项目 OpenCode 采用 MIT 协议。</p>
     <a href="https://github.com/jeffrey0328/blackbean-dev" target="_blank" rel="noopener">代码仓库<svg width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg></a>
   </div>
 </footer>
@@ -393,7 +332,6 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 
 <script>
 (function () {
-  var root = document.documentElement
   var pages = Array.from(document.querySelectorAll("[data-page]"))
   var links = Array.from(document.querySelectorAll(".nav a"))
   var positions = {}
@@ -401,106 +339,104 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
   var clicked = false
   history.scrollRestoration = "manual"
 
-  var switcher = document.querySelector(".switch")
   var panels = document.querySelector(".panels")
-  var tabs = Array.from(switcher.querySelectorAll("[role=tab]"))
+  var choices = Array.from(document.querySelectorAll(".nav a[data-client]"))
   function select(client) {
-    switcher.dataset.client = client
-    tabs.forEach(function (tab) {
-      var chosen = tab.dataset.client === client
-      tab.setAttribute("aria-selected", String(chosen))
-      tab.tabIndex = chosen ? 0 : -1
-    })
+    panels.dataset.client = client
     Array.from(panels.children).forEach(function (panel) { panel.toggleAttribute("data-active", panel.dataset.client === client) })
   }
 
-  // Only the demo on screen plays, from its start each time it comes into view. With reduced motion none starts by
-  // itself; the poster stays until the reader presses play.
+  // A demo plays while it is on screen, from its start each time it comes into view, and loads shortly before. With
+  // reduced motion none starts by itself; the poster stays until the reader presses play.
   var still = matchMedia("(prefers-reduced-motion: reduce)").matches
-  var demos = Array.from(document.querySelectorAll(".demo")).map(function (block) {
-    var figure = block.querySelector(".shot")
-    var demo = { video: figure.querySelector("video"), button: figure.querySelector("[data-play]"), stopped: still, shown: false }
-    var caption = figure.querySelector("[data-caption]")
-    var features = Array.from(block.querySelectorAll(".features button"))
-    function pick(feature) {
-      features.forEach(function (item) { item.setAttribute("aria-pressed", String(item === feature)) })
-      demo.video.poster = feature.dataset.poster
-      demo.video.src = feature.dataset.video
-      demo.video.setAttribute("aria-label", feature.textContent + "演示：" + feature.dataset.caption)
-      caption.textContent = feature.dataset.caption
-    }
-    pick(features[0])
-    features.forEach(function (feature) {
-      feature.addEventListener("click", function () {
-        pick(feature)
-        if (!still) demo.video.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 280, easing: "ease-out" })
-        // Picking a feature is asking to see it, whatever was paused before.
-        demo.stopped = false
-        demo.video.play().catch(label)
-      })
+  var demos = new Map()
+  var near = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return
+      near.unobserve(entry.target)
+      entry.target.src = entry.target.dataset.src
     })
-    function label() { demo.button.textContent = demo.video.paused ? "播放" : "暂停" }
-    demo.video.addEventListener("play", label)
-    demo.video.addEventListener("pause", label)
-    demo.button.addEventListener("click", function () {
-      demo.stopped = !demo.video.paused
-      if (demo.stopped) demo.video.pause()
-      else demo.video.play().catch(label)
-    })
-    var full = figure.querySelector("[data-full]")
-    if (full) full.addEventListener("click", function () { demo.video.requestFullscreen() })
-    label()
-    return demo
-  })
-  function play() {
-    demos.forEach(function (demo) {
-      var shown = !demo.video.closest("[data-page]").hidden && demo.video.closest(".panel").hasAttribute("data-active")
-      if (shown === demo.shown) return
-      demo.shown = shown
-      if (!shown) return demo.video.pause()
+  }, { rootMargin: "600px 0px" })
+  var seen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var demo = demos.get(entry.target)
+      if (!entry.isIntersecting) return demo.video.pause()
+      if (entry.intersectionRatio < 0.5) return
+      if (!demo.video.src) demo.video.src = demo.video.dataset.src
       demo.video.currentTime = 0
       if (!demo.stopped) demo.video.play().catch(function () {})
     })
-  }
-  // The address keeps the choice, so a shared link or the back button opens the same client.
-  function choose(client) {
-    if (client === switcher.dataset.client) return
-    panels.dataset.moved = client
-    select(client)
-    play()
-    history.replaceState(history.state, "", "#/" + client)
-    current = location.hash
-  }
-  tabs.forEach(function (tab, index) {
-    tab.addEventListener("click", function () { choose(tab.dataset.client) })
-    tab.addEventListener("keydown", function (event) {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
-      event.preventDefault()
-      var next = tabs[(index + 1) % tabs.length]
-      next.focus()
-      choose(next.dataset.client)
+  }, { threshold: [0, 0.5] })
+  document.querySelectorAll(".stage").forEach(function (stage) {
+    var demo = { video: stage.querySelector("video"), button: stage.querySelector("[data-play]"), stopped: still }
+    function label() { demo.button.textContent = demo.video.paused ? "播放" : "暂停" }
+    function toggle() {
+      demo.stopped = !demo.video.paused
+      if (demo.stopped) return demo.video.pause()
+      if (!demo.video.src) demo.video.src = demo.video.dataset.src
+      demo.video.play().catch(label)
+    }
+    demo.video.addEventListener("play", label)
+    demo.video.addEventListener("pause", label)
+    demo.video.addEventListener("click", toggle)
+    demo.button.addEventListener("click", toggle)
+    var full = stage.querySelector("[data-full]")
+    if (full) full.addEventListener("click", function () {
+      if (!demo.video.src) demo.video.src = demo.video.dataset.src
+      if (demo.video.requestFullscreen) return demo.video.requestFullscreen()
+      demo.video.webkitEnterFullscreen()
     })
+    label()
+    demos.set(demo.video, demo)
+    near.observe(demo.video)
+    seen.observe(demo.video)
   })
+
+  // Each story rises into place the first time it is reached. Hidden only by script, so nothing is lost without it.
+  if (!still) {
+    var reveal = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return
+        entry.target.classList.remove("waiting")
+        reveal.unobserve(entry.target)
+      })
+    }, { threshold: 0.1 })
+    document.querySelectorAll(".story").forEach(function (story) {
+      story.classList.add("waiting")
+      reveal.observe(story)
+    })
+  }
+
   // An Android visitor most likely wants the Android build.
-  if (/Android/i.test(navigator.userAgent)) select("android")
+  select(/Android/i.test(navigator.userAgent) ? "android" : "windows")
 
   function show(initial) {
     var parts = location.hash.replace(/^#\/?/, "").split("/")
     var page = pages.find(function (item) { return item.dataset.page === parts[0] }) || pages[0]
     pages.forEach(function (item) { item.hidden = item !== page })
-    links.forEach(function (link) {
+    links.filter(function (link) { return !link.dataset.client }).forEach(function (link) {
       if (link.getAttribute("href") === "#/" + page.dataset.page) link.setAttribute("aria-current", "page")
       else link.removeAttribute("aria-current")
     })
-    document.title = page.dataset.title + " · 黑豆"
+    opener.toggleAttribute("data-current", page === pages[0])
+    document.title = page.dataset.title + " · BlackBean"
+    delete panels.dataset.moved
+    if (page === pages[0]) {
+      // The address always names the client on screen, so back, forward and a shared link open the same one.
+      var client = choices.some(function (choice) { return choice.dataset.client === parts[0] }) ? parts[0] : panels.dataset.client
+      if (!initial && client !== panels.dataset.client) panels.dataset.moved = client
+      select(client)
+      if (parts[0] !== client) history.replaceState(history.state, "", "#/" + client)
+    }
+    choices.forEach(function (choice) {
+      if (page === pages[0] && choice.dataset.client === panels.dataset.client) choice.setAttribute("aria-current", "true")
+      else choice.removeAttribute("aria-current")
+    })
     current = location.hash
-    if (tabs.some(function (tab) { return tab.dataset.client === parts[0] })) select(parts[0])
-    play()
 
     // Back and forward return to where the reader was; a link starts at its target.
     if (!initial && !clicked) return scrollTo(0, positions[current] || 0)
     clicked = false
-    delete panels.dataset.moved
     var section = parts[1] && page.querySelector("#" + CSS.escape(parts[1]))
     if (section) section.scrollIntoView()
     else scrollTo(0, 0)
@@ -520,32 +456,19 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
     clicked = true
   })
 
-  var media = matchMedia("(prefers-color-scheme: dark)")
-  var toggle = document.querySelector(".theme")
-  function store(value) {
-    try {
-      if (value) localStorage.setItem("blackbean-site-theme", value)
-      else localStorage.removeItem("blackbean-site-theme")
-    } catch (error) {}
+  var menu = document.querySelector("#products")
+  var opener = document.querySelector("[aria-controls=products]")
+  function open(shown) {
+    menu.hidden = !shown
+    opener.setAttribute("aria-expanded", String(shown))
   }
-  function apply(theme) {
-    root.dataset.theme = theme
-    var label = theme === "dark" ? "切换到浅色" : "切换到深色"
-    toggle.setAttribute("aria-label", label)
-    toggle.title = label
-  }
-  function system() { return media.matches ? "dark" : "light" }
-  // Choosing the system's own theme drops the override, so the page follows the system again.
-  toggle.addEventListener("click", function () {
-    var next = root.dataset.theme === "dark" ? "light" : "dark"
-    store(next === system() ? null : next)
-    apply(next)
+  opener.addEventListener("click", function () { open(menu.hidden) })
+  document.addEventListener("click", function (event) { if (!opener.contains(event.target)) open(false) })
+  addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || menu.hidden) return
+    open(false)
+    opener.focus()
   })
-  media.addEventListener("change", function () {
-    store(null)
-    apply(system())
-  })
-  apply(root.dataset.theme)
 
   var toast = document.querySelector(".toast")
   var timer

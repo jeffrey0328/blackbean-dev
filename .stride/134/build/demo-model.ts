@@ -90,6 +90,15 @@ export function serveModel(port: number, paths: { project: string; config: strin
       ],
       reply: "装好了，不用重启。右侧工作区的“+”里现在多了“工单”。",
     },
+    {
+      when: "加一个下载按钮",
+      title: "首页加下载按钮",
+      calls: [
+        ["read", { path: page }],
+        ["edit", { path: page, oldString: "</p>", newString: '</p>\n  <a class="button" href="#download">下载</a>' }],
+      ],
+      reply: "加好了。首页介绍文字下面多了一个“下载”按钮，改动可以在右侧查看。",
+    },
     { when: "先做这一条", title: "首页改版建议", reply: "好的，先做这一条：把下载按钮移到第一屏，介绍文字放在它上面。" },
     {
       when: "首页可以怎么改",
@@ -120,8 +129,13 @@ export function serveModel(port: number, paths: { project: string; config: strin
     port,
     hostname: "127.0.0.1",
     async fetch(request) {
-      if (request.url.endsWith("/models"))
-        return Response.json({ object: "list", data: ["sample-fast", "sample-pro", "sample-code"].map((id) => ({ id, object: "model" })) })
+      if (request.url.endsWith("/models")) {
+        // A second endpoint lists well-known model names, so the app can fill their limits from its catalog.
+        const ids = request.url.includes("/relay/")
+          ? ["claude-sonnet-4-5", "gpt-5", "gemini-2.5-pro"]
+          : ["sample-fast", "sample-pro", "sample-code"]
+        return Response.json({ object: "list", data: ids.map((id) => ({ id, object: "model" })) })
+      }
       if (!request.url.endsWith("/chat/completions")) return new Response("{}", { status: 404 })
       const body: { messages: Message[]; tools?: unknown[] } = await request.json()
       // The app adds its own notices in the user's role, for example after a config change; they are not the request.

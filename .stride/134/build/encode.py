@@ -13,13 +13,13 @@ for stale in media.glob("*"):
 
 # Seconds kept from each take; a second range drops a stretch in between, such as a page that sat loading.
 desktop = {
-    "devices": [(0.8, 13.0)],
+    "conversation": [(0.8, 40.0)],
+    "switch": [(0.8, 40.0)],
     "secret": [(0.8, 12.4)],
     "cards": [(0.8, 13.9)],
     "subagent": [(0.8, 15.8)],
     "quote": [(0.8, 11.3)],
-    "automation": [(0.8, 9.0), (13.2, 18.6)],
-    "provider": [(0.8, 21.0)],
+    "provider": [(0.8, 60.0)],
     "extension": [(0.8, 13.9)],
     "mention": [(0.8, 9.3)],
     "card": [(0.8, 7.7)],

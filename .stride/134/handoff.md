@@ -12,14 +12,23 @@
 - 网址 `blackbean.jeffrey-hub-private.com`，以后黑豆相关内容都在这个站上扩展。
 - 按黑豆的设计原则（`DESIGN.md`）做，先出可点原型确认再上线。
 - 首版原型由 Claude Opus 5.6 执行。用户还没确认。
+- 用户决定：之后的执行交给 Haiku，主对话只做判断。
 - 页面加一点动效；下载页用切换选 Windows 或安卓，选哪个看哪个的介绍和下载按钮。
 - Mac 和苹果（含苹果手机）先不显示。这一条盖过 `plan.md` 里“苹果手机怎么办”和“没有 macOS 版”的内容。
 - 演示帧率要高；操作以展示功能和特色为主，按功能点选播放。
 - 页面总览视频 `.stride/134/demo.mp4`，重录用 `build/record.ts`。
 
+## 当前页面结构
+
+- 顶部“产品”下拉里有 Agent，可选电脑版或安卓版；页面名称是 BlackBean。
+- 电脑版往下是“对话、提供商、拓展能力”三段；安卓版是“设备管理、对话”两栏，手机上改成上下排。
+- 已删安装与配对页，以及深浅色按钮（深浅色跟随系统）。安装时的系统拦截提示和配对步骤因此不再出现在页面上。
+- 页面里的各段在 `build/build.ts` 的 `parts` 里定义，生成后的 id 为 `desktop-chat`、`desktop-model`、`desktop-extension`、`phone-model`。
+
 ## 页面里的功能演示怎么来的
 
 - `.stride/134/media/` 下是 15 段每秒 60 帧的演示及首帧图：电脑版 10 段、安卓版（手机网页）5 段。对话是示例，回复来自本地脚本模型 `build/demo-model.ts`，不联网。
+- 当前片段清单：电脑版 conversation、cards、secret、subagent、quote、switch、provider、extension、mention、card；安卓版 connect、devices、conversation、cards、secret。
 - 用户点名要的电脑版内容：打码输密码、定时自动化、添加模型服务、引用评论、权限卡和问题卡、子代理、拓展免重启、拓展进 @ 列表、拓展在输入框内放卡片；安卓版要连接电脑、新建对话、对话内功能；两端都要切换设备。
 - 准备工作目录（本机现成的在 `D:\BleackBean-Env\tmp\task134`）：7za 解开发布安装包（不要运行安装包本身），`resources/app.asar` 解到 `appdir/`，`opencode-cli.exe`、`opencode-cli.version`、`icons` 放进 `appdir/resources/`；同版本普通 Electron 解到 `electron/`；`demo-extension/build.ts` 构建到 `work-orders/`；`.stride/29/build.mjs`（`VITE_OPENCODE_SERVER_MODE=relay`）构建到 `phone/blackbean/`。
 - 起环境：`bun build/demo-world.ts <工作目录> <不存在的临时目录>`（一直运行；含应用、第二台“电脑”、手机中继替身）。录制会改变状态，重录换新目录。
@@ -29,7 +38,7 @@
 ## 还没做完的
 
 - 安卓安装包还没有公开下载地址，准备放在网站服务器上。文件在分支 `blackbean/task-610-android-shell-1850a` 的 `.stride/133/`。
-- Windows 安装包没有数字签名（已查证）。页面写的拦截提示是按系统常见行为写的条件句，没有在干净电脑上实测过弹窗。
+- Windows 安装包没有数字签名（已查证）。安装与配对页已删，页面不再写拦截提示；但这件事本身没有在干净电脑上实测过弹窗。
 
 ## 原对话仍在处理
 

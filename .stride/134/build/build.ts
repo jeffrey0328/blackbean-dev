@@ -60,44 +60,91 @@ async function shrink(file: string, width: number, type: string) {
 async function video(name: string) {
   return `data:video/mp4;base64,${Buffer.from(await Bun.file(path.join(import.meta.dir, `../media/${name}.mp4`)).arrayBuffer()).toString("base64")}`
 }
-// The clips each client offers, in the order listed; recorded by clips-desktop.ts and clips-phone.ts.
-const features = {
+// The download page's parts for each client, in the order shown. Demos are recorded by clips-desktop.ts and
+// clips-phone.ts.
+type Part = { tone: string; title: string; lead: string; demos: [key: string, title: string, text: string][]; }
+const parts: Record<"desktop" | "phone", Part[]> = {
   desktop: [
-    ["devices", "切换电脑", "在左上角换一台电脑，项目和对话跟着换"],
-    ["secret", "打码输密码", "需要密码时弹出打码输入框，内容不进聊天记录"],
-    ["cards", "提问与权限卡", "拿不准就用卡片问你，运行命令前先请你批准"],
-    ["subagent", "子代理", "派子代理去查，主对话不用等，查完自动回报"],
-    ["quote", "引用评论", "选中回复里的一句，加上评论，让它照着做"],
-    ["automation", "定时自动化", "说一句就建好定时任务，也能随时立即运行"],
-    ["provider", "添加模型服务", "添加自己的模型服务，自动获取模型列表"],
-    ["extension", "拓展免重启", "装上拓展不用重启，右侧马上多出新面板"],
-    ["mention", "拓展进 @ 列表", "拓展可以把自己的内容放进 @ 列表"],
-    ["card", "拓展自定义卡片", "拓展可以在输入框里放自己的卡片"],
+    {
+      tone: "chat",
+      title: "对话",
+      lead: "提一句要求，看着它做完；需要你的时候，它会停下来问。",
+      demos: [
+        ["conversation", "新建对话，让它改代码", "提一句要求，它读文件、改好，右侧查看改动。"],
+        ["cards", "拿不准先问你，动手先请你批准", "用卡片让你选，运行命令前等你点头。"],
+        ["secret", "密码打码输入", "需要密码时弹出打码输入框，内容不进聊天记录。"],
+        ["subagent", "派子代理去查", "主对话不用等，查完自动回报。"],
+        ["quote", "引用一句话，加上评论", "选中回复里的一句，写上意见，让它照着做。"],
+        ["switch", "切换设备，接着看另一台的对话", "点左上角的名字就能换设备，项目和对话跟着换，切回来还在原处。"],
+      ],
+    },
+    {
+      tone: "model",
+      title: "提供商",
+      lead: "一个服务可以挂多条连接，每个模型按自己的参数来。",
+      demos: [["provider", "再添一条备用连接", "获取模型后参数自动带出，每个模型可以单独调整，点一下换一条连接。"]],
+    },
+    {
+      tone: "extension",
+      title: "拓展能力",
+      lead: "加上自己的面板和内容，装上就用。",
+      demos: [
+        ["extension", "装拓展不用重启", "装上以后，右侧马上多出新面板。"],
+        ["mention", "拓展进 @ 列表", "拓展可以把自己的内容放进 @ 列表，随手带进对话。"],
+        ["card", "拓展在输入框里放卡片", "点一下，工单就成了输入框里的一张卡片。"],
+      ],
+    },
   ],
   phone: [
-    ["connect", "连接电脑", "扫电脑上的二维码，电脑确认后就连上了"],
-    ["conversation", "新建对话", "在手机上开新对话，活在电脑上干"],
-    ["cards", "提问与权限", "手机上就能回答问题、批准命令"],
-    ["secret", "打码输密码", "手机上填密码，同样不进聊天记录"],
-    ["devices", "切换电脑", "配了多台电脑，点顶部名字就能换"],
+    {
+      tone: "model",
+      title: "设备管理",
+      lead: "扫一次码连上电脑，配了多台，点一下就换。",
+      demos: [
+        ["connect", "连接电脑", "用应用里的扫码框扫电脑上的二维码，电脑确认后就连上了。"],
+        ["devices", "切换设备", "点顶部的名字换一台设备，对话列表跟着换。"],
+      ],
+    },
+    {
+      tone: "chat",
+      title: "对话",
+      lead: "人不在电脑前，事情照样往下走。",
+      demos: [
+        ["conversation", "新建对话，发一条消息", "点右下角的加号开新对话，发出去，活在电脑上干。"],
+        ["cards", "提问卡和权限卡", "它拿不准会问你，运行命令前请你批准，手机上点一下就行。"],
+        ["secret", "密码打码输入", "手机上填密码，同样不进聊天记录。"],
+      ],
+    },
   ],
 }
-// Each poster is its video's first frame.
-async function choices(client: keyof typeof features, width: number) {
-  const buttons: string[] = []
-  for (const [key, name, caption] of features[client]) {
-    const poster = await shrink(`.stride/134/media/${client}-${key}.png`, width, "image/webp")
-    buttons.push(
-      `<button type="button" aria-pressed="false" data-caption="${caption}" data-poster="${poster}" data-video="${await video(`${client}-${key}`)}">${name}</button>`,
+// Each poster is its video's first frame. The video itself is attached by the page shortly before it is seen.
+async function sections(client: keyof typeof parts, width: number, height: number) {
+  const out: string[] = []
+  for (const part of parts[client]) {
+    const stories: string[] = []
+    for (const [key, title, text] of part.demos) {
+      const poster = await shrink(`.stride/134/media/${client}-${key}.png`, width, "image/webp")
+      const full = client === "desktop" ? '<button type="button" data-full>全屏</button>' : ""
+      stories.push(
+        `<article class="story"><h3>${title}</h3><p>${text}</p>` +
+          `<figure class="stage ${client}"><video muted loop playsinline preload="none" width="${width}" height="${height}" poster="${poster}" data-src="${await video(`${client}-${key}`)}" aria-label="${title}的操作演示"></video>` +
+          `<div class="controls"><button type="button" data-play>暂停</button>${full}</div></figure></article>`,
+      )
+    }
+    out.push(
+      `<section class="part ${part.tone}" id="${client}-${part.tone}"><div class="wrap"><h2 tabindex="-1">${part.title}</h2><p>${part.lead}</p>` +
+        `<div class="stories">${stories.join("\n")}</div></div></section>`,
     )
   }
-  return buttons.join("\n")
+  // Phone demos are narrow enough to stand side by side.
+  if (client === "phone") return `<div class="split"><div class="columns">${out.join("\n")}</div></div>`
+  return out.join("\n")
 }
 const values: Record<string, string> = {
   ICON: await shrink("packages/desktop/icons/prod/icon.png", 192, "image/webp"),
   ICON_SMALL: await shrink("packages/desktop/icons/prod/icon.png", 64, "image/png"),
-  DESKTOP_FEATURES: await choices("desktop", 1320),
-  PHONE_FEATURES: await choices("phone", 540),
+  DESKTOP_STORIES: await sections("desktop", 1320, 914),
+  PHONE_STORIES: await sections("phone", 540, 1168),
   COUNT: String(releases.length),
   RELEASES: items.join("\n"),
 }

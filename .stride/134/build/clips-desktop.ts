@@ -18,6 +18,11 @@ page.setDefaultTimeout(20_000)
 const prompt = () => page.getByLabel("提示词").last()
 const button = (name: string) => page.getByRole("button", { name, exact: true })
 const words = (value: string) => page.getByText(value, { exact: true })
+const dialog = () => page.getByRole("dialog").last()
+// Scrolled smoothly, so the viewer can follow where the form went.
+async function reveal(target: any) {
+  await target.evaluate((node: Element) => node.scrollIntoView({ behavior: "smooth", block: "center" }))
+}
 // A new conversation in the sample project, which is where every clip starts unless it says otherwise.
 async function fresh() {
   await page.keyboard.press("Escape")
@@ -37,40 +42,50 @@ async function device(name: string) {
 }
 
 const clips: Record<string, { setup(): Promise<void>; act(): Promise<void> }> = {
-  devices: {
+  // From a conversation on this computer to one on another. Needs "conversation" recorded first, and a world where the
+  // second computer has not been added yet: adding it happens off camera.
+  switch: {
     async setup() {
-      await page.getByRole("button", { name: /切换设备/ }).click()
-      await sleep(800)
-      const known = await words("书房电脑").count()
+      await button("首页").click()
+      await sleep(1000)
+      await words("更多").click()
+      await words("连接电脑").click()
+      await button("添加设备").click()
+      await page.getByRole("menuitem", { name: "添加服务器" }).click()
+      await words("使用密码").click()
+      await page.locator("#dialog-server-url").fill("http://127.0.0.1:9540")
+      await page.locator("#dialog-server-name").fill("书房电脑")
+      await page.getByPlaceholder("密码").fill("demo")
+      await page.getByRole("button", { name: "添加服务器", exact: true }).last().click()
+      await sleep(2000)
       await page.keyboard.press("Escape")
-      if (!known) {
-        await words("更多").click()
-        await sleep(600)
-        await words("连接电脑").click()
-        await sleep(1200)
-        await button("添加设备").click()
-        await sleep(600)
-        await page.getByRole("menuitem", { name: "添加服务器" }).click()
-        await sleep(800)
-        await words("使用密码").click()
-        await sleep(400)
-        await page.locator("#dialog-server-url").fill("http://127.0.0.1:9540")
-        await page.locator("#dialog-server-name").fill("书房电脑")
-        await page.getByPlaceholder("密码").fill("demo")
-        await page.getByRole("button", { name: "添加服务器", exact: true }).last().click()
-        await sleep(2500)
-        await page.keyboard.press("Escape")
-        await sleep(800)
-      }
+      await sleep(700)
+      await words("首页加下载按钮").first().click()
+      await sleep(1500)
+    },
+    async act() {
+      await sleep(600)
+      await press(page, page.getByRole("button", { name: /切换设备/ }), 900)
+      await press(page, words("书房电脑").last(), 1600)
+      await press(page, words("整理发布清单").first(), 2400)
+      await press(page, page.getByRole("button", { name: /切换设备/ }), 900)
+      await press(page, words("本机").last(), 1600)
+      await press(page, words("首页加下载按钮").first(), 1200)
+    },
+  },
+  conversation: {
+    async setup() {
+      await device("本机").catch(() => {})
       await button("首页").click()
       await sleep(1000)
     },
     async act() {
-      await press(page, page.getByRole("button", { name: /切换设备/ }))
-      await press(page, words("书房电脑").last(), 2200)
-      await press(page, words("整理发布清单").first(), 1800)
-      await press(page, page.getByRole("button", { name: /切换设备/ }))
-      await press(page, words("本机").last(), 1800)
+      await press(page, page.getByRole("button", { name: "新建会话" }).first(), 900)
+      await ask("给首页加一个下载按钮")
+      await page.getByText("改动可以在右侧查看").waitFor()
+      await sleep(900)
+      await press(page, button("切换工作区"))
+      await press(page, words("审查").last(), 2000)
     },
   },
   secret: {
@@ -149,24 +164,55 @@ const clips: Record<string, { setup(): Promise<void>; act(): Promise<void> }> = 
       await press(page, page.getByRole("button", { name: /^每天汇总改动/ }).last(), 2200)
     },
   },
+  // A second connection for one provider. Recorded last: the sample provider serves other models afterwards.
   provider: {
-    setup: fresh,
+    async setup() {
+      await button("首页").click()
+      await sleep(1000)
+      await words("更多").click()
+      await words("设置").last().click()
+      await words("提供商与模型").first().click()
+      await dialog().getByText("示例", { exact: true }).click()
+      await button("添加连接").click()
+      await dialog().getByPlaceholder("例如：我的服务").fill("官方线路")
+      await dialog().getByPlaceholder("https://api.example.com/v1").fill("http://127.0.0.1:9534/v1")
+      await dialog().getByPlaceholder("API 密钥").fill("sample-key-main")
+      await dialog().getByRole("button", { name: "获取模型" }).click()
+      await dialog().getByText("sample-pro", { exact: true }).first().click()
+      await dialog().getByRole("button", { name: "填入选中" }).click()
+      await sleep(800)
+      await dialog().getByRole("button", { name: "添加", exact: true }).click()
+      await sleep(3000)
+    },
     async act() {
-      await press(page, words("示例模型").last())
-      await press(page, words("添加提供商").last(), 900)
-      await press(page, words("自定义").last())
+      await press(page, button("添加连接"), 900)
+      // The form arrives with the provider's own name and address filled in; type over them.
       await press(page, page.getByPlaceholder("例如：我的服务"), 100)
-      await type(page, "我的服务", 200)
+      await page.keyboard.press("Control+a")
+      await type(page, "备用线路", 200)
       await press(page, page.getByPlaceholder("https://api.example.com/v1"), 100)
-      await type(page, "http://127.0.0.1:9534/v1", 200)
+      await page.keyboard.press("Control+a")
+      await type(page, "http://127.0.0.1:9534/relay/v1", 100)
       await press(page, page.getByPlaceholder("API 密钥"), 100)
-      await type(page, "sample-key-123456", 200)
-      await press(page, button("获取模型"), 1200)
-      for (const model of ["sample-fast", "sample-pro", "sample-code"]) await press(page, words(model).last(), 150)
-      await press(page, button("填入选中"), 900)
-      await press(page, button("添加"), 1600)
-      // Adding returns to the model picker: open the new provider to show the models it brought.
-      await press(page, words("我的服务").last(), 1800)
+      await type(page, "sample-key-relay", 200)
+      await press(page, button("获取模型"), 1400)
+      for (const model of ["claude-sonnet-4-5", "gpt-5"]) await press(page, words(model).last(), 300)
+      await press(page, button("填入选中"), 2200)
+      // Each model keeps its own limits and thinking levels: change the second one only.
+      await reveal(dialog().getByLabel("gpt-5 的最大上下文").first())
+      await sleep(1200)
+      // The marks under the slider are not clickable themselves: click the track above the 128K one.
+      const mark = (await dialog().getByText("128K", { exact: true }).last().boundingBox())!
+      const track = (await dialog().locator("input[type=range]").last().boundingBox())!
+      await page.mouse.move(mark.x + mark.width / 2, track.y + track.height / 2, { steps: 30 })
+      await sleep(200)
+      await page.mouse.down()
+      await page.mouse.up()
+      await sleep(1100)
+      await press(page, dialog().getByText("超高", { exact: true }).last(), 1400)
+      await press(page, dialog().getByRole("button", { name: "添加", exact: true }), 2600)
+      await press(page, words("官方线路").last(), 1600)
+      await press(page, words("备用线路").last(), 1800)
     },
   },
   extension: {

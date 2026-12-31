@@ -8,10 +8,9 @@ const { chromium } = createRequire(path.join(root, "packages/app/package.json"))
 const url = pathToFileURL(path.join(import.meta.dir, "../prototype/index.html")).href
 const releases: { tagName: string; body: string }[] = await Bun.file(path.join(import.meta.dir, "releases.json")).json()
 const pages = [
-  { name: "download", hash: "#/", title: "下载 · 黑豆" },
-  { name: "install", hash: "#/install", title: "安装与配对 · 黑豆" },
-  { name: "changelog", hash: "#/changelog", title: "更新日志 · 黑豆" },
-  { name: "android", hash: "#/android", title: "下载 · 黑豆" },
+  { name: "agent", hash: "#/agent", title: "Agent · BlackBean" },
+  { name: "changelog", hash: "#/changelog", title: "更新日志 · BlackBean" },
+  { name: "android", hash: "#/android", title: "Agent · BlackBean" },
 ]
 const problems: string[] = []
 const expect = (ok: boolean, message: string) => {
@@ -70,7 +69,7 @@ for (const width of [320, 360, 390, 641, 768, 901, 1440, 2500])
     await page.context().close()
   }
 
-for (const width of [360, 1440]) {
+for (const width of [320, 360, 641, 1440]) {
   const page = await open(width, 800, "light")
   const at = async (item: (typeof pages)[number], step: string) => {
     await page.waitForFunction((title: string) => document.title === title, item.title, { timeout: 3000 }).catch(() => {})
@@ -81,25 +80,38 @@ for (const width of [360, 1440]) {
     }))
     expect(state.title === item.title && state.shown === 1 && state.current === item.hash, `${step}@${width}: ${JSON.stringify(state)}`)
   }
+  const menu = () => page.locator("#products").isVisible()
+  const opener = page.locator("[aria-controls=products]")
   await at(pages[0], "start")
-  await page.click('.nav a[href="#/install"]')
-  await at(pages[1], "nav install")
+
+  // The product menu opens inside the window, and closes on Escape, a click elsewhere and a choice.
+  await opener.click()
+  expect(await menu(), `menu opens@${width}`)
+  const box = (await page.locator("#products").boundingBox())!
+  expect(box.x >= 0 && box.x + box.width <= width, `menu inside@${width}: ${box.x} ${box.width}`)
+  await page.screenshot({ path: path.join(import.meta.dir, `../shots/full/menu-${width}.png`) })
+  await page.keyboard.press("Escape")
+  expect(!(await menu()), `escape closes@${width}`)
+  await opener.click()
+  await page.mouse.click(width / 2, 600)
+  expect(!(await menu()), `outside click closes@${width}`)
+
+  await page.click('.nav a[href="#/changelog"]')
+  await at(pages[1], "nav changelog")
   await page.evaluate(() => scrollTo(0, 500))
   await page.waitForFunction(() => scrollY > 300)
   const before = await page.evaluate(() => scrollY)
-  await page.click('.nav a[href="#/changelog"]')
-  await at(pages[2], "nav changelog")
-  expect((await page.evaluate(() => scrollY)) === 0, `changelog@${width} does not start at the top`)
-  await page.click('.nav a[href="#/"]')
-  await at(pages[0], "nav download")
+  await opener.click()
+  await page.click('#products a[href="#/agent"]')
+  await at(pages[0], "menu agent")
+  expect(!(await menu()), `choice closes@${width}`)
+  expect((await page.evaluate(() => scrollY)) === 0, `agent@${width} does not start at the top`)
   await page.goBack()
-  await at(pages[2], "back 1")
-  await page.goBack()
-  await at(pages[1], "back 2")
+  await at(pages[1], "back")
   const after = await page.evaluate(() => scrollY)
   expect(Math.abs(after - before) < 2, `back@${width}: scroll ${before} -> ${after}`)
   await page.goForward()
-  await at(pages[2], "forward")
+  await at(pages[0], "forward")
 
   // Only the chosen client is visible, and the choice survives leaving the page.
   const client = () =>
@@ -109,40 +121,53 @@ for (const width of [360, 1440]) {
         .map((node) => node.dataset.client)
         .join(),
     )
+  const choose = async (id: string) => {
+    await opener.click()
+    await page.click(`#products a[href="#/${id}"]`)
+  }
+  // The client switches when the hash change event runs, which is after the click returns.
+  const settle = (id: string) =>
+    page
+      .waitForFunction(
+        (want: string) => Array.from(document.querySelectorAll<HTMLElement>(".panel")).some((node) => node.dataset.client === want && node.checkVisibility({ checkVisibilityCSS: true })),
+        id,
+        { timeout: 3000 },
+      )
+      .catch(() => {})
   await page.goto(url)
   expect((await client()) === "windows", `default client@${width}: ${await client()}`)
-  const before_ = await page.evaluate(() => document.querySelector(".footer")!.getBoundingClientRect().top)
-  await page.click("#tab-android")
-  expect((await client()) === "android", `android tab@${width}: ${await client()}`)
-  const after_ = await page.evaluate(() => document.querySelector(".footer")!.getBoundingClientRect().top)
-  if (width > 900) expect(before_ === after_, `switching moved the footer@${width}: ${before_} -> ${after_}`)
-  await page.press("#tab-android", "ArrowLeft")
-  expect((await client()) === "windows", `arrow key@${width}: ${await client()}`)
-  await page.click("#tab-android")
-  await page.click('#panel-android a[href="#/install/android"]')
-  await at(pages[1], "android steps")
+  await choose("android")
+  await settle("android")
+  expect((await client()) === "android", `android choice@${width}: ${await client()}`)
   await page.goBack()
-  await page.waitForFunction(() => document.title === "下载 · 黑豆")
+  await page.waitForTimeout(200)
+  await settle("windows")
+  expect((await client()) === "windows", `back to windows@${width}: ${await client()}`)
+  await page.goForward()
+  await page.waitForTimeout(200)
+  await settle("android")
+  expect((await client()) === "android", `forward to android@${width}: ${await client()}`)
+  await page.click('.nav a[href="#/changelog"]')
+  await page.goBack()
+  await page.waitForFunction(() => document.title === "Agent · BlackBean")
+  await settle("android")
   expect((await client()) === "android", `back keeps android@${width}: ${await client()}`)
-  await page.click('.nav a[href="#/install"]')
-  await page.click('#windows a[href="#/windows"]')
-  await page.waitForFunction(() => document.title === "下载 · 黑豆")
-  expect((await client()) === "windows", `windows link@${width}: ${await client()}`)
-  await page.goto(url)
-  await page.click("#panel-windows [data-download]")
+  await opener.click()
+  await page.click('#products a[href="#/agent"]')
+  await settle("android")
+  expect((await client()) === "android", `Agent keeps the client@${width}: ${await client()}`)
+
+  await page.goto(url + "#/windows")
+  await page.click("#panel-windows .get [data-download]")
   await page.waitForSelector(".toast[data-open]")
   await page.waitForTimeout(250)
   await page.screenshot({ path: path.join(import.meta.dir, `../shots/full/toast-${width}.png`) })
 
-  const theme = () => page.evaluate(() => document.documentElement.dataset.theme)
-  await page.click(".theme")
-  expect((await theme()) === "dark", "toggle to dark")
-  await page.reload()
-  expect((await theme()) === "dark", "dark survives reload")
-  await page.click(".theme")
+  // The theme follows the system.
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const light = await ground()
   await page.emulateMedia({ colorScheme: "dark" })
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 2000 }).catch(() => {})
-  expect((await theme()) === "dark", "follows the system again")
+  expect((await ground()) !== light, `follows the system@${width}`)
   await page.context().close()
 }
 
@@ -150,7 +175,11 @@ for (const scheme of ["light", "dark"] as const) {
   const page = await open(1440, 900, scheme)
   const low = await page.evaluate(() => {
     document.querySelectorAll<HTMLElement>("[data-page]").forEach((node) => (node.hidden = false))
-    const parse = (color: string) => color.match(/[\d.]+/g)!.map(Number)
+    // A mixed colour is reported as color(srgb r g b / a), with channels from 0 to 1.
+    const parse = (color: string) => {
+      const values = color.match(/[\d.]+/g)!.map(Number)
+      return color.startsWith("color(") ? values.map((value, index) => (index < 3 ? value * 255 : value)) : values
+    }
     const luminance = (rgb: number[]) => {
       const [r, g, b] = rgb.slice(0, 3).map((value) => {
         const part = value / 255
@@ -176,66 +205,76 @@ for (const scheme of ["light", "dark"] as const) {
   await page.context().close()
 }
 
-// Only the demo on screen plays; it can be paused; with reduced motion it waits for the reader.
-for (const motion of ["no-preference", "reduce"] as const) {
-  const page = await open(1440, 900, "light", "", motion)
-  const playing = () =>
+// A demo plays once it is on screen and only then; each is its own clip.
+for (const [width, client] of [[1440, "windows"], [1440, "android"], [390, "windows"], [390, "android"]] as const) {
+  const page = await open(width, 900, "light", `#/${client}`, "no-preference")
+  const videos = page.locator(`#panel-${client} video`)
+  const count = await videos.count()
+  const seen = new Set<string>()
+  const offscreen = () =>
     page.evaluate(() =>
-      Array.from(document.querySelectorAll("video"))
-        .filter((node) => !node.paused)
-        .map((node) => node.closest<HTMLElement>(".panel")!.dataset.client)
-        .join(),
+      Array.from(document.querySelectorAll("video")).filter((node) => {
+        const box = node.getBoundingClientRect()
+        return !node.paused && (box.bottom <= 0 || box.top >= innerHeight || !box.width)
+      }).length,
     )
-  const settle = () => page.waitForTimeout(600)
-  await settle()
-  expect((await playing()) === (motion === "reduce" ? "" : "windows"), `${motion} windows demo: ${await playing()}`)
-  await page.click("#tab-android")
-  await settle()
-  expect((await playing()) === (motion === "reduce" ? "" : "android"), `${motion} android demo: ${await playing()}`)
-  await page.click("#panel-android [data-play]")
-  await settle()
-  expect((await playing()) === (motion === "reduce" ? "android" : ""), `${motion} play button: ${await playing()}`)
-  await page.click('.nav a[href="#/changelog"]')
-  await settle()
-  expect((await playing()) === "", `${motion} off the page: ${await playing()}`)
+  for (let index = 0; index < count; index++) {
+    const video = videos.nth(index)
+    await video.evaluate((node: HTMLVideoElement) => node.scrollIntoView({ block: "center" }))
+    const reached = await video
+      .evaluate(
+        (node: HTMLVideoElement) =>
+          new Promise<boolean>((resolve) => {
+            const timer = setTimeout(() => resolve(false), 10000)
+            node.addEventListener("timeupdate", () => {
+              if (node.currentTime <= 0.2) return
+              clearTimeout(timer)
+              resolve(true)
+            })
+          }),
+      )
+      .catch(() => false)
+    const state = await video.evaluate((node: HTMLVideoElement) => ({ paused: node.paused, width: node.videoWidth, src: node.src.length, seconds: node.duration }))
+    expect(!state.paused && state.width > 0, `${client}@${width} demo ${index}: ${JSON.stringify(state)} (playback past 0.2s ${reached ? "reached" : "not reached within 10s"})`)
+    await page.waitForTimeout(200)
+    expect((await offscreen()) === 0, `${client}@${width} demo ${index}: something plays off screen`)
+    seen.add(`${state.src}/${state.seconds}`)
+  }
+  expect(seen.size === count, `${client}@${width}: ${seen.size} different clips for ${count} demos`)
+  console.log(`${client}@${width}: ${count} demos play`)
+
+  // Paused by hand, it stays paused when the reader comes back.
+  const last = videos.nth(count - 1)
+  await page.locator(`#panel-${client} [data-play]`).nth(count - 1).click()
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.waitForTimeout(400)
+  await last.evaluate((node: HTMLVideoElement) => node.scrollIntoView({ block: "center" }))
+  await page.waitForTimeout(600)
+  expect(await last.evaluate((node: HTMLVideoElement) => node.paused), `${client}@${width}: pause forgotten`)
   await page.context().close()
 }
 
-// Every feature plays its own clip.
-for (const [width, client] of [[1440, "windows"], [1440, "android"], [390, "windows"], [390, "android"]] as const) {
-  const page = await open(width, 900, "light", `#/${client}`, "no-preference")
-  const buttons = page.locator(`#panel-${client} .features button`)
-  const seen = new Set<string>()
-  for (let index = 0; index < (await buttons.count()); index++) {
-    await buttons.nth(index).click()
-    const video = page.locator(`#panel-${client} video`)
-    await page
-      .waitForFunction((id: string) => {
-        const node = document.querySelector<HTMLVideoElement>(`#panel-${id} video`)!
-        return !node.paused && node.currentTime > 0.2
-      }, client, { timeout: 8000 })
-      .catch(() => {})
-    const state = await video.evaluate((node: HTMLVideoElement) => ({ paused: node.paused, width: node.videoWidth, src: node.src.length, seconds: node.duration }))
-    const name = await buttons.nth(index).textContent()
-    expect(!state.paused && state.width > 0, `${client}@${width} ${name}: ${JSON.stringify(state)}`)
-    seen.add(`${state.src}/${state.seconds}`)
-  }
-  expect(seen.size === (await buttons.count()), `${client}@${width}: ${seen.size} different clips for ${await buttons.count()} features`)
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(over <= 0, `${client}@${width}: overflow ${over}`)
-  console.log(`${client}@${width}: ${await buttons.count()} features play`)
-  if (width === 1440 || client === "android") {
-    await buttons.nth(client === "windows" ? 9 : 2).click()
-    await page.waitForTimeout(5000)
-    await page.screenshot({ path: path.join(import.meta.dir, `../shots/full/feature-${client}-${width}.png`), fullPage: true })
-  }
+// With reduced motion a demo waits for the reader.
+{
+  const page = await open(1440, 900, "light", "#/windows")
+  const video = page.locator("#panel-windows video").first()
+  await video.evaluate((node: HTMLVideoElement) => node.scrollIntoView({ block: "center" }))
+  await page.waitForTimeout(800)
+  expect(await video.evaluate((node: HTMLVideoElement) => node.paused), "reduce: plays by itself")
+  await page.locator("#panel-windows [data-play]").first().click()
+  await page.waitForTimeout(800)
+  expect(!(await video.evaluate((node: HTMLVideoElement) => node.paused)), "reduce: play button")
+  await page.click('.nav a[href="#/changelog"]')
+  await page.waitForTimeout(400)
+  expect(await video.evaluate((node: HTMLVideoElement) => node.paused), "plays off the page")
   await page.context().close()
 }
 
 // Motion plays by default and not at all when the system asks for less of it.
 for (const motion of ["no-preference", "reduce"] as const) {
   const page = await open(1440, 900, "light", "", motion)
-  await page.click("#tab-android")
+  await page.click("[aria-controls=products]")
+  await page.click('#products a[href="#/android"]')
   const running = await page.evaluate(() => document.getAnimations().length)
   expect(motion === "reduce" ? running === 0 : running > 0, `${motion}: ${running} animations`)
   await page.context().close()
