@@ -18,6 +18,12 @@ const context = await browser.newContext({ viewport: size, colorScheme: "light",
 const page = await context.newPage()
 await page.goto(pathToFileURL(path.join(import.meta.dir, "../prototype/index.html")).href)
 await installOverlay(page)
+// The caption sits at the bottom so it never covers the progress bar names under the header.
+await page.evaluate(() => {
+  const caption = document.getElementById("demo-caption")!
+  caption.style.top = "auto"
+  caption.style.bottom = "24px"
+})
 await page.mouse.move(640, 500)
 
 const show = (selector: string, block: ScrollLogicalPosition = "center") =>
