@@ -11,6 +11,7 @@ const pages = [
   { name: "download", hash: "#/", title: "下载 · 黑豆" },
   { name: "install", hash: "#/install", title: "安装与配对 · 黑豆" },
   { name: "changelog", hash: "#/changelog", title: "更新日志 · 黑豆" },
+  { name: "android", hash: "#/android", title: "下载 · 黑豆" },
 ]
 const problems: string[] = []
 const expect = (ok: boolean, message: string) => {
@@ -18,8 +19,9 @@ const expect = (ok: boolean, message: string) => {
 }
 
 const browser = await chromium.launch({ channel: "msedge" })
-async function open(width: number, height: number, colorScheme: "light" | "dark", hash = "") {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile: width < 641, hasTouch: width < 641 })
+// Stills and measurements are taken with motion reduced, so nothing is caught half way.
+async function open(width: number, height: number, colorScheme: "light" | "dark", hash = "", reducedMotion: "reduce" | "no-preference" = "reduce") {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion, isMobile: width < 641, hasTouch: width < 641 })
   const page = await context.newPage()
   page.on("console", (message: { type(): string; text(): string }) => {
     if (message.type() === "error" || message.type() === "warning") problems.push(`console: ${message.text()}`)
@@ -99,15 +101,35 @@ for (const width of [360, 1440]) {
   await page.goForward()
   await at(pages[2], "forward")
 
+  // Only the chosen client is visible, and the choice survives leaving the page.
+  const client = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>(".panel"))
+        .filter((node) => node.checkVisibility({ checkVisibilityCSS: true }))
+        .map((node) => node.dataset.client)
+        .join(),
+    )
   await page.goto(url)
-  await page.click('.downloads a[href="#/install/iphone"]')
-  await at(pages[1], "iphone link")
-  const gap = await page.evaluate(
-    () => document.querySelector("#iphone h2")!.getBoundingClientRect().top - document.querySelector(".header")!.getBoundingClientRect().bottom,
-  )
-  expect(gap >= 0 && gap < 700, `iphone section@${width}: ${gap}px below the header`)
+  expect((await client()) === "windows", `default client@${width}: ${await client()}`)
+  const before_ = await page.evaluate(() => document.querySelector(".footer")!.getBoundingClientRect().top)
+  await page.click("#tab-android")
+  expect((await client()) === "android", `android tab@${width}: ${await client()}`)
+  const after_ = await page.evaluate(() => document.querySelector(".footer")!.getBoundingClientRect().top)
+  if (width > 900) expect(before_ === after_, `switching moved the footer@${width}: ${before_} -> ${after_}`)
+  await page.press("#tab-android", "ArrowLeft")
+  expect((await client()) === "windows", `arrow key@${width}: ${await client()}`)
+  await page.click("#tab-android")
+  await page.click('#panel-android a[href="#/install/android"]')
+  await at(pages[1], "android steps")
+  await page.goBack()
+  await page.waitForFunction(() => document.title === "下载 · 黑豆")
+  expect((await client()) === "android", `back keeps android@${width}: ${await client()}`)
+  await page.click('.nav a[href="#/install"]')
+  await page.click('#windows a[href="#/windows"]')
+  await page.waitForFunction(() => document.title === "下载 · 黑豆")
+  expect((await client()) === "windows", `windows link@${width}: ${await client()}`)
   await page.goto(url)
-  await page.click("[data-download]")
+  await page.click("#panel-windows [data-download]")
   await page.waitForSelector(".toast[data-open]")
   await page.waitForTimeout(250)
   await page.screenshot({ path: path.join(import.meta.dir, `../shots/full/toast-${width}.png`) })
@@ -151,6 +173,15 @@ for (const scheme of ["light", "dark"] as const) {
   })
   console.log(`${scheme}: lowest contrast ${low.ratio.toFixed(2)} (${low.text})`)
   expect(low.ratio >= 4.5, `${scheme}: contrast ${low.ratio}`)
+  await page.context().close()
+}
+
+// Motion plays by default and not at all when the system asks for less of it.
+for (const motion of ["no-preference", "reduce"] as const) {
+  const page = await open(1440, 900, "light", "", motion)
+  await page.click("#tab-android")
+  const running = await page.evaluate(() => document.getAnimations().length)
+  expect(motion === "reduce" ? running === 0 : running > 0, `${motion}: ${running} animations`)
   await page.context().close()
 }
 

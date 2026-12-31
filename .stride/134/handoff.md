@@ -11,7 +11,10 @@
 
 - 网址 `blackbean.jeffrey-hub-private.com`，以后黑豆相关内容都在这个站上扩展。
 - 按黑豆的设计原则（`DESIGN.md`）做，先出可点原型确认再上线。
-- 首版原型由 Claude Opus 5.6 执行。用户还没确认，也还没提改意见。
+- 首版原型由 Claude Opus 5.6 执行。用户还没确认。
+- 页面加一点动效；下载页用切换选 Windows 或安卓，选哪个看哪个的介绍和下载按钮。
+- Mac 和苹果（含苹果手机）先不显示。这一条盖过 `plan.md` 里“苹果手机怎么办”和“没有 macOS 版”的内容。
+- 演示视频 `.stride/134/demo.mp4`，重录用 `build/record.ts`。
 
 ## 电脑版截图怎么来的
 
