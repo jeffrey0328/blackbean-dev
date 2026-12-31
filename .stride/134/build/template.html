@@ -13,7 +13,6 @@
   --bg: #f6f6f3;
   --surface: #ffffff;
   --deep: #ebebe7;
-  --band: #eeefea;
   --text: #202123;
   --muted: #62646a;
   --line: #e2e2de;
@@ -23,6 +22,8 @@
   --accent-hover: #2b2b2b;
   --glow-a: rgba(95, 191, 138, 0.24);
   --glow-b: rgba(108, 134, 214, 0.18);
+  --wash: linear-gradient(#edf2ee 0%, #f2f2f5 35%, #f7f7f4 70%, #f9f9f7 100%);
+  --sky-end: #f9f9f7;
   --chat: linear-gradient(150deg, #dde8df, #dfe4e7);
   --model: linear-gradient(150deg, #dbe2f0, #e4e1ee);
   --extension: linear-gradient(150deg, #efe6d8, #e9e3df);
@@ -35,7 +36,6 @@
     --bg: #15140f;
     --surface: #1f1e18;
     --deep: #23211b;
-    --band: #1a1913;
     --text: #fafafa;
     --muted: #b0b0aa;
     --line: #31302b;
@@ -45,6 +45,8 @@
     --accent-hover: #56ac7c;
     --glow-a: rgba(95, 191, 138, 0.17);
     --glow-b: rgba(108, 134, 214, 0.14);
+    --wash: linear-gradient(#17201a 0%, #16171a 35%, #15140f 70%, #15140f 100%);
+    --sky-end: #15140f;
     --chat: linear-gradient(150deg, #1f2b22, #1e2425);
     --model: linear-gradient(150deg, #1e2331, #252230);
     --extension: linear-gradient(150deg, #2c2619, #27221e);
@@ -53,13 +55,17 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; overflow-y: scroll; }
+html { -webkit-text-size-adjust: 100%; overflow-y: scroll; background: var(--sky-end); }
 body {
   margin: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background:
+    radial-gradient(900px 620px at 18% 0, var(--glow-a), transparent 70%) no-repeat,
+    radial-gradient(900px 620px at 82% 0, var(--glow-b), transparent 70%) no-repeat,
+    var(--wash) no-repeat;
+  background-color: var(--bg);
   color: var(--text);
   font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 16px;
@@ -77,8 +83,14 @@ h1:focus, h2:focus { outline: none; }
 .wrap { width: 100%; max-width: calc(var(--content) + 48px); margin-inline: auto; padding-inline: 24px; }
 
 /* Header */
-.header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-.header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--header); }
+.header { position: sticky; top: 0; z-index: 10; }
+.header::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+  opacity: 0; pointer-events: none; transition: opacity 200ms ease-out;
+}
+.header[data-scrolled]::before { opacity: 1; }
+.header .wrap { display: flex; align-items: center; align-content: center; justify-content: space-between; gap: 16px; min-height: var(--header); }
 .brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .brand img { width: 30px; height: 30px; border-radius: 8px; }
 .nav { display: flex; gap: 4px; }
@@ -87,28 +99,50 @@ h1:focus, h2:focus { outline: none; }
   border-radius: 10px; color: var(--muted); font-size: 15px; text-decoration: none; white-space: nowrap;
 }
 .nav a:hover { background: var(--hover); color: var(--text); }
+.progress { flex: 0 1 420px; min-width: 0; margin-inline: auto; }
+.progress ol { position: relative; display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+.progress ol::before, .progress ol::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; border-radius: 2px; }
+.progress ol::before { inset-inline-end: 0; background: var(--line); }
+.progress ol::after { width: var(--fill, 0%); background: var(--accent); transition: width 160ms ease-out; }
+.progress button {
+  display: block; width: 100%; min-height: 44px; padding: 8px 6px 14px; overflow: hidden;
+  color: var(--muted); font-size: 14px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transition: color 160ms ease-out;
+}
+.progress button:hover { color: var(--text); }
+.progress button[aria-current="true"] { color: var(--text); font-weight: 650; }
 .product { position: relative; }
 .product > button { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 14px; border-radius: 10px; color: var(--muted); font-size: 15px; white-space: nowrap; }
 .product > button:hover, .product > button[aria-expanded="true"] { background: var(--hover); color: var(--text); }
 .product > button[data-current] { color: var(--text); font-weight: 600; }
 .product > button svg { transition: transform 160ms ease-out; }
 .product > button[aria-expanded="true"] svg { transform: rotate(180deg); }
-.product ul {
-  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: 280px; padding: 6px;
+.product > ul {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: 160px; padding: 6px;
   border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.35);
 }
-.product ul a { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 60px; padding-block: 8px; white-space: normal; }
-.product ul b { color: var(--text); font-size: 15px; line-height: 1.5; }
-.product ul span { font-size: 13px; line-height: 1.5; }
-.product ul ul { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: auto; margin-top: 4px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.product ul ul a { flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); color: var(--text); font-size: 14px; }
-.product ul ul a[aria-current] { background: var(--deep); border-color: transparent; font-weight: 600; }
+.product > ul > li { position: relative; }
+.product > ul > li > button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding-inline: 12px;
+  border-radius: 10px; color: var(--text); font-size: 15px; font-weight: 600;
+}
+.product > ul > li > button:hover, .product > ul > li > button[aria-expanded="true"] { background: var(--hover); }
+.product > ul > li > button svg { transform: rotate(-90deg); }
+.clients {
+  position: absolute; inset-inline-start: 100%; top: 0; margin-inline-start: 6px; width: 160px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.35);
+}
+.clients[data-flip] { inset-inline-start: auto; inset-inline-end: 100%; margin: 0 6px 0 0; }
+.clients a {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border-radius: 10px;
+  color: var(--text); font-size: 15px; text-decoration: none; white-space: nowrap;
+}
+.clients a:hover { background: var(--hover); }
+.clients a[aria-current] { background: var(--deep); font-weight: 600; }
 .nav a[aria-current="page"] { background: var(--deep); color: var(--text); font-weight: 600; }
 
 main { flex: 1; }
 .page { padding-block: 56px 88px; }
 .title { font-size: 32px; line-height: 1.3; font-weight: 650; letter-spacing: -0.02em; }
-.lead { margin-top: 12px; color: var(--muted); max-width: 40em; }
 
 .button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 20px;
@@ -120,12 +154,8 @@ main { flex: 1; }
 
 /* Download */
 .home { padding: 0; }
-/* The wash of colour behind the first screen; it runs under the header. */
 .hero {
   margin-top: calc(-1 * var(--header)); padding-top: calc(var(--header) + 64px);
-  background:
-    radial-gradient(52% 70% at 24% 8%, var(--glow-a), transparent 72%),
-    radial-gradient(48% 66% at 78% 14%, var(--glow-b), transparent 72%);
 }
 .hero .wrap { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .hero img { width: 84px; height: 84px; border-radius: 21px; box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.5); }
@@ -137,9 +167,8 @@ main { flex: 1; }
 .facts { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .after { margin-top: 16px; }
 
-/* One part per subject, each on its own ground; inside, one demo after another. */
+/* One part per subject; inside, one demo after another. */
 .part { padding-block: 96px; scroll-margin-top: var(--header); }
-.part:nth-of-type(odd) { background: var(--band); }
 .part h2 { font-size: 40px; line-height: 1.3; font-weight: 720; letter-spacing: -0.025em; text-align: center; }
 .part h2 + p { max-width: 32em; margin: 12px auto 0; color: var(--muted); font-size: 18px; text-align: center; text-wrap: balance; }
 .stories { margin-top: 64px; display: grid; gap: 96px; }
@@ -158,10 +187,6 @@ main { flex: 1; }
 .controls { display: flex; gap: 4px; margin-top: 8px; }
 .controls button { min-width: 64px; min-height: 44px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 550; transition: background-color 160ms ease-out, color 160ms ease-out; }
 .controls button:hover { background: var(--hover); color: var(--text); }
-.split { background: var(--band); }
-.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: calc(var(--content) + 48px); margin-inline: auto; }
-.columns > .part { background: none; }
-.columns > .part + .part { border-inline-start: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
 .closing { display: flex; flex-direction: column; align-items: center; padding-block: 104px; text-align: center; }
 .closing h2 { font-size: 30px; line-height: 1.4; font-weight: 680; letter-spacing: -0.015em; }
 .closing .button { margin-top: 24px; }
@@ -198,7 +223,7 @@ main { flex: 1; }
 code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; }
 
 /* Footer */
-.footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.footer { color: var(--muted); font-size: 14px; }
 .footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px 32px; padding-block: 20px; }
 .footer a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; white-space: nowrap; }
 
@@ -211,14 +236,17 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 @media (max-width: 900px) {
-  .columns { grid-template-columns: minmax(0, 1fr); }
-  .columns > .part + .part { border-inline-start: 0; border-top: 1px solid color-mix(in srgb, var(--text) 16%, transparent); }
   .releases > li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 28px; }
 }
 @media (max-width: 640px) {
   .wrap { padding-inline: 20px; }
+  .header .wrap { flex-wrap: wrap; }
+  :root:has(.progress:not([hidden])) { --header: 108px; }
+  .progress { order: 3; flex: 0 0 100%; max-width: none; margin-inline: 0; }
   .product { position: static; }
-  .product ul { inset-inline: 20px; top: calc(100% - 4px); width: auto; }
+  .product > ul { inset-inline-end: 20px; top: calc(100% - 4px); }
+  .clients { position: static; width: auto; margin: 0; padding: 0 0 4px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .clients[data-flip] { margin: 0; }
   .nav a { padding-inline: 10px; }
   .page { padding-block: 32px 64px; }
   .home { padding: 0; }
@@ -256,15 +284,16 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 <header class="header">
   <div class="wrap">
     <a class="brand" href="#/"><img src="{{ICON}}" alt="">BlackBean</a>
+    <nav class="progress" aria-label="本页各段" hidden><ol></ol></nav>
     <nav class="nav" aria-label="主导航">
       <div class="product">
         <button type="button" aria-expanded="false" aria-controls="products">产品<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>
         <ul id="products" hidden>
           <li>
-            <a href="#/agent"><b>Agent</b><span>电脑和手机上的人工智能编程助手</span></a>
-            <ul aria-label="Agent 的客户端">
-              <li><a href="#/windows" data-client="windows"><svg width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg>电脑版</a></li>
-              <li><a href="#/android" data-client="android"><svg width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>安卓版</a></li>
+            <button type="button" aria-expanded="false" aria-controls="agent-clients">Agent<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <ul class="clients" id="agent-clients" aria-label="Agent 的客户端" hidden>
+              <li><a href="#/windows" data-client="windows"><svg width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg>Windows</a></li>
+              <li><a href="#/android" data-client="android"><svg width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>安卓</a></li>
             </ul>
           </li>
         </ul>
@@ -293,19 +322,17 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
         <div class="closing wrap">
           <h2>看完了，装一个试试</h2>
           <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
-          <p class="facts">演示里的对话是示例内容。</p>
         </div>
       </section>
       <section class="panel" id="panel-android" aria-label="安卓版" data-client="android">
         <div class="get">
           <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
-          <p class="facts">版本 1.3.0，约 333 千字节，安卓 8.0 及以上。要先和电脑配对</p>
+          <p class="facts">版本 1.3.0，约 203 千字节，安卓 8.0 及以上。要先和电脑配对</p>
         </div>
 {{PHONE_STORIES}}
         <div class="closing wrap">
           <h2>看完了，装一个试试</h2>
           <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
-          <p class="facts">演示里的对话是示例内容。</p>
         </div>
       </section>
     </div>
@@ -313,7 +340,6 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 
   <div class="page wrap" data-page="changelog" data-title="更新日志">
     <h1 class="title" tabindex="-1">更新日志</h1>
-    <p class="lead">最近 {{COUNT}} 个版本的更新内容。</p>
     <ol class="releases">
 {{RELEASES}}
     </ol>
@@ -344,7 +370,64 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
   function select(client) {
     panels.dataset.client = client
     Array.from(panels.children).forEach(function (panel) { panel.toggleAttribute("data-active", panel.dataset.client === client) })
+    renderProgress()
   }
+
+  // The bar names the sections of the client on screen, and fills to the section the reading line (35% down) is in.
+  var header = document.querySelector(".header")
+  var progress = document.querySelector(".progress")
+  var steps = progress.querySelector("ol")
+  var sections = []
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  function renderProgress() {
+    sections = Array.from(panels.querySelector("[data-active]").querySelectorAll(".part"))
+    steps.style.setProperty("--n", sections.length)
+    steps.replaceChildren()
+    sections.forEach(function (section, index) {
+      var item = document.createElement("li")
+      var button = document.createElement("button")
+      button.type = "button"
+      button.textContent = section.querySelector("h2").textContent
+      button.addEventListener("click", function () { go(index) })
+      item.append(button)
+      steps.append(item)
+    })
+    measure()
+  }
+  function measure() {
+    if (progress.hidden || !sections.length) return
+    var line = scrollY + innerHeight * 0.35
+    var tops = sections.map(function (section) { return section.getBoundingClientRect().top + scrollY })
+    var ends = sections.map(function (section) { return section.getBoundingClientRect().bottom + scrollY })
+    var index = tops.reduce(function (found, top, i) { return line >= top ? i : found }, -1)
+    var fill = 0
+    if (index >= 0) {
+      var end = index + 1 < tops.length ? tops[index + 1] : ends[index]
+      fill = (index + Math.min(1, (line - tops[index]) / (end - tops[index]))) / tops.length
+    }
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) fill = 1
+    steps.style.setProperty("--fill", fill * 100 + "%")
+    Array.from(steps.children).forEach(function (item, i) {
+      if (i === index) item.firstChild.setAttribute("aria-current", "true")
+      else item.firstChild.removeAttribute("aria-current")
+    })
+  }
+  function go(index) {
+    var top = sections[index].querySelector("h2").getBoundingClientRect().top + scrollY - header.offsetHeight - 16
+    scrollTo({ top: top, behavior: reduced.matches ? "auto" : "smooth" })
+  }
+  var frame = 0
+  function update() {
+    frame = 0
+    header.toggleAttribute("data-scrolled", scrollY > 8)
+    measure()
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update)
+  }
+  addEventListener("scroll", schedule, { passive: true })
+  addEventListener("resize", schedule)
+  addEventListener("load", schedule)
 
   // A demo plays while it is on screen, from its start each time it comes into view, and loads shortly before. With
   // reduced motion none starts by itself; the poster stays until the reader presses play.
@@ -354,7 +437,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
     entries.forEach(function (entry) {
       if (!entry.isIntersecting) return
       near.unobserve(entry.target)
-      entry.target.src = entry.target.dataset.src
+      if (!entry.target.src) entry.target.src = entry.target.dataset.src
     })
   }, { rootMargin: "600px 0px" })
   var seen = new IntersectionObserver(function (entries) {
@@ -411,6 +494,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
   select(/Android/i.test(navigator.userAgent) ? "android" : "windows")
 
   function show(initial) {
+    open(false)
     var parts = location.hash.replace(/^#\/?/, "").split("/")
     var page = pages.find(function (item) { return item.dataset.page === parts[0] }) || pages[0]
     pages.forEach(function (item) { item.hidden = item !== page })
@@ -419,6 +503,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
       else link.removeAttribute("aria-current")
     })
     opener.toggleAttribute("data-current", page === pages[0])
+    progress.hidden = page !== pages[0]
     document.title = page.dataset.title + " · BlackBean"
     delete panels.dataset.moved
     if (page === pages[0]) {
@@ -458,16 +543,44 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 
   var menu = document.querySelector("#products")
   var opener = document.querySelector("[aria-controls=products]")
+  var product = document.querySelector(".product")
+  var agent = menu.querySelector(":scope > li")
+  var agentButton = agent.querySelector("button")
+  var clients = agent.querySelector(".clients")
+  var leave
   function open(shown) {
     menu.hidden = !shown
     opener.setAttribute("aria-expanded", String(shown))
+    if (!shown) showClients(false)
+  }
+  // Opened on the second level only by choosing Agent; a mouse that leaves Agent closes it after a short pause, so it can reach the list.
+  function showClients(shown) {
+    clients.hidden = !shown
+    agentButton.setAttribute("aria-expanded", String(shown))
+    clients.removeAttribute("data-flip")
+    if (shown && clients.getBoundingClientRect().right > innerWidth - 8) clients.setAttribute("data-flip", "")
   }
   opener.addEventListener("click", function () { open(menu.hidden) })
-  document.addEventListener("click", function (event) { if (!opener.contains(event.target)) open(false) })
+  agentButton.addEventListener("click", function () { showClients(true) })
+  agent.addEventListener("pointerenter", function (event) {
+    if (event.pointerType !== "mouse") return
+    clearTimeout(leave)
+    showClients(true)
+  })
+  agent.addEventListener("pointerleave", function (event) {
+    if (event.pointerType !== "mouse") return
+    leave = setTimeout(showClients, 200, false)
+  })
+  document.addEventListener("click", function (event) { if (!product.contains(event.target)) open(false) })
   addEventListener("keydown", function (event) {
-    if (event.key !== "Escape" || menu.hidden) return
-    open(false)
-    opener.focus()
+    if (event.key !== "Escape") return
+    if (!clients.hidden) {
+      showClients(false)
+      agentButton.focus()
+    } else if (!menu.hidden) {
+      open(false)
+      opener.focus()
+    }
   })
 
   var toast = document.querySelector(".toast")

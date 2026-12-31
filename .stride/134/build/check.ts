@@ -69,7 +69,7 @@ for (const width of [320, 360, 390, 641, 768, 901, 1440, 2500])
     await page.context().close()
   }
 
-for (const width of [320, 360, 641, 1440]) {
+for (const width of [320, 360, 390, 641, 1440]) {
   const page = await open(width, 800, "light")
   const at = async (item: (typeof pages)[number], step: string) => {
     await page.waitForFunction((title: string) => document.title === title, item.title, { timeout: 3000 }).catch(() => {})
@@ -77,22 +77,49 @@ for (const width of [320, 360, 641, 1440]) {
       title: document.title,
       shown: document.querySelectorAll("[data-page]:not([hidden])").length,
       current: document.querySelector('.nav [aria-current="page"]')?.getAttribute("href"),
+      product: document.querySelector("[aria-controls=products]")?.hasAttribute("data-current"),
     }))
-    expect(state.title === item.title && state.shown === 1 && state.current === item.hash, `${step}@${width}: ${JSON.stringify(state)}`)
+    const home = item === pages[0]
+    expect(state.title === item.title && state.shown === 1 && state.current === (home ? undefined : item.hash) && state.product === home, `${step}@${width}: ${JSON.stringify(state)}`)
   }
   const menu = () => page.locator("#products").isVisible()
+  const clients = () => page.locator("#agent-clients").isVisible()
+  const agent = page.locator("#products > li > button")
   const opener = page.locator("[aria-controls=products]")
+  const pointer = width >= 641
   await at(pages[0], "start")
 
-  // The product menu opens inside the window, and closes on Escape, a click elsewhere and a choice.
+  // The first level lists the product name only. Agent opens the clients by hover (mouse), click or Enter.
   await opener.click()
   expect(await menu(), `menu opens@${width}`)
+  expect(!(await clients()), `clients hidden on open@${width}`)
+  expect(!(await page.locator('#products a[href="#/windows"]').isVisible()), `windows hidden on open@${width}`)
   const box = (await page.locator("#products").boundingBox())!
   expect(box.x >= 0 && box.x + box.width <= width, `menu inside@${width}: ${box.x} ${box.width}`)
+  if (pointer) {
+    await agent.hover()
+    expect(await clients(), `hover opens clients@${width}`)
+    await page.locator('#products a[href="#/android"]').hover()
+    expect(await clients(), `pointer reaches clients@${width}`)
+  }
+  await agent.click()
+  expect(await clients(), `click opens clients@${width}`)
+  const list = (await page.locator("#agent-clients").boundingBox())!
+  expect(list.x >= 0 && list.x + list.width <= width, `clients inside@${width}: ${list.x} ${list.width}`)
   await page.screenshot({ path: path.join(import.meta.dir, `../shots/full/menu-${width}.png`) })
   await page.keyboard.press("Escape")
-  expect(!(await menu()), `escape closes@${width}`)
+  expect(!(await clients()) && (await menu()), `escape closes clients first@${width}`)
+  await page.keyboard.press("Escape")
+  expect(!(await menu()), `escape closes menu@${width}`)
   await opener.click()
+  await agent.focus()
+  await page.keyboard.press("Enter")
+  expect(await clients(), `keyboard opens clients@${width}`)
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  expect(!(await menu()), `keyboard escape closes@${width}`)
+  await opener.click()
+  await agent.click()
   await page.mouse.click(width / 2, 600)
   expect(!(await menu()), `outside click closes@${width}`)
 
@@ -102,8 +129,9 @@ for (const width of [320, 360, 641, 1440]) {
   await page.waitForFunction(() => scrollY > 300)
   const before = await page.evaluate(() => scrollY)
   await opener.click()
-  await page.click('#products a[href="#/agent"]')
-  await at(pages[0], "menu agent")
+  await agent.click()
+  await page.click('#products a[href="#/windows"]')
+  await at(pages[0], "menu choice")
   expect(!(await menu()), `choice closes@${width}`)
   expect((await page.evaluate(() => scrollY)) === 0, `agent@${width} does not start at the top`)
   await page.goBack()
@@ -123,6 +151,7 @@ for (const width of [320, 360, 641, 1440]) {
     )
   const choose = async (id: string) => {
     await opener.click()
+    await agent.click()
     await page.click(`#products a[href="#/${id}"]`)
   }
   // The client switches when the hash change event runs, which is after the click returns.
@@ -152,8 +181,7 @@ for (const width of [320, 360, 641, 1440]) {
   await page.waitForFunction(() => document.title === "Agent · BlackBean")
   await settle("android")
   expect((await client()) === "android", `back keeps android@${width}: ${await client()}`)
-  await opener.click()
-  await page.click('#products a[href="#/agent"]')
+  await page.click(".brand")
   await settle("android")
   expect((await client()) === "android", `Agent keeps the client@${width}: ${await client()}`)
 
@@ -274,6 +302,7 @@ for (const [width, client] of [[1440, "windows"], [1440, "android"], [390, "wind
 for (const motion of ["no-preference", "reduce"] as const) {
   const page = await open(1440, 900, "light", "", motion)
   await page.click("[aria-controls=products]")
+  await page.click("#products > li > button")
   await page.click('#products a[href="#/android"]')
   const running = await page.evaluate(() => document.getAnimations().length)
   expect(motion === "reduce" ? running === 0 : running > 0, `${motion}: ${running} animations`)
@@ -291,6 +320,73 @@ releases.forEach((item, index) => {
   const source = item.body.split(/\r?\n/).filter((line) => line.trim()).map((line) => line.trimEnd().replace(/^(## |- )/, "").replaceAll("`", "")).join("\n")
   expect(source === shown[index], `${item.tagName}: notes differ`)
 })
+// The progress bar names the sections on screen, fills as the reader goes down, and a name jumps to its section.
+for (const [width, client] of [[390, "windows"], [1440, "windows"], [390, "android"], [1440, "android"]] as const) {
+  const page = await open(width, 900, "light", `#/${client}`)
+  const frame = () => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const bar = () =>
+    page.evaluate(() => {
+      const nav = document.querySelector<HTMLElement>(".progress")!
+      const list = nav.querySelector("ol")!
+      const items = Array.from(nav.querySelectorAll("button"))
+      return {
+        names: items.map((node) => node.textContent!.trim()),
+        current: items.findIndex((node) => node.getAttribute("aria-current") === "true"),
+        fill: parseFloat(getComputedStyle(list, "::after").width) / list.clientWidth,
+      }
+    })
+  const heads = await page.evaluate((id: string) => Array.from(document.querySelectorAll<HTMLElement>(`#panel-${id} .part h2`)).map((node) => node.textContent!.trim()), client)
+  const want = client === "windows" ? ["对话", "提供商", "拓展能力"] : ["设备管理", "对话"]
+  expect(heads.join() === want.join(), `headings@${width} ${client}: ${heads.join()}`)
+  const top = await bar()
+  expect(top.names.join() === heads.join() && top.current === -1 && top.fill === 0, `top@${width} ${client}: ${JSON.stringify(top)}`)
+
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  const fills: number[] = []
+  for (let y = 0; y <= height + 120; y += 120) {
+    await page.evaluate((top: number) => scrollTo(0, top), y)
+    await frame()
+    fills.push((await bar()).fill)
+  }
+  expect(fills.every((value, index) => index === 0 || value >= fills[index - 1] - 0.001), `fill goes back@${width} ${client}: ${fills.join(" ")}`)
+  expect(fills[fills.length - 1] >= 0.999, `not full at the bottom@${width} ${client}: ${fills[fills.length - 1]}`)
+
+  for (const [index, name] of heads.entries()) {
+    await page.locator(".progress button", { hasText: name }).click()
+    await frame()
+    const place = await page.evaluate(
+      ({ id, index }: { id: string; index: number }) => {
+        const title = document.querySelectorAll<HTMLElement>(`#panel-${id} .part h2`)[index]
+        return title.getBoundingClientRect().top - document.querySelector(".header")!.getBoundingClientRect().bottom
+      },
+      { id: client, index },
+    )
+    const state = await bar()
+    expect(place >= -1 && place <= 40 && state.current === index, `jump@${width} ${client} ${name}: gap ${place} current ${state.current}`)
+  }
+
+  if (client === "android") {
+    const gap = await page.evaluate(() => {
+      const [first, second] = Array.from(document.querySelectorAll<HTMLElement>("#panel-android .part")).map((node) => node.getBoundingClientRect())
+      return second.top - first.bottom
+    })
+    expect(gap >= 0, `android stacks@${width}: second section starts ${gap}px above the first ends`)
+  }
+  const seams = await page.evaluate(() => ({
+    header: getComputedStyle(document.querySelector(".header")!).borderBottomWidth,
+    footer: getComputedStyle(document.querySelector(".footer")!).borderTopWidth,
+    parts: Array.from(document.querySelectorAll(".part")).map((node) => getComputedStyle(node).backgroundColor).filter((color) => color !== "rgba(0, 0, 0, 0)"),
+  }))
+  expect(seams.header === "0px" && seams.footer === "0px" && seams.parts.length === 0, `seams@${width} ${client}: ${JSON.stringify(seams)}`)
+  await page.context().close()
+}
+
+{
+  const page = await open(1440, 900, "light", "#/changelog")
+  expect(!(await page.locator(".progress").isVisible()), "progress shows on the changelog")
+  await page.context().close()
+}
+
 await browser.close()
 console.log(problems.length ? problems.join("\n") : "all checks passed")
 process.exit(problems.length ? 1 : 0)
