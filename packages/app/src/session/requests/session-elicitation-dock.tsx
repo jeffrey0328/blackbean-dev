@@ -264,7 +264,12 @@ function SecretWindows(props: SecretProps) {
                       </Show>
                       <div data-slot="windows-question-custom-row">
                         <Icon name="edit" size="normal" />
-                        <SecretInput field={text()} dock={props.dock} slot="windows-question-custom" />
+                        <SecretInput
+                          field={text()}
+                          dock={props.dock}
+                          slot="windows-question-custom"
+                          placeholder={language.t("ui.question.custom.answerPlaceholder")}
+                        />
                       </div>
                     </>
                   )}
@@ -349,7 +354,14 @@ function SecretComposer(props: SecretProps) {
               </Button>
             </div>
             <Show when={inline()}>
-              {(field) => <SecretInput field={field()} dock={props.dock} slot="question-custom-input" />}
+              {(field) => (
+                <SecretInput
+                  field={field()}
+                  dock={props.dock}
+                  slot="question-custom-input"
+                  placeholder={language.t("ui.question.custom.placeholder")}
+                />
+              )}
             </Show>
             <div data-slot="question-footer-actions">
               <Button
@@ -374,7 +386,12 @@ function SecretComposer(props: SecretProps) {
                     {(text) => (
                       <>
                         <span data-slot="elicitation-title">{text().title ?? text().key}</span>
-                        <SecretInput field={text()} dock={props.dock} slot="question-custom-input" />
+                        <SecretInput
+                          field={text()}
+                          dock={props.dock}
+                          slot="question-custom-input"
+                          placeholder={language.t("ui.question.custom.placeholder")}
+                        />
                       </>
                     )}
                   </Show>
@@ -388,14 +405,14 @@ function SecretComposer(props: SecretProps) {
   )
 }
 
-function SecretInput(props: { field: FormStringField; dock: Dock; slot: string }) {
+function SecretInput(props: { field: FormStringField; dock: Dock; slot: string; placeholder: string }) {
   return (
     <input
       type={inputType(props.field.format)}
       data-slot={props.slot}
       autocomplete={props.field.format === "secret" ? "new-password" : undefined}
       value={props.dock.draft().text[props.field.key] ?? ""}
-      placeholder={props.field.placeholder}
+      placeholder={props.field.placeholder ?? props.placeholder}
       disabled={props.dock.busy()}
       aria-label={props.field.title ?? props.field.key}
       onInput={(event) => props.dock.setText(props.field.key, event.currentTarget.value)}
