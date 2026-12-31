@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent · BlackBean</title>
+<meta name="description" content="BlackBean 是一个人工智能编程助手应用，基于 OpenCode 定制。下载电脑版和安卓版。">
+<link rel="icon" type="image/png" href="{{ICON_SMALL}}">
+<style>
+/* Colours and radii are the app's own: settings/appearance/desktop-colors.ts, shell/conversations.css, settings/desktop.css. */
+:root {
+  color-scheme: light;
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --deep: #ebebe7;
+  --text: #202123;
+  --muted: #62646a;
+  --line: #e2e2de;
+  --hover: rgba(23, 24, 32, 0.05);
+  --accent: #3b3b3b;
+  --accent-ink: #ffffff;
+  --accent-hover: #2b2b2b;
+  --glow-a: rgba(95, 191, 138, 0.24);
+  --glow-b: rgba(108, 134, 214, 0.18);
+  --wash: linear-gradient(#edf2ee 0%, #f2f2f5 35%, #f7f7f4 70%, #f9f9f7 100%);
+  --sky-end: #f9f9f7;
+  --chat: linear-gradient(150deg, #dde8df, #dfe4e7);
+  --model: linear-gradient(150deg, #dbe2f0, #e4e1ee);
+  --extension: linear-gradient(150deg, #efe6d8, #e9e3df);
+  --content: 1080px;
+  --header: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #15140f;
+    --surface: #1f1e18;
+    --deep: #23211b;
+    --text: #fafafa;
+    --muted: #b0b0aa;
+    --line: #31302b;
+    --hover: rgba(255, 255, 255, 0.07);
+    --accent: #5fbf8a;
+    --accent-ink: #000000;
+    --accent-hover: #56ac7c;
+    --glow-a: rgba(95, 191, 138, 0.17);
+    --glow-b: rgba(108, 134, 214, 0.14);
+    --wash: linear-gradient(#17201a 0%, #16171a 35%, #15140f 70%, #15140f 100%);
+    --sky-end: #15140f;
+    --chat: linear-gradient(150deg, #1f2b22, #1e2425);
+    --model: linear-gradient(150deg, #1e2331, #252230);
+    --extension: linear-gradient(150deg, #2c2619, #27221e);
+  }
+  .stage video { filter: brightness(0.9); }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; overflow-y: scroll; background: var(--sky-end); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(900px 620px at 18% 0, var(--glow-a), transparent 70%) no-repeat,
+    radial-gradient(900px 620px at 82% 0, var(--glow-b), transparent 70%) no-repeat,
+    var(--wash) no-repeat;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1:focus, h2:focus { outline: none; }
+[hidden] { display: none !important; }
+
+.wrap { width: 100%; max-width: calc(var(--content) + 48px); margin-inline: auto; padding-inline: 24px; }
+
+/* Header */
+.header { position: sticky; top: 0; z-index: 10; }
+.header::before {
+  content: ""; position: absolute; inset: 0 0 -16px 0; z-index: -1; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
+  opacity: 0; pointer-events: none; transition: opacity 200ms ease-out;
+}
+.header[data-scrolled]::before { opacity: 1; }
+.header .wrap { display: flex; align-items: center; align-content: center; justify-content: space-between; gap: 16px; min-height: var(--header); }
+.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.brand img { width: 30px; height: 30px; border-radius: 8px; }
+.nav { display: flex; gap: 4px; }
+.nav a {
+  display: flex; align-items: center; flex: none; min-height: 44px; padding-inline: 14px;
+  border-radius: 10px; color: var(--muted); font-size: 15px; text-decoration: none; white-space: nowrap;
+}
+.nav a:hover { background: var(--hover); color: var(--text); }
+.progress { flex: 0 1 420px; min-width: 0; margin-inline: auto; }
+.progress ol { position: relative; display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+.progress ol::before, .progress ol::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; border-radius: 2px; }
+.progress ol::before { inset-inline-end: 0; background: var(--line); }
+.progress ol::after { width: var(--fill, 0%); background: var(--accent); transition: width 160ms ease-out; }
+.progress button {
+  display: block; width: 100%; min-height: 44px; padding: 8px 6px 14px; overflow: hidden;
+  color: var(--muted); font-size: 14px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; transition: color 160ms ease-out;
+}
+.progress button:hover { color: var(--text); }
+.progress button[aria-current="true"] { color: var(--text); font-weight: 650; }
+.product { position: relative; }
+.product > button { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 14px; border-radius: 10px; color: var(--muted); font-size: 15px; white-space: nowrap; }
+.product > button:hover, .product > button[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.product > button[data-current] { color: var(--text); font-weight: 600; }
+.product > button svg { transition: transform 160ms ease-out; }
+.product > button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.product > ul {
+  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: 160px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.35);
+}
+.product > ul > li { position: relative; }
+.product > ul > li > button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding-inline: 12px;
+  border-radius: 10px; color: var(--text); font-size: 15px; font-weight: 600;
+}
+.product > ul > li > button:hover, .product > ul > li > button[aria-expanded="true"] { background: var(--hover); }
+.product > ul > li > button svg { transform: rotate(-90deg); }
+.clients {
+  position: absolute; inset-inline-start: 100%; top: 0; margin-inline-start: 6px; width: 160px; padding: 6px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.35);
+}
+.clients[data-flip] { inset-inline-start: auto; inset-inline-end: 100%; margin: 0 6px 0 0; }
+.clients a {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border-radius: 10px;
+  color: var(--text); font-size: 15px; text-decoration: none; white-space: nowrap;
+}
+.clients a:hover { background: var(--hover); }
+.clients a[aria-current] { background: var(--deep); font-weight: 600; }
+.nav a[aria-current="page"] { background: var(--deep); color: var(--text); font-weight: 600; }
+
+main { flex: 1; }
+.page { padding-block: 56px 88px; }
+.title { font-size: 32px; line-height: 1.3; font-weight: 650; letter-spacing: -0.02em; }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 20px;
+  border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 600; white-space: nowrap;
+}
+.button:hover { background: var(--accent-hover); }
+.more { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 15px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.more:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Download */
+.home { padding: 0; }
+.hero {
+  margin-top: calc(-1 * var(--header)); padding-top: calc(var(--header) + 64px);
+}
+.hero .wrap { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero img { width: 84px; height: 84px; border-radius: 21px; box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.5); }
+.hero h1 { margin-top: 20px; font-size: 48px; line-height: 1.2; font-weight: 720; letter-spacing: -0.025em; }
+.intro { margin-top: 16px; font-size: 19px; line-height: 1.8; text-wrap: balance; max-width: 30em; }
+.panel:not([data-active]) { display: none; }
+.get { display: flex; flex-direction: column; align-items: center; padding-block: 32px 88px; padding-inline: 20px; text-align: center; }
+.get .button, .closing .button { min-width: 300px; min-height: 52px; border-radius: 15px; font-size: 16px; }
+.facts { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.after { margin-top: 16px; }
+
+/* One part per subject; inside, one demo after another. */
+.part { padding-block: 96px; scroll-margin-top: var(--header); }
+.part h2 { font-size: 40px; line-height: 1.3; font-weight: 720; letter-spacing: -0.025em; text-align: center; }
+.part h2 + p { max-width: 32em; margin: 12px auto 0; color: var(--muted); font-size: 18px; text-align: center; text-wrap: balance; }
+.stories { margin-top: 64px; display: grid; gap: 96px; }
+.story { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.story h3 { font-size: 24px; line-height: 1.4; font-weight: 660; letter-spacing: -0.015em; text-wrap: balance; }
+.story h3 + p { max-width: 34em; margin-top: 6px; color: var(--muted); text-wrap: balance; }
+.stage { display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 24px; padding: 36px 36px 12px; border-radius: 28px; }
+.chat .stage { background: var(--chat); }
+.model .stage { background: var(--model); }
+.extension .stage { background: var(--extension); }
+.stage video { display: block; height: auto; cursor: pointer; background: #fff; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.5), 0 2px 10px rgba(0, 0, 0, 0.08); }
+.stage.desktop video { width: 100%; border-radius: 12px; }
+.stage.phone { max-width: 560px; }
+.stage.phone video { width: 300px; max-width: 100%; border: 8px solid #1c1c1e; border-radius: 40px; }
+.stage video:fullscreen { border: 0; border-radius: 0; background: #000; box-shadow: none; }
+.controls { display: flex; gap: 4px; margin-top: 8px; }
+.controls button { min-width: 64px; min-height: 44px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 550; transition: background-color 160ms ease-out, color 160ms ease-out; }
+.controls button:hover { background: var(--hover); color: var(--text); }
+.closing { display: flex; flex-direction: column; align-items: center; padding-block: 104px; text-align: center; }
+.closing h2 { font-size: 30px; line-height: 1.4; font-weight: 680; letter-spacing: -0.015em; }
+.closing .button { margin-top: 24px; }
+
+/* Motion: content rises into place once, and a switched panel arrives from the side of its tab. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes arrive { from { opacity: 0; transform: translateX(var(--from, 0)); } }
+.page:not([hidden]):not(.home) > *, .home:not([hidden]) .hero .wrap > * { animation: rise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.page:not([hidden]):not(.home) > :nth-child(2), .home:not([hidden]) .hero .wrap > :nth-child(2) { animation-delay: 60ms; }
+.page:not([hidden]):not(.home) > :nth-child(3), .home:not([hidden]) .hero .wrap > :nth-child(3) { animation-delay: 120ms; }
+.page:not([hidden]):not(.home) > :nth-child(n + 4), .home:not([hidden]) .hero .wrap > :nth-child(n + 4) { animation-delay: 180ms; }
+.panel[data-active] { animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.story.waiting { opacity: 0; transform: translateY(24px); }
+.story { transition: opacity 600ms ease-out, transform 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+.panels[data-moved="android"] { --from: 28px; }
+.panels[data-moved="windows"] { --from: -28px; }
+.button { transition: background-color 160ms ease-out, transform 160ms ease-out; text-decoration: none; }
+.button:hover { transform: translateY(-1px); }
+.button:active { transform: scale(0.98); }
+.nav a { transition: background-color 160ms ease-out, color 160ms ease-out; }
+.more svg { transition: transform 160ms ease-out; }
+.more:hover svg { transform: translateX(3px); }
+
+/* Changelog */
+.releases { margin-top: 40px; border-top: 1px solid var(--line); }
+.releases > li { display: grid; grid-template-columns: 200px minmax(0, 680px); gap: 72px; padding-block: 36px; border-bottom: 1px solid var(--line); }
+.releases h2 { font-size: 20px; line-height: 1.4; font-weight: 630; }
+.releases time { display: block; color: var(--muted); font-size: 14px; }
+.releases h3 { font-size: 15px; line-height: 1.75; font-weight: 600; }
+.releases .notes ul { margin-top: 6px; display: grid; gap: 8px; }
+.releases .notes ul + h3 { margin-top: 24px; }
+.releases .notes li { position: relative; padding-inline-start: 18px; overflow-wrap: anywhere; }
+.releases .notes li::before { content: ""; position: absolute; inset-inline-start: 2px; top: 0.78em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; }
+
+/* Footer */
+.footer { color: var(--muted); font-size: 14px; }
+.footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px 32px; padding-block: 20px; }
+.footer a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; white-space: nowrap; }
+
+.toast {
+  position: fixed; inset-inline: 16px; bottom: 24px; z-index: 20; width: fit-content; max-width: 480px; margin-inline: auto;
+  padding: 12px 18px; border-radius: 15px; background: var(--text); color: var(--bg); font-size: 15px; line-height: 1.6;
+  opacity: 0; transform: translateY(5px); pointer-events: none; transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+.toast[data-open] { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@media (max-width: 900px) {
+  .releases > li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 28px; }
+}
+@media (max-width: 640px) {
+  .wrap { padding-inline: 20px; }
+  .header .wrap { flex-wrap: wrap; }
+  :root:has(.progress:not([hidden])) { --header: 108px; }
+  .progress { order: 3; flex: 0 0 100%; max-width: none; margin-inline: 0; }
+  .product { position: static; }
+  .product > ul { inset-inline-end: 20px; top: calc(100% - 4px); }
+  .clients { position: static; width: auto; margin: 0; padding: 0 0 4px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .clients[data-flip] { margin: 0; }
+  .nav a { padding-inline: 10px; }
+  .page { padding-block: 32px 64px; }
+  .home { padding: 0; }
+  .title { font-size: 28px; }
+  .hero { padding-top: calc(var(--header) + 40px); }
+  .hero img { width: 72px; height: 72px; border-radius: 18px; }
+  .hero h1 { font-size: 34px; }
+  .intro { margin-top: 12px; font-size: 17px; }
+  .get { padding-bottom: 56px; }
+  .get .button, .closing .button { width: 100%; min-width: 0; }
+  .part { padding-block: 56px; }
+  .part h2 { font-size: 28px; }
+  .part h2 + p { font-size: 16px; }
+  .stories { margin-top: 40px; gap: 64px; }
+  .story h3 { font-size: 20px; }
+  .story h3 + p { font-size: 15px; }
+  .stage { margin-top: 16px; border-radius: 20px; }
+  .stage.desktop { padding: 10px 10px 4px; }
+  .stage.phone { padding: 24px 24px 4px; }
+  .closing { padding-block: 72px; }
+  .footer .wrap { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M12 17v3.5M8 20.5h8"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3.500 6 4.500 4.500L12.500 6"/></symbol>
+    <symbol id="i-out" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11 11 5M6 5h5v5"/></symbol>
+  </defs>
+</svg>
+
+<header class="header">
+  <div class="wrap">
+    <a class="brand" href="#/"><img src="{{ICON}}" alt="">BlackBean</a>
+    <nav class="progress" aria-label="本页各段" hidden><ol></ol></nav>
+    <nav class="nav" aria-label="主导航">
+      <div class="product">
+        <button type="button" aria-expanded="false" aria-controls="products">产品<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>
+        <ul id="products" hidden>
+          <li>
+            <button type="button" aria-expanded="false" aria-controls="agent-clients">Agent<svg width="14" height="14" aria-hidden="true"><use href="#i-down"/></svg></button>
+            <ul class="clients" id="agent-clients" aria-label="Agent 的客户端" hidden>
+              <li><a href="#/windows" data-client="windows"><svg width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg>Windows</a></li>
+              <li><a href="#/android" data-client="android"><svg width="18" height="18" aria-hidden="true"><use href="#i-phone"/></svg>安卓</a></li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+      <a href="#/changelog">更新日志</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="page home" data-page="agent" data-title="Agent">
+    <div class="hero">
+      <div class="wrap">
+        <img src="{{ICON}}" alt="">
+        <h1 tabindex="-1" lang="en">BlackBean</h1>
+        <p class="intro">跑在你自己电脑上的人工智能编程助手，手机也能接着用。基于 OpenCode 定制。</p>
+      </div>
+    </div>
+    <div class="panels">
+      <section class="panel" id="panel-windows" aria-label="电脑版" data-client="windows" data-active>
+        <div class="get">
+          <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
+          <p class="facts" data-desktop-facts>版本 1.3.0，约 323 兆，Windows 64 位</p>
+        </div>
+{{DESKTOP_STORIES}}
+        <div class="closing wrap">
+          <h2>看完了，装一个试试</h2>
+          <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
+        </div>
+      </section>
+      <section class="panel" id="panel-android" aria-label="安卓版" data-client="android">
+        <div class="get">
+          <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
+          <p class="facts">版本 1.3.0，约 {{ANDROID_KB}} 千字节，安卓 8.0 及以上。要先和电脑配对</p>
+        </div>
+{{PHONE_STORIES}}
+        <div class="closing wrap">
+          <h2>看完了，装一个试试</h2>
+          <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="page wrap" data-page="changelog" data-title="更新日志">
+    <h1 class="title" tabindex="-1">更新日志</h1>
+    <ol class="releases">
+{{RELEASES}}
+    </ol>
+    <p class="after"><a class="more" href="https://github.com/jeffrey0328/blackbean-dev/releases" target="_blank" rel="noopener">在 GitHub 查看全部版本<svg width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg></a></p>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>BlackBean 基于 OpenCode 定制，与 OpenCode 官方没有任何关系。原项目 OpenCode 采用 MIT 协议。</p>
+    <a href="https://github.com/jeffrey0328/blackbean-dev" target="_blank" rel="noopener">代码仓库<svg width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg></a>
+  </div>
+</footer>
+
+<!--proto--><div class="toast" role="status"></div><!--/proto-->
+
+<script>
+(function () {
+  var pages = Array.from(document.querySelectorAll("[data-page]"))
+  var links = Array.from(document.querySelectorAll(".nav a"))
+  var positions = {}
+  var current = location.hash
+  var clicked = false
+  history.scrollRestoration = "manual"
+
+  var panels = document.querySelector(".panels")
+  var choices = Array.from(document.querySelectorAll(".nav a[data-client]"))
+  function select(client) {
+    panels.dataset.client = client
+    Array.from(panels.children).forEach(function (panel) { panel.toggleAttribute("data-active", panel.dataset.client === client) })
+    renderProgress()
+  }
+
+  // The bar names the sections of the client on screen, and fills to the section the reading line (35% down) is in.
+  var header = document.querySelector(".header")
+  var progress = document.querySelector(".progress")
+  var steps = progress.querySelector("ol")
+  var sections = []
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  function renderProgress() {
+    sections = Array.from(panels.querySelector("[data-active]").querySelectorAll(".part"))
+    steps.style.setProperty("--n", sections.length)
+    steps.replaceChildren()
+    sections.forEach(function (section, index) {
+      var item = document.createElement("li")
+      var button = document.createElement("button")
+      button.type = "button"
+      button.textContent = section.querySelector("h2").textContent
+      button.addEventListener("click", function () { go(index) })
+      item.append(button)
+      steps.append(item)
+    })
+    measure()
+  }
+  function measure() {
+    if (progress.hidden || !sections.length) return
+    var line = scrollY + innerHeight * 0.35
+    var tops = sections.map(function (section) { return section.getBoundingClientRect().top + scrollY })
+    var ends = sections.map(function (section) { return section.getBoundingClientRect().bottom + scrollY })
+    var index = tops.reduce(function (found, top, i) { return line >= top ? i : found }, -1)
+    var fill = 0
+    if (index >= 0) {
+      var end = index + 1 < tops.length ? tops[index + 1] : ends[index]
+      fill = (index + Math.min(1, (line - tops[index]) / (end - tops[index]))) / tops.length
+    }
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) fill = 1
+    steps.style.setProperty("--fill", fill * 100 + "%")
+    Array.from(steps.children).forEach(function (item, i) {
+      if (i === index) item.firstChild.setAttribute("aria-current", "true")
+      else item.firstChild.removeAttribute("aria-current")
+    })
+  }
+  function go(index) {
+    var top = sections[index].querySelector("h2").getBoundingClientRect().top + scrollY - header.offsetHeight - 16
+    scrollTo({ top: top, behavior: reduced.matches ? "auto" : "smooth" })
+  }
+  var frame = 0
+  function update() {
+    frame = 0
+    header.toggleAttribute("data-scrolled", scrollY > 8)
+    measure()
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update)
+  }
+  addEventListener("scroll", schedule, { passive: true })
+  addEventListener("resize", schedule)
+  addEventListener("load", schedule)
+
+  // A demo plays while it is on screen, from its start each time it comes into view, and loads shortly before. With
+  // reduced motion none starts by itself; the poster stays until the reader presses play.
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  var demos = new Map()
+  var near = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return
+      near.unobserve(entry.target)
+      if (!entry.target.src) entry.target.src = entry.target.dataset.src
+    })
+  }, { rootMargin: "600px 0px" })
+  var seen = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      var demo = demos.get(entry.target)
+      if (!entry.isIntersecting) return demo.video.pause()
+      if (entry.intersectionRatio < 0.5) return
+      if (!demo.video.src) demo.video.src = demo.video.dataset.src
+      demo.video.currentTime = 0
+      if (!demo.stopped) demo.video.play().catch(function () {})
+    })
+  }, { threshold: [0, 0.5] })
+  document.querySelectorAll(".stage").forEach(function (stage) {
+    var demo = { video: stage.querySelector("video"), button: stage.querySelector("[data-play]"), stopped: still }
+    function label() { demo.button.textContent = demo.video.paused ? "播放" : "暂停" }
+    function toggle() {
+      demo.stopped = !demo.video.paused
+      if (demo.stopped) return demo.video.pause()
+      if (!demo.video.src) demo.video.src = demo.video.dataset.src
+      demo.video.play().catch(label)
+    }
+    demo.video.addEventListener("play", label)
+    demo.video.addEventListener("pause", label)
+    demo.video.addEventListener("click", toggle)
+    demo.button.addEventListener("click", toggle)
+    var full = stage.querySelector("[data-full]")
+    if (full) full.addEventListener("click", function () {
+      if (!demo.video.src) demo.video.src = demo.video.dataset.src
+      if (demo.video.requestFullscreen) return demo.video.requestFullscreen()
+      demo.video.webkitEnterFullscreen()
+    })
+    label()
+    demos.set(demo.video, demo)
+    near.observe(demo.video)
+    seen.observe(demo.video)
+  })
+
+  // Each story rises into place the first time it is reached. Hidden only by script, so nothing is lost without it.
+  if (!still) {
+    var reveal = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return
+        entry.target.classList.remove("waiting")
+        reveal.unobserve(entry.target)
+      })
+    }, { threshold: 0.1 })
+    document.querySelectorAll(".story").forEach(function (story) {
+      story.classList.add("waiting")
+      reveal.observe(story)
+    })
+  }
+
+  // An Android visitor most likely wants the Android build.
+  select(/Android/i.test(navigator.userAgent) ? "android" : "windows")
+
+  function show(initial) {
+    open(false)
+    var parts = location.hash.replace(/^#\/?/, "").split("/")
+    var page = pages.find(function (item) { return item.dataset.page === parts[0] }) || pages[0]
+    pages.forEach(function (item) { item.hidden = item !== page })
+    links.filter(function (link) { return !link.dataset.client }).forEach(function (link) {
+      if (link.getAttribute("href") === "#/" + page.dataset.page) link.setAttribute("aria-current", "page")
+      else link.removeAttribute("aria-current")
+    })
+    opener.toggleAttribute("data-current", page === pages[0])
+    progress.hidden = page !== pages[0]
+    document.title = page.dataset.title + " · BlackBean"
+    delete panels.dataset.moved
+    if (page === pages[0]) {
+      // The address always names the client on screen, so back, forward and a shared link open the same one.
+      var client = choices.some(function (choice) { return choice.dataset.client === parts[0] }) ? parts[0] : panels.dataset.client
+      if (!initial && client !== panels.dataset.client) panels.dataset.moved = client
+      select(client)
+      if (parts[0] !== client) history.replaceState(history.state, "", "#/" + client)
+    }
+    choices.forEach(function (choice) {
+      if (page === pages[0] && choice.dataset.client === panels.dataset.client) choice.setAttribute("aria-current", "true")
+      else choice.removeAttribute("aria-current")
+    })
+    current = location.hash
+
+    // Back and forward return to where the reader was; a link starts at its target.
+    if (!initial && !clicked) return scrollTo(0, positions[current] || 0)
+    clicked = false
+    var section = parts[1] && page.querySelector("#" + CSS.escape(parts[1]))
+    if (section) section.scrollIntoView()
+    else scrollTo(0, 0)
+    if (!initial) (section || page).querySelector("h1, h2").focus({ preventScroll: true })
+  }
+
+  addEventListener("scroll", function () { if (location.hash === current) positions[current] = scrollY }, { passive: true })
+  addEventListener("hashchange", function () { show(false) })
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest('a[href^="#/"]')
+    if (!link) return
+    if (link.getAttribute("href") === location.hash) {
+      event.preventDefault()
+      clicked = true
+      return show(false)
+    }
+    clicked = true
+  })
+
+  var menu = document.querySelector("#products")
+  var opener = document.querySelector("[aria-controls=products]")
+  var product = document.querySelector(".product")
+  var agent = menu.querySelector(":scope > li")
+  var agentButton = agent.querySelector("button")
+  var clients = agent.querySelector(".clients")
+  var leave
+  function open(shown) {
+    menu.hidden = !shown
+    opener.setAttribute("aria-expanded", String(shown))
+    if (!shown) showClients(false)
+  }
+  // Opened on the second level only by choosing Agent; a mouse that leaves Agent closes it after a short pause, so it can reach the list.
+  function showClients(shown) {
+    clients.hidden = !shown
+    agentButton.setAttribute("aria-expanded", String(shown))
+    clients.removeAttribute("data-flip")
+    if (shown && clients.getBoundingClientRect().right > innerWidth - 8) clients.setAttribute("data-flip", "")
+  }
+  opener.addEventListener("click", function () { open(menu.hidden) })
+  agentButton.addEventListener("click", function () { showClients(true) })
+  agent.addEventListener("pointerenter", function (event) {
+    if (event.pointerType !== "mouse") return
+    clearTimeout(leave)
+    showClients(true)
+  })
+  agent.addEventListener("pointerleave", function (event) {
+    if (event.pointerType !== "mouse") return
+    leave = setTimeout(showClients, 200, false)
+  })
+  document.addEventListener("click", function (event) { if (!product.contains(event.target)) open(false) })
+  addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return
+    if (!clients.hidden) {
+      showClients(false)
+      agentButton.focus()
+    } else if (!menu.hidden) {
+      open(false)
+      opener.focus()
+    }
+  })
+
+  /*proto*/
+  var toast = document.querySelector(".toast")
+  var timer
+  document.querySelectorAll("[data-download]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      toast.textContent = "这是原型，不会真的下载。上线后点这里会下载" + button.dataset.download + "。"
+      toast.dataset.open = ""
+      clearTimeout(timer)
+      timer = setTimeout(function () { delete toast.dataset.open }, 4000)
+    })
+  })
+  /*/proto*/
+
+  /*site*/
+  fetch("/latest.yml", { cache: "no-store" })
+    .then(function (response) {
+      if (!response.ok) throw new Error(String(response.status))
+      return response.text()
+    })
+    .then(function (text) {
+      var path = text.match(/^path: (.+)$/m)
+      var size = text.match(/^\s*size: (\d+)/m)
+      var version = text.match(/^version: (.+)$/m)
+      if (!path || !size || !version) return
+      document.querySelectorAll("[data-desktop-link]").forEach(function (link) { link.href = "/download/" + path[1].trim() })
+      document.querySelector("[data-desktop-facts]").textContent = "版本 " + version[1].trim() + "，约 " + Math.round(Number(size[1]) / 1048576) + " 兆，Windows 64 位"
+    })
+    .catch(function () {})
+  /*/site*/
+
+  show(true)
+})()
+</script>
+</body>
+</html>
