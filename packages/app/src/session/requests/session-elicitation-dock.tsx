@@ -252,24 +252,21 @@ function SecretWindows(props: SecretProps) {
                 <Show when={field.type === "string" && field} fallback={<Control field={field} dock={props.dock} />}>
                   {(text) => (
                     <>
-                      <div data-slot="question-text">
-                        <bdi>{text().title ?? text().key}</bdi>
+                      <div data-slot="elicitation-field-head">
+                        <div data-slot="question-text">
+                          <bdi>{text().title ?? text().key}</bdi>
+                        </div>
+                        <Show when={text().description}>
+                          {(description) => (
+                            <div data-slot="elicitation-description">
+                              <LinkedText text={description()} />
+                            </div>
+                          )}
+                        </Show>
                       </div>
-                      <Show when={text().description}>
-                        {(description) => (
-                          <div data-slot="elicitation-description">
-                            <LinkedText text={description()} />
-                          </div>
-                        )}
-                      </Show>
                       <div data-slot="windows-question-custom-row">
                         <Icon name="edit" size="normal" />
-                        <SecretInput
-                          field={text()}
-                          dock={props.dock}
-                          slot="windows-question-custom"
-                          placeholder={language.t("ui.question.custom.answerPlaceholder")}
-                        />
+                        <SecretInput field={text()} dock={props.dock} slot="windows-question-custom" />
                       </div>
                     </>
                   )}
@@ -354,14 +351,7 @@ function SecretComposer(props: SecretProps) {
               </Button>
             </div>
             <Show when={inline()}>
-              {(field) => (
-                <SecretInput
-                  field={field()}
-                  dock={props.dock}
-                  slot="question-custom-input"
-                  placeholder={language.t("ui.question.custom.placeholder")}
-                />
-              )}
+              {(field) => <SecretInput field={field()} dock={props.dock} slot="question-custom-input" />}
             </Show>
             <div data-slot="question-footer-actions">
               <Button
@@ -386,12 +376,7 @@ function SecretComposer(props: SecretProps) {
                     {(text) => (
                       <>
                         <span data-slot="elicitation-title">{text().title ?? text().key}</span>
-                        <SecretInput
-                          field={text()}
-                          dock={props.dock}
-                          slot="question-custom-input"
-                          placeholder={language.t("ui.question.custom.placeholder")}
-                        />
+                        <SecretInput field={text()} dock={props.dock} slot="question-custom-input" />
                       </>
                     )}
                   </Show>
@@ -405,14 +390,16 @@ function SecretComposer(props: SecretProps) {
   )
 }
 
-function SecretInput(props: { field: FormStringField; dock: Dock; slot: string; placeholder: string }) {
+function SecretInput(props: { field: FormStringField; dock: Dock; slot: string }) {
+  const language = useLanguage()
+
   return (
     <input
       type={inputType(props.field.format)}
       data-slot={props.slot}
       autocomplete={props.field.format === "secret" ? "new-password" : undefined}
       value={props.dock.draft().text[props.field.key] ?? ""}
-      placeholder={props.field.placeholder ?? props.placeholder}
+      placeholder={props.field.placeholder ?? language.t("session.secret.placeholder")}
       disabled={props.dock.busy()}
       aria-label={props.field.title ?? props.field.key}
       onInput={(event) => props.dock.setText(props.field.key, event.currentTarget.value)}
