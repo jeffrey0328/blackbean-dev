@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The web app reads prefers-color-scheme from this theme's light or dark parent. -->
+    <style name="Shell" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FAFAFA</item>
+    </style>
+</resources>

@@ -1,0 +1,59 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id "com.android.application"
+}
+
+// The package follows the product version, so there is nothing extra to bump.
+def product = new JsonSlurper().parse(file("../../desktop/package.json")).version
+def (major, minor, patch) = product.tokenize(".")*.toInteger()
+
+// Release signing reads a KEY=value file kept outside the repository.
+def signing = new Properties()
+def signingFile = System.getenv("BLACKBEAN_ANDROID_ENV")
+if (signingFile) file(signingFile).withInputStream { signing.load(it) }
+
+android {
+    namespace "com.jeffreyhubprivate.blackbean"
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+
+    defaultConfig {
+        applicationId "com.jeffreyhubprivate.blackbean"
+        minSdk 26
+        targetSdk 35
+        versionCode major * 10000 + minor * 100 + patch
+        versionName product
+        buildConfigField "String", "WEB_URL", "\"${project.findProperty("webUrl") ?: "https://agent.jeffrey-hub-private.com/blackbean/"}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    sourceSets {
+        main.res.srcDirs += "../../desktop/icons/prod/android"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        if (signingFile) {
+            release {
+                storeFile file(signing.KEYSTORE)
+                storePassword signing.STORE_PASSWORD
+                keyAlias signing.KEY_ALIAS
+                keyPassword signing.KEY_PASSWORD
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (signingFile) signingConfig signingConfigs.release
+        }
+    }
+}

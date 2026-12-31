@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">黑豆</string>
+    <string name="offline">Could not open the page. Check your network and try again.</string>
+    <string name="retry">Retry</string>
+</resources>
