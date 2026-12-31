@@ -61,6 +61,7 @@ const values: Record<string, string> = {
   ICON: await shrink("packages/desktop/icons/prod/icon.png", 192, "image/webp"),
   ICON_SMALL: await shrink("packages/desktop/icons/prod/icon.png", 64, "image/png"),
   PHONE: await shrink(".stride/29/phone-home.png", 780, "image/webp"),
+  DESKTOP: await shrink(".stride/134/desktop-home.png", 1282, "image/webp"),
   COUNT: String(releases.length),
   RELEASES: items.join("\n"),
 }

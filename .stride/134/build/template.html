@@ -115,6 +115,8 @@ main { flex: 1; }
 .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 26px; }
 .shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; text-align: center; }
 :root[data-theme="dark"] .shot img { filter: brightness(0.9); }
+.shot.desktop { margin-top: 64px; }
+.shot.desktop img { border-radius: 12px; }
 
 /* Install */
 .guide { display: grid; grid-template-columns: 200px minmax(0, 680px); gap: 72px; margin-top: 48px; }
@@ -170,6 +172,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 @media (max-width: 900px) {
   .home { grid-template-columns: minmax(0, 1fr); gap: 48px; }
   .shot { width: 270px; margin-inline: auto; }
+  .shot.desktop { width: auto; margin-top: 48px; }
   .guide { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 24px; }
   .toc ul { position: static; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .releases > li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 28px; }
@@ -265,6 +268,10 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
         <figcaption>手机上的对话列表</figcaption>
       </figure>
     </div>
+    <figure class="shot desktop">
+      <img src="{{DESKTOP}}" width="1282" height="800" alt="电脑上的黑豆首页：左边是按项目排列的对话，中间是输入框和最近对话">
+      <figcaption>电脑上的首页，画面里是示例对话</figcaption>
+    </figure>
   </div>
 
   <div class="page wrap" data-page="install" data-title="安装与配对">
@@ -285,7 +292,9 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
           <p>需要 Windows 64 位系统。</p>
           <ol class="steps">
             <li>在<a href="#/">下载页</a>点“下载电脑版”。安装包约 323 兆。</li>
-            <li>双击下载好的安装包，等它装完。</li>
+            <li>双击下载好的安装包，等它装完。
+              <p>安装包没有数字签名，系统可能会拦一下。如果弹出“Windows 已保护你的电脑”，确认安装包是从本站下载的，点“更多信息”，再点“仍要运行”。</p>
+            </li>
             <li>打开黑豆。只在电脑上用的话，到这里就装好了。</li>
           </ol>
         </section>
