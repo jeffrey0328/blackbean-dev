@@ -201,13 +201,34 @@ for (const motion of ["no-preference", "reduce"] as const) {
   await page.context().close()
 }
 
-// Both demos decode.
-{
-  const page = await open(1440, 900, "light")
-  await page.waitForFunction(() => Array.from(document.querySelectorAll("video")).every((node) => node.readyState >= 1), null, { timeout: 5000 }).catch(() => {})
-  const sizes = await page.evaluate(() => Array.from(document.querySelectorAll("video")).map((node) => `${node.videoWidth}x${node.videoHeight} ${node.duration.toFixed(0)}s`))
-  console.log(`demos: ${sizes.join(", ")}`)
-  expect(sizes.every((size) => !size.startsWith("0x")), `demo did not decode: ${sizes}`)
+// Every feature plays its own clip.
+for (const [width, client] of [[1440, "windows"], [1440, "android"], [390, "windows"], [390, "android"]] as const) {
+  const page = await open(width, 900, "light", `#/${client}`, "no-preference")
+  const buttons = page.locator(`#panel-${client} .features button`)
+  const seen = new Set<string>()
+  for (let index = 0; index < (await buttons.count()); index++) {
+    await buttons.nth(index).click()
+    const video = page.locator(`#panel-${client} video`)
+    await page
+      .waitForFunction((id: string) => {
+        const node = document.querySelector<HTMLVideoElement>(`#panel-${id} video`)!
+        return !node.paused && node.currentTime > 0.2
+      }, client, { timeout: 8000 })
+      .catch(() => {})
+    const state = await video.evaluate((node: HTMLVideoElement) => ({ paused: node.paused, width: node.videoWidth, src: node.src.length, seconds: node.duration }))
+    const name = await buttons.nth(index).textContent()
+    expect(!state.paused && state.width > 0, `${client}@${width} ${name}: ${JSON.stringify(state)}`)
+    seen.add(`${state.src}/${state.seconds}`)
+  }
+  expect(seen.size === (await buttons.count()), `${client}@${width}: ${seen.size} different clips for ${await buttons.count()} features`)
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(over <= 0, `${client}@${width}: overflow ${over}`)
+  console.log(`${client}@${width}: ${await buttons.count()} features play`)
+  if (width === 1440 || client === "android") {
+    await buttons.nth(client === "windows" ? 9 : 2).click()
+    await page.waitForTimeout(5000)
+    await page.screenshot({ path: path.join(import.meta.dir, `../shots/full/feature-${client}-${width}.png`), fullPage: true })
+  }
   await page.context().close()
 }
 

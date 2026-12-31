@@ -113,17 +113,19 @@ main { flex: 1; }
 .switch[data-client="android"]::before { transform: translateX(100%); }
 /* Both panels share one cell, so switching never moves what sits below them. */
 .panels { display: grid; margin-top: 40px; }
-.panel { grid-area: 1 / 1; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 40px; align-items: start; min-width: 0; }
+.panel { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 32px; min-width: 0; }
 .panel:not([data-active]) { visibility: hidden; opacity: 0; transition: opacity 140ms ease-out, visibility 0s 140ms; }
 .panel h2 { font-size: 24px; line-height: 1.4; font-weight: 630; letter-spacing: -0.015em; }
-.panel h2 + p { margin-top: 8px; }
-.points { margin-top: 16px; display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
-.points li { position: relative; padding-inline-start: 18px; }
-.points li::before { content: ""; position: absolute; inset-inline-start: 2px; top: 0.78em; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
-.panel .button { width: 100%; margin-top: 28px; }
+.panel h2 + p { margin-top: 8px; max-width: 36em; }
+.about { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 40px; align-items: start; }
+.about .button { width: 100%; }
 .facts { margin-top: 10px; color: var(--muted); font-size: 14px; line-height: 1.6; }
-.panel .more { margin-top: 8px; }
 .after { margin-top: 16px; }
+.demo { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; }
+.features { display: grid; gap: 2px; }
+.features button { min-height: 44px; padding-inline: 14px; border-radius: 10px; color: var(--muted); font-size: 15px; text-align: start; transition: background-color 160ms ease-out, color 160ms ease-out; }
+.features button:hover { background: var(--hover); color: var(--text); }
+.features button[aria-pressed="true"] { background: var(--deep); color: var(--text); font-weight: 600; }
 .shot video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 26px; background: #fff; }
 .shot figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 16px; margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
 .controls { display: inline-flex; gap: 4px; }
@@ -132,7 +134,7 @@ main { flex: 1; }
 :root[data-theme="dark"] .shot video { filter: brightness(0.9); }
 .shot.desktop video { border-radius: 12px; }
 .shot.desktop video:fullscreen { border: 0; border-radius: 0; background: #000; filter: none; }
-.shot.phone { width: 250px; justify-self: center; }
+.shot.phone { width: 270px; justify-self: center; }
 
 /* Motion: content rises into place once, and a switched panel arrives from the side of its tab. */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
@@ -143,7 +145,7 @@ main { flex: 1; }
 .page:not([hidden]) > :nth-child(4) { animation-delay: 180ms; }
 .page:not([hidden]) > :nth-child(n + 5) { animation-delay: 240ms; }
 .panel[data-active] > * { animation: arrive 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.panel[data-active] > .shot { animation-delay: 80ms; animation-duration: 520ms; }
+.panel[data-active] > .demo { animation-delay: 80ms; animation-duration: 520ms; }
 .panels[data-moved="android"] { --from: 28px; }
 .panels[data-moved="windows"] { --from: -28px; }
 .button { transition: background-color 160ms ease-out, transform 160ms ease-out; }
@@ -201,9 +203,12 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
 
 @media (max-width: 900px) {
   /* One column: the panels no longer share a height, so the hidden one leaves the layout. */
-  .panel { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .panel:not([data-active]) { display: none; }
-  .panel > div { max-width: 420px; }
+  .about, .demo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .about .get { max-width: 420px; }
+  /* The list turns into a row of choices above the demo. */
+  .features { display: flex; flex-wrap: wrap; gap: 8px; }
+  .features button { border: 1px solid var(--line); }
   .guide { grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 24px; }
   .toc ul { position: static; display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .releases > li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 28px; }
@@ -266,46 +271,54 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
     </div>
     <div class="panels">
       <section class="panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" data-client="windows" data-active>
-        <div>
-          <h2>电脑版</h2>
-          <p>在自己的 Windows 电脑上，让人工智能帮你处理项目里的代码。</p>
-          <ul class="points">
-            <li>对话按项目排列，可以搜索和置顶</li>
-            <li>右侧可以看改动、打开网页、查文件、用终端</li>
-            <li>能连接手机，在手机上接着用</li>
-          </ul>
-          <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
-          <p class="facts">版本 1.3.0，约 323 兆，Windows 64 位</p>
-          <a class="more" href="#/install/windows">安装步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+        <div class="about">
+          <div>
+            <h2>电脑版</h2>
+            <p>在自己的 Windows 电脑上，让人工智能帮你处理项目里的代码。点下面的功能看实际操作，画面里的对话是示例内容。</p>
+          </div>
+          <div class="get">
+            <button class="button" type="button" data-download="电脑版 1.3.0 的安装包">下载电脑版</button>
+            <p class="facts">版本 1.3.0，约 323 兆，Windows 64 位</p>
+            <a class="more" href="#/install/windows">安装步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+          </div>
         </div>
-        <figure class="shot desktop">
-          <video muted loop playsinline width="1098" height="698" poster="{{DESKTOP}}" src="{{DESKTOP_VIDEO}}" aria-label="电脑版操作演示：在项目里新建对话，输入“给首页加一个下载按钮”，黑豆读取并修改文件后回复，再打开右侧的审查查看改动"></video>
-          <figcaption>
-            <span>提一句要求，它改好文件，右侧查看改动（示例内容）</span>
-            <span class="controls"><button type="button" data-play>暂停</button><button type="button" data-full>全屏</button></span>
-          </figcaption>
-        </figure>
+        <div class="demo">
+          <div class="features" role="group" aria-label="电脑版功能演示">
+{{DESKTOP_FEATURES}}
+          </div>
+          <figure class="shot desktop">
+            <video muted loop playsinline width="1320" height="914"></video>
+            <figcaption>
+              <span data-caption></span>
+              <span class="controls"><button type="button" data-play>暂停</button><button type="button" data-full>全屏</button></span>
+            </figcaption>
+          </figure>
+        </div>
       </section>
       <section class="panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android" data-client="android">
-        <div>
-          <h2>安卓版</h2>
-          <p>在手机上接着用电脑上的黑豆。要先和电脑配对，对话和代码都在电脑上。</p>
-          <ul class="points">
-            <li>扫电脑上的二维码完成配对</li>
-            <li>查看、搜索和新建对话</li>
-            <li>配对了多台电脑时可以切换</li>
-          </ul>
-          <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
-          <p class="facts">版本 1.3.0，约 333 千字节，安卓 8.0 及以上</p>
-          <a class="more" href="#/install/android">安装和配对步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+        <div class="about">
+          <div>
+            <h2>安卓版</h2>
+            <p>在手机上接着用电脑上的黑豆。要先和电脑配对，对话和代码都在电脑上。点下面的功能看实际操作，画面里的对话是示例内容。</p>
+          </div>
+          <div class="get">
+            <button class="button" type="button" data-download="安卓版 1.3.0 的安装包">下载安卓版</button>
+            <p class="facts">版本 1.3.0，约 333 千字节，安卓 8.0 及以上</p>
+            <a class="more" href="#/install/android">安装和配对步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
+          </div>
         </div>
-        <figure class="shot phone">
-          <video muted loop playsinline width="390" height="844" poster="{{PHONE}}" src="{{PHONE_VIDEO}}" aria-label="手机操作演示：在对话列表里打开电脑上的对话，输入“按钮文字改成立即下载”并发送，黑豆在电脑上改好后回复"></video>
-          <figcaption>
-            <span>接着电脑上的对话提要求（示例内容）</span>
-            <span class="controls"><button type="button" data-play>暂停</button></span>
-          </figcaption>
-        </figure>
+        <div class="demo">
+          <div class="features" role="group" aria-label="安卓版功能演示">
+{{PHONE_FEATURES}}
+          </div>
+          <figure class="shot phone">
+            <video muted loop playsinline width="540" height="1168"></video>
+            <figcaption>
+              <span data-caption></span>
+              <span class="controls"><button type="button" data-play>暂停</button></span>
+            </figcaption>
+          </figure>
+        </div>
       </section>
     </div>
   </div>
@@ -404,8 +417,28 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
   // Only the demo on screen plays, from its start each time it comes into view. With reduced motion none starts by
   // itself; the poster stays until the reader presses play.
   var still = matchMedia("(prefers-reduced-motion: reduce)").matches
-  var demos = Array.from(document.querySelectorAll(".shot")).map(function (figure) {
+  var demos = Array.from(document.querySelectorAll(".demo")).map(function (block) {
+    var figure = block.querySelector(".shot")
     var demo = { video: figure.querySelector("video"), button: figure.querySelector("[data-play]"), stopped: still, shown: false }
+    var caption = figure.querySelector("[data-caption]")
+    var features = Array.from(block.querySelectorAll(".features button"))
+    function pick(feature) {
+      features.forEach(function (item) { item.setAttribute("aria-pressed", String(item === feature)) })
+      demo.video.poster = feature.dataset.poster
+      demo.video.src = feature.dataset.video
+      demo.video.setAttribute("aria-label", feature.textContent + "演示：" + feature.dataset.caption)
+      caption.textContent = feature.dataset.caption
+    }
+    pick(features[0])
+    features.forEach(function (feature) {
+      feature.addEventListener("click", function () {
+        pick(feature)
+        if (!still) demo.video.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 280, easing: "ease-out" })
+        // Picking a feature is asking to see it, whatever was paused before.
+        demo.stopped = false
+        demo.video.play().catch(label)
+      })
+    })
     function label() { demo.button.textContent = demo.video.paused ? "播放" : "暂停" }
     demo.video.addEventListener("play", label)
     demo.video.addEventListener("pause", label)

@@ -60,14 +60,44 @@ async function shrink(file: string, width: number, type: string) {
 async function video(name: string) {
   return `data:video/mp4;base64,${Buffer.from(await Bun.file(path.join(import.meta.dir, `../media/${name}.mp4`)).arrayBuffer()).toString("base64")}`
 }
+// The clips each client offers, in the order listed; recorded by clips-desktop.ts and clips-phone.ts.
+const features = {
+  desktop: [
+    ["devices", "切换电脑", "在左上角换一台电脑，项目和对话跟着换"],
+    ["secret", "打码输密码", "需要密码时弹出打码输入框，内容不进聊天记录"],
+    ["cards", "提问与权限卡", "拿不准就用卡片问你，运行命令前先请你批准"],
+    ["subagent", "子代理", "派子代理去查，主对话不用等，查完自动回报"],
+    ["quote", "引用评论", "选中回复里的一句，加上评论，让它照着做"],
+    ["automation", "定时自动化", "说一句就建好定时任务，也能随时立即运行"],
+    ["provider", "添加模型服务", "添加自己的模型服务，自动获取模型列表"],
+    ["extension", "拓展免重启", "装上拓展不用重启，右侧马上多出新面板"],
+    ["mention", "拓展进 @ 列表", "拓展可以把自己的内容放进 @ 列表"],
+    ["card", "拓展自定义卡片", "拓展可以在输入框里放自己的卡片"],
+  ],
+  phone: [
+    ["connect", "连接电脑", "扫电脑上的二维码，电脑确认后就连上了"],
+    ["conversation", "新建对话", "在手机上开新对话，活在电脑上干"],
+    ["cards", "提问与权限", "手机上就能回答问题、批准命令"],
+    ["secret", "打码输密码", "手机上填密码，同样不进聊天记录"],
+    ["devices", "切换电脑", "配了多台电脑，点顶部名字就能换"],
+  ],
+}
+// Each poster is its video's first frame.
+async function choices(client: keyof typeof features, width: number) {
+  const buttons: string[] = []
+  for (const [key, name, caption] of features[client]) {
+    const poster = await shrink(`.stride/134/media/${client}-${key}.png`, width, "image/webp")
+    buttons.push(
+      `<button type="button" aria-pressed="false" data-caption="${caption}" data-poster="${poster}" data-video="${await video(`${client}-${key}`)}">${name}</button>`,
+    )
+  }
+  return buttons.join("\n")
+}
 const values: Record<string, string> = {
   ICON: await shrink("packages/desktop/icons/prod/icon.png", 192, "image/webp"),
   ICON_SMALL: await shrink("packages/desktop/icons/prod/icon.png", 64, "image/png"),
-  // Recorded by desktop-drive.ts and phone-demo.ts; each poster is its video's first frame.
-  PHONE: await shrink(".stride/134/media/phone.png", 390, "image/webp"),
-  DESKTOP: await shrink(".stride/134/media/desktop.png", 1100, "image/webp"),
-  PHONE_VIDEO: await video("phone"),
-  DESKTOP_VIDEO: await video("desktop"),
+  DESKTOP_FEATURES: await choices("desktop", 1320),
+  PHONE_FEATURES: await choices("phone", 540),
   COUNT: String(releases.length),
   RELEASES: items.join("\n"),
 }

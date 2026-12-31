@@ -14,16 +14,17 @@
 - 首版原型由 Claude Opus 5.6 执行。用户还没确认。
 - 页面加一点动效；下载页用切换选 Windows 或安卓，选哪个看哪个的介绍和下载按钮。
 - Mac 和苹果（含苹果手机）先不显示。这一条盖过 `plan.md` 里“苹果手机怎么办”和“没有 macOS 版”的内容。
-- 演示视频 `.stride/134/demo.mp4`，重录用 `build/record.ts`。
+- 演示帧率要高；操作以展示功能和特色为主，按功能点选播放。
+- 页面总览视频 `.stride/134/demo.mp4`，重录用 `build/record.ts`。
 
-## 页面里的两段操作演示怎么来的
+## 页面里的功能演示怎么来的
 
-- `.stride/134/media/` 下是电脑版和手机的演示视频及首帧图。内容是示例数据，回复来自本地脚本模型 `build/demo-model.ts`，不联网。
-- 准备工作目录：7za 解开发布安装包（不要运行安装包本身），把其中的 `resources/app.asar` 解到 `appdir/`，再把 `opencode-cli.exe`、`opencode-cli.version`、`icons` 放进 `appdir/resources/`；同版本的普通 Electron 解到 `electron/`。本机现成的在 `D:\BleackBean-Env\tmp\task134`。
-- 起应用：`bun build/desktop-demo.ts <工作目录> <不存在的临时目录>`（一直运行）。每录一遍换一个新目录。
-- 录电脑版：`bun build/desktop-drive.ts <窗口句柄> <窗口进程号> <原片.mp4>`，先设 `FFMPEG`。
-- 录手机：先用 `.stride/29/build.mjs` 构建手机网页（`VITE_OPENCODE_SERVER_MODE=relay`），再跑 `bun build/phone-demo.ts <构建上级目录> <临时目录> <视频目录>`。
-- 原片要裁掉开头的等待和电脑版 1 像素窗口边框后放进 `media/`。
+- `.stride/134/media/` 下是 15 段每秒 60 帧的演示及首帧图：电脑版 10 段、安卓版（手机网页）5 段。对话是示例，回复来自本地脚本模型 `build/demo-model.ts`，不联网。
+- 用户点名要的电脑版内容：打码输密码、定时自动化、添加模型服务、引用评论、权限卡和问题卡、子代理、拓展免重启、拓展进 @ 列表、拓展在输入框内放卡片；安卓版要连接电脑、新建对话、对话内功能；两端都要切换设备。
+- 准备工作目录（本机现成的在 `D:\BleackBean-Env\tmp\task134`）：7za 解开发布安装包（不要运行安装包本身），`resources/app.asar` 解到 `appdir/`，`opencode-cli.exe`、`opencode-cli.version`、`icons` 放进 `appdir/resources/`；同版本普通 Electron 解到 `electron/`；`demo-extension/build.ts` 构建到 `work-orders/`；`.stride/29/build.mjs`（`VITE_OPENCODE_SERVER_MODE=relay`）构建到 `phone/blackbean/`。
+- 起环境：`bun build/demo-world.ts <工作目录> <不存在的临时目录>`（一直运行；含应用、第二台“电脑”、手机中继替身）。录制会改变状态，重录换新目录。
+- 录电脑版：`bun build/clips-desktop.ts <窗口句柄> <原片目录> <片段名...>`；录手机：`bun build/clips-phone.ts <原片目录> <片段名...>`；再跑 `python build/encode.py <电脑原片目录> <手机原片目录>`。三者都要先设 `FFMPEG`。
+- 录添加模型服务时发现：添加自定义服务后，第一次在输入框换到它的模型不生效，再选一次才生效。没查原因、没改应用；演示停在模型列表。
 
 ## 还没做完的
 
