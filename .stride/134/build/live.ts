@@ -30,10 +30,14 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const)
       if (message.type() === "error" || message.type() === "warning") problems.push(`console ${label}: ${message.text()}`)
     })
     page.on("pageerror", (error) => problems.push(`pageerror ${label}: ${error.message}`))
-    page.on("requestfailed", (request) => problems.push(`request failed ${label}: ${request.url()} ${request.failure()?.errorText}`))
+    page.on("requestfailed", (request) => {
+      // Moving to another demo cancels the range request of the one left behind; that is not a failure.
+      if (request.failure()?.errorText === "net::ERR_ABORTED" && new URL(request.url()).pathname.startsWith("/media/")) return
+      problems.push(`request failed ${label}: ${request.url()} ${request.failure()?.errorText}`)
+    })
     let latestFetched = false
     page.on("response", (response) => {
-      if (response.status() >= 400) problems.push(`http ${response.status()} ${label}: ${response.url()}`)
+      if (response.status() < 200 || response.status() >= 400) problems.push(`http ${response.status()} ${label}: ${response.url()}`)
       if (response.url() === `${origin}/latest.yml` && response.status() === 200) latestFetched = true
       if (!response.url().startsWith(origin) && !response.url().startsWith("data:")) problems.push(`external request ${label}: ${response.url()}`)
     })

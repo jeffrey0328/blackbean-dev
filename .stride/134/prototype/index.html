@@ -85,8 +85,8 @@ h1:focus, h2:focus { outline: none; }
 /* Header */
 .header { position: sticky; top: 0; z-index: 10; }
 .header::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px);
-  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+  content: ""; position: absolute; inset: 0 0 -16px 0; z-index: -1; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(18px);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
   opacity: 0; pointer-events: none; transition: opacity 200ms ease-out;
 }
 .header[data-scrolled]::before { opacity: 1; }

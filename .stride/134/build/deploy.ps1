@@ -24,4 +24,6 @@ scp @ssh "$site\index.html" "${server}:${remote}/index.html.new"
 if ($LASTEXITCODE -ne 0) { throw 'upload of index.html failed' }
 ssh @ssh $server "mv ${remote}/index.html.new ${remote}/index.html"
 if ($LASTEXITCODE -ne 0) { throw 'moving index.html into place failed' }
+ssh @ssh $server "chmod -R u=rwX,go=rX ${remote}"
+if ($LASTEXITCODE -ne 0) { throw 'setting permissions on the site folder failed' }
 Write-Output "published $site to ${server}:${remote}"

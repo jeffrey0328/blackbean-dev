@@ -2,7 +2,7 @@
 
 ## 从哪里接
 
-- 目录 `D:\ProductDev\blackbean-dev`，分支 `blackbean/task-614-website-1850a`（原型已提交，未推送）。
+- 目录 `D:\ProductDev\blackbean-dev`，分支 `blackbean/task-614-website-1850a`（已推送到 origin，并通过合并请求合并到 main；合并请求编号见任务台记录）。
 - 任务台：项目 14，任务 #134（内部编号 614），模式为人工验收，进行中。
 - 原型 `.stride/134/prototype/index.html`，已挂到任务产出。改 `.stride/134/build/template.html` 后重新生成（`build/build.ts`，再跑 `build/check.ts`），直接改 `index.html` 会被覆盖。
 - 首版范围和设计依据见 `.stride/134/plan.md`；截图在 `.stride/134/shots/`。
