@@ -113,7 +113,7 @@ main { flex: 1; }
 .switch[data-client="android"]::before { transform: translateX(100%); }
 /* Both panels share one cell, so switching never moves what sits below them. */
 .panels { display: grid; margin-top: 40px; }
-.panel { grid-area: 1 / 1; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 64px; align-items: start; min-width: 0; }
+.panel { grid-area: 1 / 1; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 40px; align-items: start; min-width: 0; }
 .panel:not([data-active]) { visibility: hidden; opacity: 0; transition: opacity 140ms ease-out, visibility 0s 140ms; }
 .panel h2 { font-size: 24px; line-height: 1.4; font-weight: 630; letter-spacing: -0.015em; }
 .panel h2 + p { margin-top: 8px; }
@@ -124,11 +124,15 @@ main { flex: 1; }
 .facts { margin-top: 10px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .panel .more { margin-top: 8px; }
 .after { margin-top: 16px; }
-.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 26px; }
-.shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; text-align: center; }
-:root[data-theme="dark"] .shot img { filter: brightness(0.9); }
-.shot.desktop img { border-radius: 12px; }
-.shot.phone { width: 240px; justify-self: center; }
+.shot video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 26px; background: #fff; }
+.shot figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 16px; margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
+.controls { display: inline-flex; gap: 4px; }
+.controls button { min-width: 56px; min-height: 44px; border-radius: 10px; color: var(--text); font-size: 14px; font-weight: 550; transition: background-color 160ms ease-out; }
+.controls button:hover { background: var(--hover); }
+:root[data-theme="dark"] .shot video { filter: brightness(0.9); }
+.shot.desktop video { border-radius: 12px; }
+.shot.desktop video:fullscreen { border: 0; border-radius: 0; background: #000; filter: none; }
+.shot.phone { width: 250px; justify-self: center; }
 
 /* Motion: content rises into place once, and a switched panel arrives from the side of its tab. */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
@@ -275,8 +279,11 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
           <a class="more" href="#/install/windows">安装步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
         </div>
         <figure class="shot desktop">
-          <img src="{{DESKTOP}}" width="1282" height="800" alt="电脑上的黑豆首页：左边是按项目排列的对话，中间是输入框和最近对话">
-          <figcaption>电脑上的首页，画面里是示例对话</figcaption>
+          <video muted loop playsinline width="1098" height="698" poster="{{DESKTOP}}" src="{{DESKTOP_VIDEO}}" aria-label="电脑版操作演示：在项目里新建对话，输入“给首页加一个下载按钮”，黑豆读取并修改文件后回复，再打开右侧的审查查看改动"></video>
+          <figcaption>
+            <span>提一句要求，它改好文件，右侧查看改动（示例内容）</span>
+            <span class="controls"><button type="button" data-play>暂停</button><button type="button" data-full>全屏</button></span>
+          </figcaption>
         </figure>
       </section>
       <section class="panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android" data-client="android">
@@ -293,8 +300,11 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
           <a class="more" href="#/install/android">安装和配对步骤<svg width="16" height="16" aria-hidden="true"><use href="#i-chevron"/></svg></a>
         </div>
         <figure class="shot phone">
-          <img src="{{PHONE}}" width="390" height="844" alt="手机上的黑豆：顶部是已配对的电脑，下面是搜索框和两条对话，右下角是新建对话按钮">
-          <figcaption>手机上的对话列表，画面里是示例对话</figcaption>
+          <video muted loop playsinline width="390" height="844" poster="{{PHONE}}" src="{{PHONE_VIDEO}}" aria-label="手机操作演示：在对话列表里打开电脑上的对话，输入“按钮文字改成立即下载”并发送，黑豆在电脑上改好后回复"></video>
+          <figcaption>
+            <span>接着电脑上的对话提要求（示例内容）</span>
+            <span class="controls"><button type="button" data-play>暂停</button></span>
+          </figcaption>
         </figure>
       </section>
     </div>
@@ -390,11 +400,41 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
     })
     Array.from(panels.children).forEach(function (panel) { panel.toggleAttribute("data-active", panel.dataset.client === client) })
   }
+
+  // Only the demo on screen plays, from its start each time it comes into view. With reduced motion none starts by
+  // itself; the poster stays until the reader presses play.
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  var demos = Array.from(document.querySelectorAll(".shot")).map(function (figure) {
+    var demo = { video: figure.querySelector("video"), button: figure.querySelector("[data-play]"), stopped: still, shown: false }
+    function label() { demo.button.textContent = demo.video.paused ? "播放" : "暂停" }
+    demo.video.addEventListener("play", label)
+    demo.video.addEventListener("pause", label)
+    demo.button.addEventListener("click", function () {
+      demo.stopped = !demo.video.paused
+      if (demo.stopped) demo.video.pause()
+      else demo.video.play().catch(label)
+    })
+    var full = figure.querySelector("[data-full]")
+    if (full) full.addEventListener("click", function () { demo.video.requestFullscreen() })
+    label()
+    return demo
+  })
+  function play() {
+    demos.forEach(function (demo) {
+      var shown = !demo.video.closest("[data-page]").hidden && demo.video.closest(".panel").hasAttribute("data-active")
+      if (shown === demo.shown) return
+      demo.shown = shown
+      if (!shown) return demo.video.pause()
+      demo.video.currentTime = 0
+      if (!demo.stopped) demo.video.play().catch(function () {})
+    })
+  }
   // The address keeps the choice, so a shared link or the back button opens the same client.
   function choose(client) {
     if (client === switcher.dataset.client) return
     panels.dataset.moved = client
     select(client)
+    play()
     history.replaceState(history.state, "", "#/" + client)
     current = location.hash
   }
@@ -422,6 +462,7 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--deep); font-famil
     document.title = page.dataset.title + " · 黑豆"
     current = location.hash
     if (tabs.some(function (tab) { return tab.dataset.client === parts[0] })) select(parts[0])
+    play()
 
     // Back and forward return to where the reader was; a link starts at its target.
     if (!initial && !clicked) return scrollTo(0, positions[current] || 0)

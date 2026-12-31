@@ -16,11 +16,14 @@
 - Mac 和苹果（含苹果手机）先不显示。这一条盖过 `plan.md` 里“苹果手机怎么办”和“没有 macOS 版”的内容。
 - 演示视频 `.stride/134/demo.mp4`，重录用 `build/record.ts`。
 
-## 电脑版截图怎么来的
+## 页面里的两段操作演示怎么来的
 
-- `.stride/134/desktop-home.png` 取自 1.3.0 发布安装包解出的程序，独立的临时用户目录，对话是示例数据。
-- 重截：`bun .stride/134/build/desktop-demo.ts <解出的程序目录> <不存在的临时目录>`，再用 `python .stride/134/build/desktop-shot.py <窗口句柄> <输出.png>`。
-- 不要运行安装包本身，用 7za 解开即可。
+- `.stride/134/media/` 下是电脑版和手机的演示视频及首帧图。内容是示例数据，回复来自本地脚本模型 `build/demo-model.ts`，不联网。
+- 准备工作目录：7za 解开发布安装包（不要运行安装包本身），把其中的 `resources/app.asar` 解到 `appdir/`，再把 `opencode-cli.exe`、`opencode-cli.version`、`icons` 放进 `appdir/resources/`；同版本的普通 Electron 解到 `electron/`。本机现成的在 `D:\BleackBean-Env\tmp\task134`。
+- 起应用：`bun build/desktop-demo.ts <工作目录> <不存在的临时目录>`（一直运行）。每录一遍换一个新目录。
+- 录电脑版：`bun build/desktop-drive.ts <窗口句柄> <窗口进程号> <原片.mp4>`，先设 `FFMPEG`。
+- 录手机：先用 `.stride/29/build.mjs` 构建手机网页（`VITE_OPENCODE_SERVER_MODE=relay`），再跑 `bun build/phone-demo.ts <构建上级目录> <临时目录> <视频目录>`。
+- 原片要裁掉开头的等待和电脑版 1 像素窗口边框后放进 `media/`。
 
 ## 还没做完的
 

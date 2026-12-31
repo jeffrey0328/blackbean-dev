@@ -57,11 +57,17 @@ async function shrink(file: string, width: number, type: string) {
     { source, width, type },
   )
 }
+async function video(name: string) {
+  return `data:video/mp4;base64,${Buffer.from(await Bun.file(path.join(import.meta.dir, `../media/${name}.mp4`)).arrayBuffer()).toString("base64")}`
+}
 const values: Record<string, string> = {
   ICON: await shrink("packages/desktop/icons/prod/icon.png", 192, "image/webp"),
   ICON_SMALL: await shrink("packages/desktop/icons/prod/icon.png", 64, "image/png"),
-  PHONE: await shrink(".stride/29/phone-home.png", 780, "image/webp"),
-  DESKTOP: await shrink(".stride/134/desktop-home.png", 1282, "image/webp"),
+  // Recorded by desktop-drive.ts and phone-demo.ts; each poster is its video's first frame.
+  PHONE: await shrink(".stride/134/media/phone.png", 390, "image/webp"),
+  DESKTOP: await shrink(".stride/134/media/desktop.png", 1100, "image/webp"),
+  PHONE_VIDEO: await video("phone"),
+  DESKTOP_VIDEO: await video("desktop"),
   COUNT: String(releases.length),
   RELEASES: items.join("\n"),
 }

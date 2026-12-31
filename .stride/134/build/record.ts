@@ -1,4 +1,4 @@
-// Records the switch between the two clients and the page motion. Usage: bun .stride/134/build/record.ts
+// Records the two client demos playing in the page and the switch between them. Usage: bun .stride/134/build/record.ts
 import path from "node:path"
 import { createRequire } from "node:module"
 import { pathToFileURL } from "node:url"
@@ -19,20 +19,13 @@ const page = await context.newPage()
 await page.goto(pathToFileURL(path.join(import.meta.dir, "../prototype/index.html")).href)
 await installOverlay(page)
 await page.mouse.move(640, 500)
-await say(page, "打开下载页，默认显示 Windows")
-await sleep(2500)
-await say(page, "切换到安卓：介绍、截图和下载按钮一起换")
+await say(page, "打开下载页，电脑版的操作演示自动播放")
+await page.mouse.wheel(0, 260)
+await sleep(21_000)
+await say(page, "切换到安卓，换成手机上的操作演示")
 await press(page, page.locator("#tab-android"))
-await sleep(2000)
-await say(page, "切回 Windows")
-await press(page, page.locator("#tab-windows"))
-await sleep(2000)
-await say(page, "进入安装与配对")
-await press(page, page.locator('.nav a[href="#/install"]'))
-await sleep(2000)
-await say(page, "从安装步骤回到安卓版的下载")
-await press(page, page.locator('#android a[href="#/android"]'))
-await sleep(3000)
+await page.mouse.wheel(0, 120)
+await sleep(14_000)
 
 const video = page.video()
 await context.close()

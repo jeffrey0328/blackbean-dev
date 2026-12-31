@@ -176,6 +176,41 @@ for (const scheme of ["light", "dark"] as const) {
   await page.context().close()
 }
 
+// Only the demo on screen plays; it can be paused; with reduced motion it waits for the reader.
+for (const motion of ["no-preference", "reduce"] as const) {
+  const page = await open(1440, 900, "light", "", motion)
+  const playing = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll("video"))
+        .filter((node) => !node.paused)
+        .map((node) => node.closest<HTMLElement>(".panel")!.dataset.client)
+        .join(),
+    )
+  const settle = () => page.waitForTimeout(600)
+  await settle()
+  expect((await playing()) === (motion === "reduce" ? "" : "windows"), `${motion} windows demo: ${await playing()}`)
+  await page.click("#tab-android")
+  await settle()
+  expect((await playing()) === (motion === "reduce" ? "" : "android"), `${motion} android demo: ${await playing()}`)
+  await page.click("#panel-android [data-play]")
+  await settle()
+  expect((await playing()) === (motion === "reduce" ? "android" : ""), `${motion} play button: ${await playing()}`)
+  await page.click('.nav a[href="#/changelog"]')
+  await settle()
+  expect((await playing()) === "", `${motion} off the page: ${await playing()}`)
+  await page.context().close()
+}
+
+// Both demos decode.
+{
+  const page = await open(1440, 900, "light")
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("video")).every((node) => node.readyState >= 1), null, { timeout: 5000 }).catch(() => {})
+  const sizes = await page.evaluate(() => Array.from(document.querySelectorAll("video")).map((node) => `${node.videoWidth}x${node.videoHeight} ${node.duration.toFixed(0)}s`))
+  console.log(`demos: ${sizes.join(", ")}`)
+  expect(sizes.every((size) => !size.startsWith("0x")), `demo did not decode: ${sizes}`)
+  await page.context().close()
+}
+
 // Motion plays by default and not at all when the system asks for less of it.
 for (const motion of ["no-preference", "reduce"] as const) {
   const page = await open(1440, 900, "light", "", motion)
