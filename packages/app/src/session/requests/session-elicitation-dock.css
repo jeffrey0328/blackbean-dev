@@ -19,6 +19,13 @@
     gap: 2px;
   }
 
+  [data-slot="elicitation-privacy"] {
+    font-size: 13px;
+    line-height: var(--line-height-compact);
+    color: var(--v2-text-text-muted);
+    overflow-wrap: anywhere;
+  }
+
   [data-slot="elicitation-title"] {
     font-size: 13px;
     font-weight: 500;

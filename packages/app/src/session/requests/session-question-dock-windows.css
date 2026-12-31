@@ -1,4 +1,4 @@
-[data-component="session-question-dock"][data-variant="windows"] {
+:is([data-component="session-question-dock"], [data-component="session-elicitation-dock"])[data-variant="windows"] {
   min-block-size: 0;
 
   > [data-component="dock-prompt"] {
