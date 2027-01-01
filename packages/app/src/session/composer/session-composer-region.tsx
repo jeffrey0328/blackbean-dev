@@ -1,4 +1,5 @@
 import { createMemo, Show, type JSX } from "solid-js"
+import type { FormInfo } from "@opencode/client/promise"
 import { SessionElicitationDock } from "@/session/requests/session-elicitation-dock"
 import { SessionPermissionDock } from "@/session/requests/session-permission-dock"
 import { SessionQuestionDock } from "@/session/requests/session-question-dock"
@@ -7,6 +8,11 @@ import type { SessionComposerRegionController } from "./session-composer-region-
 import { ComposerMorph, Grow } from "./spring-height"
 
 type RequestCardKind = "question" | "permission"
+
+// A private input sits beside the composer on the desktop, as a question or a permission does.
+function secretForm(form: FormInfo | undefined) {
+  return form?.metadata?.kind === "secret"
+}
 
 type SessionComposerRegionState = Pick<
   SessionComposerRegionController["state"],
@@ -34,11 +40,15 @@ export function SessionComposerRegion(props: {
   connected?: boolean
 }) {
   const controller = props.controller
+
   // The pending requests form a deck: only the front card is drawn, and resolving it reveals the next.
   const activeRequest = createMemo<RequestCardKind | undefined>(() => {
     if (!props.newDesktop) return undefined
+
     if (controller.state.questionRequest()) return "question"
+
     if (controller.state.permissionRequest()) return "permission"
+
     return undefined
   })
 
@@ -48,7 +58,9 @@ export function SessionComposerRegion(props: {
     const elicitation = controller.state.elicitationRequest()
     const permission = controller.state.permissionRequest()
 
-    const alongside = props.newDesktop && !websearch && !elicitation && (!!question || !!permission)
+    const alongside =
+      props.newDesktop && !websearch && (secretForm(elicitation) || (!elicitation && (!!question || !!permission)))
+
     const composer = !controller.child() && (alongside || (controller.showComposer() && !controller.state.blocked()))
 
     return { key: composer ? "composer" : "docks", websearch, question, elicitation, permission, composer }
@@ -70,7 +82,7 @@ export function SessionComposerRegion(props: {
       >
         <div class="relative z-[70] flex flex-col">
           {props.above}
-          <ComposerMorph face={face()} instant={(face) => !!face.question}>
+          <ComposerMorph face={face()} instant={(face) => !!face.question || secretForm(face.elicitation)}>
             {(current) => (
               <div
                 class="flex flex-col"
@@ -89,7 +101,13 @@ export function SessionComposerRegion(props: {
                   {(request) => <SessionQuestionDock request={request} onSubmit={controller.onResponseSubmit} />}
                 </Grow>
 
-                <Grow when={current().elicitation} fade card class={controller.child() ? "mb-2" : undefined}>
+                <Grow
+                  when={current().elicitation}
+                  instant={secretForm(current().elicitation)}
+                  fade={!secretForm(current().elicitation)}
+                  card
+                  class={controller.child() ? "mb-2" : undefined}
+                >
                   {(request) => <SessionElicitationDock request={request} onSubmit={controller.onResponseSubmit} />}
                 </Grow>
 

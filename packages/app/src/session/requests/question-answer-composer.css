@@ -1,5 +1,6 @@
 /* The question dock that answers from the composer: preset answers in a card, the custom answer and actions below. */
-[data-component="session-question-dock"][data-composer] > [data-component="dock-prompt"][data-kind="question"] {
+:is([data-component="session-question-dock"], [data-component="session-elicitation-dock"])[data-composer]
+  > [data-component="dock-prompt"][data-kind="question"] {
   --question-custom-mark-duration: 180ms;
 
   gap: 8px;

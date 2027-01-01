@@ -978,6 +978,7 @@ export const dict = {
   "session.elicitation.selectPlaceholder": "Select an option",
   "session.secret.title": "Private input",
   "session.secret.description": "Kept out of the chat. Saved to a temporary file that is deleted when this run ends.",
+  "session.secret.placeholder": "Type it here",
   "session.websearch.title": "Third-party web search",
   "session.websearch.description": "Select the search provider agents use to search the web",
   "session.websearch.provider": "Search provider",
