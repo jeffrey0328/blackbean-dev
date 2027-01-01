@@ -265,15 +265,19 @@ function SecretWindows(props: SecretProps) {
                         <div data-slot="question-text">
                           <bdi>{text().title ?? text().key}</bdi>
                         </div>
-                        <Show when={text().description}>
-                          {(description) => (
-                            <div data-slot="elicitation-description">
-                              <LinkedText text={description()} />
-                            </div>
-                          )}
-                        </Show>
-                        <Show when={index() === 0}>
-                          <div data-slot="elicitation-privacy">{props.message}</div>
+                        <Show when={text().description || index() === 0}>
+                          <div data-slot="elicitation-notes">
+                            <Show when={text().description}>
+                              {(description) => (
+                                <div data-slot="elicitation-description">
+                                  <LinkedText text={description()} />
+                                </div>
+                              )}
+                            </Show>
+                            <Show when={index() === 0}>
+                              <div data-slot="elicitation-privacy">{props.message}</div>
+                            </Show>
+                          </div>
                         </Show>
                       </div>
                       <div data-slot="windows-question-custom-row">
@@ -338,14 +342,16 @@ function SecretComposer(props: SecretProps) {
               <div data-slot="question-text">
                 <bdi>{inline()?.title ?? inline()?.key ?? language.t("session.secret.title")}</bdi>
               </div>
-              <Show when={inline()?.description}>
-                {(description) => (
-                  <div data-slot="elicitation-description">
-                    <LinkedText text={description()} />
-                  </div>
-                )}
-              </Show>
-              <div data-slot="elicitation-privacy">{props.message}</div>
+              <div data-slot="elicitation-notes">
+                <Show when={inline()?.description}>
+                  {(description) => (
+                    <div data-slot="elicitation-description">
+                      <LinkedText text={description()} />
+                    </div>
+                  )}
+                </Show>
+                <div data-slot="elicitation-privacy">{props.message}</div>
+              </div>
             </div>
           </>
         }
