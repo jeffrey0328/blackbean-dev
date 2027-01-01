@@ -246,10 +246,19 @@ function SecretWindows(props: SecretProps) {
       >
         <Show when={!store.minimized}>
           <div data-slot="windows-question-content" data-scrollable>
-            <div data-slot="elicitation-privacy">{props.message}</div>
             <For each={props.dock.fields()}>
-              {(field) => (
-                <Show when={field.type === "string" && field} fallback={<Control field={field} dock={props.dock} />}>
+              {(field, index) => (
+                <Show
+                  when={field.type === "string" && field}
+                  fallback={
+                    <>
+                      <Show when={index() === 0}>
+                        <div data-slot="elicitation-privacy">{props.message}</div>
+                      </Show>
+                      <Control field={field} dock={props.dock} />
+                    </>
+                  }
+                >
                   {(text) => (
                     <>
                       <div data-slot="elicitation-field-head">
@@ -262,6 +271,9 @@ function SecretWindows(props: SecretProps) {
                               <LinkedText text={description()} />
                             </div>
                           )}
+                        </Show>
+                        <Show when={index() === 0}>
+                          <div data-slot="elicitation-privacy">{props.message}</div>
                         </Show>
                       </div>
                       <div data-slot="windows-question-custom-row">
