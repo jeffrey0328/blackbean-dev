@@ -949,6 +949,7 @@ export const dict = {
   "settings.providers.custom.models.fetch.title": "获取的模型",
   "settings.providers.custom.models.fetch.example": "{{protocol}} · 示例列表",
   "settings.providers.custom.models.fetch.added": "已添加",
+  "settings.providers.custom.models.fetch.removing": "将移除",
   "settings.providers.custom.models.fetch.apply": "填入选中",
   "settings.providers.custom.key.label": "API 密钥",
   "settings.providers.custom.key.placeholder": "留空以保留已保存的密钥",

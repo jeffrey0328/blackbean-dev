@@ -12,18 +12,28 @@ const models = Array.from({ length: 23 }, (_, index) => ({
 function Example() {
   const dialog = useDialog()
   const [selected, setSelected] = createSignal<string[]>([])
+  const [removing, setRemoving] = createSignal<string[]>([])
 
   const open = () =>
     dialog.show(() => (
       <ModelFetchDialog
         open
-        disabled={!selected().length}
+        disabled={!selected().length && !removing().length}
         models={models}
         selected={selected()}
+        removing={removing()}
         added={(id) => id === "model-01"}
-        toggle={(id) =>
+        toggle={(id) => {
+          if (id === "model-01") {
+            setRemoving((current) =>
+              current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+            )
+
+            return
+          }
+
           setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
-        }
+        }}
         apply={() => dialog.close()}
       />
     ))

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+﻿import { expect, test } from "@playwright/test"
 import { provider, SERVER } from "../utils/app"
 import { APP_READY_TIMEOUT } from "../utils/waits"
 import { mockWorkspace } from "../utils/workspace"
@@ -454,7 +454,7 @@ test("searches fetched models and keeps selections across the list", async ({ pa
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
   const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
   await expect(fetched.getByRole("checkbox")).toHaveCount(23)
-  await expect(fetched.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
+  await expect(fetched.getByRole("checkbox", { name: /model-01/ })).toBeEnabled()
   await fetched.getByRole("checkbox", { name: /model-02/ }).check()
   await expect(fetched.locator('[data-component="tag"]')).toHaveCSS("border-radius", "9999px")
   await page.emulateMedia({ colorScheme: "light" })
@@ -534,7 +534,7 @@ test("fetching custom models lists them and saves selected models without verifi
   ])
   expect(verified).toEqual([])
   await expect(fetched.getByRole("checkbox", { name: /one/ })).toBeChecked()
-  await expect(fetched.getByRole("checkbox", { name: /one/ })).toBeDisabled()
+  await expect(fetched.getByRole("checkbox", { name: /one/ })).toBeEnabled()
   await fetched.getByRole("checkbox", { name: "two", exact: true }).check()
   const apply = fetched.getByRole("button", { name: "Add selected", exact: true })
   const cancel = fetched.getByRole("button", { name: "Cancel", exact: true })
@@ -561,7 +561,7 @@ test("fetching custom models lists them and saves selected models without verifi
   await expect(settings.getByLabel("API key", { exact: true })).toHaveValue("sk-acme")
   await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
   await expect(fetched.getByRole("checkbox", { name: /two/ })).toBeChecked()
-  await expect(fetched.getByRole("checkbox", { name: /two/ })).toBeDisabled()
+  await expect(fetched.getByRole("checkbox", { name: /two/ })).toBeEnabled()
   await expect(fetched.getByRole("checkbox", { name: /one/ })).toBeChecked()
   await expect(fetched.getByRole("checkbox", { name: /unselected/ })).not.toBeChecked()
   await expect(fetched.getByRole("button", { name: "Add selected", exact: true })).toBeDisabled()
@@ -1100,7 +1100,7 @@ test("desktop model connections: saving a custom provider returns to the picker"
   await add.getByLabel("Model ID", { exact: true }).fill("acme-large")
   await add.getByRole("button", { name: "Fetch models", exact: true }).click()
   const fetched = page.getByRole("dialog", { name: "Fetched models", exact: true })
-  await expect(fetched.getByRole("checkbox", { name: /acme-large/ })).toBeDisabled()
+  await expect(fetched.getByRole("checkbox", { name: /acme-large/ })).toBeEnabled()
   await fetched.getByRole("checkbox", { name: "acme-second", exact: true }).check()
   await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(fetched).toBeHidden()
@@ -1874,7 +1874,7 @@ test("adding another custom provider connection uses a clean account form and ke
     await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
     await expect(model).toHaveValue("home-model")
     await settings.getByRole("button", { name: "Fetch models", exact: true }).click()
-    await expect(fetched.getByRole("checkbox", { name: "home-model Already added", exact: true })).toBeDisabled()
+    await expect(fetched.getByRole("checkbox", { name: "home-model Already added", exact: true })).toBeEnabled()
     await fetched.getByRole("button", { name: "Cancel", exact: true }).click()
     await settings.getByRole("button", { name: "Add", exact: true }).click()
     await expect(group.getByRole("radio", { name: "Home", exact: true })).toBeChecked()
@@ -2193,7 +2193,7 @@ test("fetching models marks saved models including hidden ones without selecting
 
   for (const id of ["saved", "hidden"]) {
     await expect(fetched.getByRole("checkbox", { name: `${id} Already added`, exact: true })).toBeChecked()
-    await expect(fetched.getByRole("checkbox", { name: `${id} Already added`, exact: true })).toBeDisabled()
+    await expect(fetched.getByRole("checkbox", { name: `${id} Already added`, exact: true })).toBeEnabled()
   }
 
   await expect(fetched.getByRole("checkbox", { name: "catalog", exact: true })).not.toBeChecked()
@@ -2762,7 +2762,7 @@ test("edits an inactive connection in place and confirms removal through the las
   await fetched.getByRole("button", { name: "Add selected", exact: true }).click()
   await expect(add.getByLabel("Model ID", { exact: true })).toHaveValue("old-model")
   await add.getByRole("button", { name: "Fetch models", exact: true }).click()
-  await expect(fetched.getByRole("checkbox", { name: "old-model Already added", exact: true })).toBeDisabled()
+  await expect(fetched.getByRole("checkbox", { name: "old-model Already added", exact: true })).toBeEnabled()
 })
 
 test("editing a connection shows no model visibility switch and keeps each model's saved visibility", async ({

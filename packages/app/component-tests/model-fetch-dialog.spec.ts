@@ -9,7 +9,7 @@ test("scrolls the entire list and preserves selections when searching", async ({
 
   await expect(dialog.getByRole("checkbox")).toHaveCount(23)
   await expect(dialog.getByRole("button", { name: /page/i })).toHaveCount(0)
-  await expect(dialog.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
+  await expect(dialog.getByRole("checkbox", { name: /model-01/ })).toBeEnabled()
   await dialog.getByRole("checkbox", { name: /model-02/ }).check()
   const tags = dialog.locator('[data-component="tag"]')
   await expect(tags).toHaveText(["Example 02"])

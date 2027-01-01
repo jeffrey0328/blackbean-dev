@@ -46,6 +46,7 @@ import {
   customProviderAccountConfigChanged,
   customProviderCredentialRejected,
   customProviderEndpointChanged,
+  customProviderFetchApplies,
   customProviderFetchReady,
   customProviderFormBusy,
   customProviderFormView,
@@ -320,12 +321,10 @@ export function CustomProviderForm(props: CustomProviderFormProps & { onCancel?:
             open={view().fetch?.status === "ready"}
             models={fetched()?.models ?? []}
             selected={fetched()?.selected ?? []}
+            removing={fetched()?.removed ?? []}
             added={modelPresent}
-            disabled={(() => {
-              const fetch = view().fetch
-
-              return view().disabled || fetch?.status !== "ready" || !fetch.selected.length
-            })()}
+            removable={(id) => !protectedModels(view().draft.id.trim()).includes(id)}
+            disabled={view().disabled || !customProviderFetchApplies(view().fetch)}
             toggle={(id) => dispatch({ type: "models.fetch.toggled", id })}
             apply={() => dispatch({ type: "models.fetch.applied" })}
             retry={(() => {
