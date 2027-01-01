@@ -112,6 +112,7 @@ export function ModelLibrary(props: {
     contextEdited: boolean
     suggestions: Suggestion[]
     selected: string[]
+    removing: string[]
     fetchOpen: boolean
   }>({
     editing: false,
@@ -122,6 +123,7 @@ export function ModelLibrary(props: {
     contextEdited: false,
     suggestions: [],
     selected: [],
+    removing: [],
     fetchOpen: false,
   })
 
@@ -259,12 +261,15 @@ export function ModelLibrary(props: {
 
         if (active.status !== "running" || active.attempt !== attempt) return
 
-        if (models.length) {
+        const removed = Object.fromEntries((operation.remove ?? []).map((id) => [id, null]))
+        const written = { ...removed, ...Object.fromEntries(models) }
+
+        if (Object.keys(written).length) {
           await sdk.api.experimental.config.update(
             modelListPatch({
               providerID: operation.providerID,
               credentialID: target.credentialID,
-              models: Object.fromEntries(models),
+              models: written,
               shown: operation.shown,
             }),
             { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) },
@@ -328,7 +333,7 @@ export function ModelLibrary(props: {
         const next = dispatch({ type: "connection.changed" })
 
         if (current.status === "running" && next !== current) controllers.get(current.attempt)?.abort()
-        setForm({ editing: false, fetchOpen: false, suggestions: [], selected: [] })
+        setForm({ editing: false, fetchOpen: false, suggestions: [], selected: [], removing: [] })
       },
       { defer: true },
     ),
@@ -473,22 +478,32 @@ export function ModelLibrary(props: {
     const providerID = props.providerID
 
     if (!providerID) return
-    setForm({ suggestions: [], selected: [] })
+    setForm({ suggestions: [], selected: [], removing: [] })
     start({ type: "discover", providerID })
   }
+
+  const removable = (id: string) => added(id) && !readonly(id)
 
   const applyModels = () => {
     const providerID = props.providerID
 
     if (!providerID) return
+
     const applied = form.suggestions.filter((item) => form.selected.includes(item.id) && !added(item.id))
+
+    const remove = form.suggestions
+      .filter((item) => form.removing.includes(item.id) && removable(item.id))
+      .map((item) => item.id)
+
     start({
       type: "models.resolve",
       providerID,
-      shown: shownOthers(applied.map((item) => item.id)),
+      // A removal alone writes only the deletions, the way the row's Delete button does; a hidden model stays hidden.
+      shown: applied.length ? shownOthers([...applied.map((item) => item.id), ...remove]) : undefined,
       models: Object.fromEntries(
         applied.map((item) => [item.id, { visible: true, personal: library()[item.id], discovered: item }]),
       ),
+      remove,
     })
   }
 
@@ -503,10 +518,18 @@ export function ModelLibrary(props: {
           error={error() ? errorMessage(error()) : undefined}
           models={form.suggestions}
           selected={form.selected}
+          removing={form.removing}
           added={added}
-          disabled={busy() || !form.selected.some((id) => !added(id))}
+          removable={removable}
+          disabled={
+            busy() || (!form.selected.some((id) => !added(id)) && !form.removing.some((id) => removable(id)))
+          }
           toggle={(id) =>
-            setForm("selected", (ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
+            added(id)
+              ? setForm("removing", (ids) =>
+                  ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+                )
+              : setForm("selected", (ids) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]))
           }
           apply={applyModels}
           retry={!busy() && (!!error() || !form.suggestions.length) ? fetchModels : undefined}
@@ -526,7 +549,7 @@ export function ModelLibrary(props: {
           controllers.get(current.attempt)?.abort()
         }
 
-        setForm({ fetchOpen: false, suggestions: [], selected: [] })
+        setForm({ fetchOpen: false, suggestions: [], selected: [], removing: [] })
       },
     )
     fetchModels()

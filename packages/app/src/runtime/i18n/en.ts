@@ -2003,6 +2003,7 @@ export const dict = {
   "settings.providers.custom.models.fetch.title": "Fetched models",
   "settings.providers.custom.models.fetch.example": "{{protocol}} · Example list",
   "settings.providers.custom.models.fetch.added": "Already added",
+  "settings.providers.custom.models.fetch.removing": "Will be removed",
   "settings.providers.custom.models.fetch.apply": "Add selected",
   "settings.providers.custom.key.label": "API key",
   "settings.providers.custom.key.placeholder": "Leave empty to keep the saved key",

@@ -9,7 +9,7 @@ test("scrolls the entire list and preserves selections when searching", async ({
 
   await expect(dialog.getByRole("checkbox")).toHaveCount(23)
   await expect(dialog.getByRole("button", { name: /page/i })).toHaveCount(0)
-  await expect(dialog.getByRole("checkbox", { name: /model-01/ })).toBeDisabled()
+  await expect(dialog.getByRole("checkbox", { name: /model-01/ })).toBeEnabled()
   await dialog.getByRole("checkbox", { name: /model-02/ }).check()
   const tags = dialog.locator('[data-component="tag"]')
   await expect(tags).toHaveText(["Example 02"])
@@ -41,7 +41,7 @@ test("keyboard reaches the last model in a short desktop window", async ({ page,
   const search = dialog.getByRole("searchbox", { name: "Search models" })
   await search.focus()
 
-  for (let index = 0; index < 22; index++) await page.keyboard.press("Tab")
+  for (let index = 0; index < 23; index++) await page.keyboard.press("Tab")
 
   await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeFocused()
   await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeInViewport()

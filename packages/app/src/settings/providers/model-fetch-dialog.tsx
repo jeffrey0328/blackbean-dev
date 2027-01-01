@@ -20,7 +20,11 @@ export function ModelFetchDialog(props: {
   error?: string
   models: readonly ConfigProvider.ModelSuggestion[]
   selected: readonly string[]
+  /** Already-added models the user unticked; they are removed when the selection is applied. */
+  removing: readonly string[]
   added: (id: string) => boolean
+  /** Added models that cannot be removed here stay checked and disabled. */
+  removable?: (id: string) => boolean
   verification?: Readonly<Record<string, ModelVerificationStatus>>
   toggle: (id: string) => void
   apply: () => void
@@ -127,28 +131,38 @@ export function ModelFetchDialog(props: {
             <p>{language.t("dialog.model.empty")}</p>
           </Show>
           <For each={filtered()}>
-            {(model) => (
-              <label class="settings-custom-provider-model model-library-choice settings-model-fetch-choice">
-                <input
-                  type="checkbox"
-                  disabled={props.loading || props.added(model.id)}
-                  checked={props.added(model.id) || props.selected.includes(model.id)}
-                  onChange={() => props.toggle(model.id)}
-                />
-                <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
-                  <span class="text-13-regular text-v2-text-text-base">{model.name ?? model.id}</span>
-                  <Show when={model.name && model.name !== model.id}>
-                    <small class="text-11-regular text-v2-text-text-muted">{model.id}</small>
+            {(model) => {
+              const added = () => props.added(model.id)
+              const removable = () => props.removable?.(model.id) ?? true
+              const removing = () => props.removing.includes(model.id)
+
+              return (
+                <label class="settings-custom-provider-model model-library-choice settings-model-fetch-choice">
+                  <input
+                    type="checkbox"
+                    disabled={props.loading || (added() && !removable())}
+                    checked={added() ? !removing() : props.selected.includes(model.id)}
+                    onChange={() => props.toggle(model.id)}
+                  />
+                  <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
+                    <span class="text-13-regular text-v2-text-text-base">{model.name ?? model.id}</span>
+                    <Show when={model.name && model.name !== model.id}>
+                      <small class="text-11-regular text-v2-text-text-muted">{model.id}</small>
+                    </Show>
+                    <ModelVerification status={props.verification?.[model.id]} />
+                  </span>
+                  <Show when={added()}>
+                    <small class="shrink-0 text-11-regular text-v2-text-text-muted">
+                      {language.t(
+                        removing()
+                          ? "settings.providers.custom.models.fetch.removing"
+                          : "settings.providers.custom.models.fetch.added",
+                      )}
+                    </small>
                   </Show>
-                  <ModelVerification status={props.verification?.[model.id]} />
-                </span>
-                <Show when={props.added(model.id)}>
-                  <small class="shrink-0 text-11-regular text-v2-text-text-muted">
-                    {language.t("settings.providers.custom.models.fetch.added")}
-                  </small>
-                </Show>
-              </label>
-            )}
+                </label>
+              )
+            }}
           </For>
         </MenuScroll>
       </DialogBody>

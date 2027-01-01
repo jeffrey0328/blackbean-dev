@@ -113,14 +113,16 @@ export type CustomProviderFormIssue =
   | { readonly kind: "validation"; readonly errors: CustomProviderFormErrors }
   | { readonly kind: "request"; readonly error: unknown }
 
-/** The open "fetch models" list, with the IDs the user ticked. */
-type CustomProviderFetch =
+/** The open "fetch models" list, with the IDs the user ticked and the already-added ones unticked. */
+export type CustomProviderFetch =
   | { readonly status: "loading"; readonly attempt: number }
   | { readonly status: "failed"; readonly attempt: number; readonly error: unknown }
   | {
       readonly status: "ready"
       readonly models: readonly ConfigProvider.ModelSuggestion[]
       readonly selected: readonly string[]
+      /** Already-added models the user unticked in the list; they are removed only when the selection is applied. */
+      readonly removed: readonly string[]
       readonly added: readonly string[]
       readonly apiPath?: "/v1"
     }
@@ -710,6 +712,7 @@ export function transitionCustomProviderForm(
           status: "ready",
           models: event.models,
           selected: [],
+          removed: [],
           apiPath: event.apiPath,
           // Saved provider definitions can outlive a connection; only rows in this form belong to this selection.
           added: [...new Set(state.draft.models.map((row) => row.id.trim()).filter(Boolean))],
@@ -722,16 +725,10 @@ export function transitionCustomProviderForm(
   if (event.type === "models.fetch.toggled") {
     const fetch = state.fetch
 
-    if (
-      fetch?.status !== "ready" ||
-      fetch.added.includes(event.id) ||
-      !fetch.models.some((model) => model.id === event.id)
-    )
-      return same
+    if (fetch?.status !== "ready" || !fetch.models.some((model) => model.id === event.id)) return same
 
-    const selected = fetch.selected.includes(event.id)
-      ? fetch.selected.filter((id) => id !== event.id)
-      : [...fetch.selected, event.id]
+    const toggle = (ids: readonly string[]) =>
+      ids.includes(event.id) ? ids.filter((id) => id !== event.id) : [...ids, event.id]
 
     return {
       state: {
@@ -739,7 +736,9 @@ export function transitionCustomProviderForm(
         status: "editing",
         draft: state.draft,
         issue: state.issue,
-        fetch: { ...fetch, selected },
+        fetch: fetch.added.includes(event.id)
+          ? { ...fetch, removed: toggle(fetch.removed) }
+          : { ...fetch, selected: toggle(fetch.selected) },
       },
       effects: [],
     }
@@ -755,6 +754,7 @@ export function transitionCustomProviderForm(
     if (state.fetch?.status !== "ready") return same
 
     const selected = new Set(state.fetch.selected)
+    const removed = new Set(state.fetch.removed)
     const present = new Set(state.draft.models.flatMap((row) => (row.id.trim() ? [row.id.trim()] : [])))
 
     const fetched = state.fetch.models.flatMap((model) =>
@@ -764,7 +764,11 @@ export function transitionCustomProviderForm(
     )
 
     // Only rows the user touched survive: an empty, untouched default row makes way for the fetched ones.
-    const kept = state.draft.models.filter((row) => row.edited || row.id.trim() || row.name.trim())
+    // An already-added model unticked in the list removes its row, and only on apply.
+    const kept = state.draft.models.filter(
+      (row) => (row.edited || row.id.trim() || row.name.trim()) && !removed.has(row.id.trim()),
+    )
+
     const models = [...kept, ...fetched]
 
     const url = URL.canParse(state.draft.baseURL.trim()) ? new URL(state.draft.baseURL.trim()) : undefined
@@ -967,6 +971,11 @@ export function customProviderFormView(state: CustomProviderFormState) {
 /** The form is occupied while it saves, or while a re-login signs in or hands its models over. */
 export function customProviderFormBusy(state: CustomProviderFormState) {
   return state.status === "saving" || state.relogin?.status === "signing" || state.relogin?.status === "taking-over"
+}
+
+/** Whether applying the open fetched-model list changes the form: a new tick or a removal. */
+export function customProviderFetchApplies(fetch: CustomProviderFetch | undefined) {
+  return fetch?.status === "ready" && (fetch.selected.length > 0 || fetch.removed.length > 0)
 }
 
 /** Whether the person changed the address the form opened with. */

@@ -19,6 +19,8 @@ export type LibraryOperation =
       models: Readonly<
         Record<string, { manual?: Parameters; personal?: Parameters; discovered?: Parameters; visible: boolean }>
       >
+      /** Already-added models to delete with the same write; see `models.delete`. */
+      remove?: readonly string[]
       shown?: readonly string[]
     }
   | { type: "library.save"; id: string; parameters: Parameters | null }
