@@ -1011,11 +1011,17 @@ test("gives a Location elicitation's hung reply back after 30 s and closes it on
 
 // The desktop and composer layouts share one rule: the private input sends only once its field has a value.
 for (const layout of [
-  { name: "desktop", settings: { appearance: { conversationSidebar: true } }, submit: "Submit" },
+  {
+    name: "desktop",
+    settings: { appearance: { conversationSidebar: true } },
+    submit: "Submit",
+    keepsComposer: true,
+  },
   {
     name: "composer",
     settings: { appearance: { conversationSidebar: false }, general: { questionComposer: true } },
     submit: "Send",
+    keepsComposer: false,
   },
 ] as const) {
   test(`gates a private input's submit until its field has a value, in the ${layout.name} layout`, async ({ page }) => {
@@ -1050,6 +1056,12 @@ for (const layout of [
     const submit = dock.getByRole("button", { name: layout.submit, exact: true })
     await expect(input).toBeFocused()
     await expect(submit).toBeDisabled()
+
+    if (layout.keepsComposer) {
+      const editor = page.locator('[data-component="composer-editor"]')
+      await expect(editor).toBeVisible()
+      await expect(editor.locator("xpath=ancestor::*[@inert]")).toHaveCount(1)
+    }
 
     await input.fill("hunter2")
     await expect(submit).toBeEnabled()
