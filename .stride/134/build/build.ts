@@ -24,6 +24,15 @@ const version = releases[0].tagName.slice(1)
 const androidVersion = "1.3.0"
 const androidSource = path.join(root, `.stride/133/BlackBean-${androidVersion}-android.apk`)
 const androidKilobytes = Math.round(Bun.file(androidSource).size / 1000)
+// The site's static version line names the shipped desktop build and its installer size, before the page script runs.
+let desktopMegabytes = 323
+if (site) {
+  const release: { assets: { name: string; size: number }[] } =
+    await $`gh release view v${version} --repo ${repo} --json assets`.json()
+  const installer = release.assets.find((asset) => asset.name === `blackbean-${version}.exe`)
+  if (!installer) throw new Error(`Release v${version} has no blackbean-${version}.exe to size the desktop version line`)
+  desktopMegabytes = Math.round(installer.size / 1048576)
+}
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 const inline = (text: string) => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -160,6 +169,8 @@ const values: Record<string, string> = {
   DESKTOP_STORIES: await sections("desktop", 1320, 914),
   PHONE_STORIES: await sections("phone", 540, 1168),
   ANDROID_KB: String(androidKilobytes),
+  DESKTOP_VERSION: site ? version : "1.3.0",
+  DESKTOP_MB: site ? String(desktopMegabytes) : "323",
   RELEASES: items.join("\n"),
 }
 await browser.close()

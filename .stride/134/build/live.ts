@@ -16,6 +16,14 @@ const expect = (ok: boolean, message: string) => {
   if (!ok) problems.push(message)
 }
 
+// The shipped desktop build comes from the live feed, so a new version does not need editing this script.
+const feedText = await (await fetch(`${origin}/latest.yml`)).text()
+const feedVersion = feedText.match(/^version: (.+)$/m)?.[1].trim()
+const feedPath = feedText.match(/^path: (.+)$/m)?.[1].trim()
+const feedSize = Number(feedText.match(/^\s*size: (\d+)/m)?.[1])
+if (!feedVersion || !feedPath || !feedSize) throw new Error("The live latest.yml has no version, path and size")
+const feedFacts = `版本 ${feedVersion}，约 ${Math.round(feedSize / 1048576)} 兆`
+
 const browser = await chromium.launch({
   channel: "msedge",
   args: [`--host-resolver-rules=MAP blackbean.jeffrey-hub-private.com ${ip}`, "--no-proxy-server"],
@@ -55,11 +63,13 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const)
       facts: document.querySelector("[data-desktop-facts]")!.textContent,
     }))
     if (client === "windows") {
-      expect(links.desktop.length === 2 && links.desktop.every((href) => href === "/download/blackbean-1.3.0.exe"), `desktop links ${label}: ${JSON.stringify(links.desktop)}`)
-      expect(links.facts?.includes("约 323 兆"), `desktop facts ${label}: ${links.facts}`)
+      expect(links.desktop.length === 2 && links.desktop.every((href) => href === `/download/${feedPath}`), `desktop links ${label}: ${JSON.stringify(links.desktop)}`)
+      expect(links.facts?.includes(feedFacts), `desktop facts ${label}: ${links.facts}`)
     }
-    if (client === "android")
-      expect(links.android.length === 2 && links.android.every(([href, download]) => href === "/download/BlackBean-1.3.0-android.apk" && download === true), `android links ${label}: ${JSON.stringify(links.android)}`)
+    if (client === "android") {
+      const packages = links.android.map(([href, download]) => ({ href: href ?? "", download }))
+      expect(packages.length === 2 && packages.every((item) => item.download && /^\/download\/BlackBean-1\.3\.0-android\.apk$/.test(item.href)), `android links ${label}: ${JSON.stringify(links.android)}`)
+    }
 
     const videos = page.locator(`#panel-${client} video`)
     const count = await videos.count()
