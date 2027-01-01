@@ -549,7 +549,11 @@
 }
 
 /* The classic card stays narrower than the composer column it answers from; the Windows dock sizes itself. */
-[data-component="session-question-dock"]:not([data-variant="windows"]) > [data-component="dock-prompt"] {
+:is(
+    [data-component="session-question-dock"]:not([data-variant="windows"]),
+    [data-component="session-elicitation-dock"][data-composer]
+  )
+  > [data-component="dock-prompt"] {
   max-inline-size: 640px;
   margin-inline: auto;
   inline-size: 100%;

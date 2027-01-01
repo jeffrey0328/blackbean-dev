@@ -1009,6 +1009,69 @@ test("gives a Location elicitation's hung reply back after 30 s and closes it on
   expect(replies).toHaveLength(1)
 })
 
+// The desktop and composer layouts share one rule: the private input sends only once its field has a value.
+for (const layout of [
+  {
+    name: "desktop",
+    settings: { appearance: { conversationSidebar: true } },
+    submit: "Submit",
+    keepsComposer: true,
+  },
+  {
+    name: "composer",
+    settings: { appearance: { conversationSidebar: false }, general: { questionComposer: true } },
+    submit: "Send",
+    keepsComposer: false,
+  },
+] as const) {
+  test(`gates a private input's submit until its field has a value, in the ${layout.name} layout`, async ({ page }) => {
+    const replies: unknown[] = []
+
+    const form = {
+      id: "frm_secret_gate",
+      sessionID,
+      title: "Login",
+      metadata: { kind: "secret" },
+      fields: [{ key: "password", type: "string", format: "secret", title: "Password" }],
+    }
+
+    await mockWorkspace(page, {
+      name: "RequestDocks",
+      directory,
+      sessions: [{ id: sessionID, title }],
+      forms: () => (replies.length > 0 ? [] : [form]),
+      onFormReply: (reply) => replies.push(reply.body),
+      seed: { tabs: [sessionID], settings: layout.settings },
+    })
+
+    // The desktop layout mounts only on the Windows desktop platform, which the windows-menu fixture stands in for.
+    await page.goto(
+      layout.name === "desktop"
+        ? `/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER, path: sessionHref(sessionID, "sidecar") })}`
+        : sessionHref(sessionID),
+    )
+    await expectSessionTitle(page, title)
+    const dock = page.locator('[data-component="session-elicitation-dock"]')
+    const input = dock.getByLabel("Password", { exact: true })
+    const submit = dock.getByRole("button", { name: layout.submit, exact: true })
+    await expect(input).toBeFocused()
+    await expect(submit).toBeDisabled()
+
+    if (layout.keepsComposer) {
+      const editor = page.locator('[data-component="composer-editor"]')
+      await expect(editor).toBeVisible()
+      await expect(editor.locator("xpath=ancestor::*[@inert]")).toHaveCount(1)
+    }
+
+    await input.fill("hunter2")
+    await expect(submit).toBeEnabled()
+    await input.press("Enter")
+    await expect(dock).toHaveCount(0)
+    await expect(page.locator('[data-component="composer"]')).toBeVisible()
+    expect(replies).toEqual([{ answer: { password: "hunter2" } }])
+  })
+}
+
 test("names the MCP tool, the hook's message and the full input in the permission dock", async ({ page }) => {
   const body = "x".repeat(3000)
   await mockServer(page, {
