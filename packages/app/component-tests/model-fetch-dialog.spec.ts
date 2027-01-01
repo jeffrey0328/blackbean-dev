@@ -41,7 +41,7 @@ test("keyboard reaches the last model in a short desktop window", async ({ page,
   const search = dialog.getByRole("searchbox", { name: "Search models" })
   await search.focus()
 
-  for (let index = 0; index < 22; index++) await page.keyboard.press("Tab")
+  for (let index = 0; index < 23; index++) await page.keyboard.press("Tab")
 
   await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeFocused()
   await expect(dialog.getByRole("checkbox", { name: /model-23/ })).toBeInViewport()
