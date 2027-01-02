@@ -5,6 +5,7 @@ import {
   customProviderCredentialRejected,
   customProviderEntry,
   customProviderEditedEntry,
+  customProviderFetchApplies,
   customProviderFetchReady,
   customProviderFormBusy,
   customProviderFormView,
@@ -818,7 +819,6 @@ test("fetching models adds the selected ones, never overwrites a hand-written ro
 
   const selected = replay(
     [
-      { type: "models.fetch.toggled", id: "studio:lite" },
       { type: "models.fetch.toggled", id: "saved" },
       { type: "models.fetch.toggled", id: "studio-pro" },
     ],
@@ -914,6 +914,93 @@ test("an edit that removed a model lets the fetch re-add it instead of marking i
     "MiniMax-M3.1-Flash",
     "MiniMax-M4",
   ])
+})
+
+test("unticking an already-added fetched model removes it on apply, and unticking back keeps its parameters", () => {
+  const edited = replay([{ type: "model.changed", index: 0, field: "context", value: "32000" }], ready)
+
+  const opened = replay(
+    [
+      { type: "models.fetch.opened" },
+      { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "acme-large" }, { id: "fresh" }] },
+    ],
+    edited,
+  )
+
+  const removing = replay([{ type: "models.fetch.toggled", id: "acme-large" }], opened)
+
+  expect(customProviderFormView(removing).fetch).toMatchObject({ removed: ["acme-large"], selected: [] })
+  expect(customProviderFetchApplies(customProviderFormView(opened).fetch)).toBe(false)
+  expect(customProviderFetchApplies(customProviderFormView(removing).fetch)).toBe(true)
+
+  const back = replay([{ type: "models.fetch.toggled", id: "acme-large" }], removing)
+
+  expect(customProviderFormView(back).fetch).toMatchObject({ removed: [], selected: [] })
+  expect(customProviderFetchApplies(customProviderFormView(back).fetch)).toBe(false)
+
+  const restored = replay([{ type: "models.fetch.toggled", id: "fresh" }], back)
+  const kept = replay([{ type: "models.fetch.applied" }], restored)
+
+  expect(kept.draft.models.map((row) => row.id)).toEqual(["acme-large", "fresh"])
+  expect(kept.draft.models[0]).toMatchObject({ id: "acme-large", context: "32000" })
+
+  // Nothing applied yet: cancelling after unticking changes no row.
+  const cancelled = replay([{ type: "models.fetch.cancelled" }], removing)
+
+  expect(cancelled.draft.models.map((row) => row.id)).toEqual(["acme-large"])
+
+  const applied = replay([{ type: "models.fetch.toggled", id: "fresh" }, { type: "models.fetch.applied" }], removing)
+
+  expect(applied.draft.models.map((row) => row.id)).toEqual(["fresh"])
+})
+
+test("a hand-written model absent from the fetch results is untouched by a removal", () => {
+  const manual = replay(
+    [
+      { type: "model.added" },
+      { type: "model.changed", index: 1, field: "id", value: "hand:typed" },
+      { type: "model.changed", index: 1, field: "context", value: "8000" },
+    ],
+    ready,
+  )
+
+  const opened = replay(
+    [
+      { type: "models.fetch.opened" },
+      { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "acme-large" }, { id: "fresh" }] },
+    ],
+    manual,
+  )
+
+  const applied = replay(
+    [
+      { type: "models.fetch.toggled", id: "acme-large" },
+      { type: "models.fetch.toggled", id: "fresh" },
+      { type: "models.fetch.applied" },
+    ],
+    opened,
+  )
+
+  expect(applied.draft.models.map((row) => row.id)).toEqual(["hand:typed", "fresh"])
+  expect(applied.draft.models[0]).toMatchObject({ id: "hand:typed", context: "8000" })
+})
+
+test("unticking every already-added model leaves a blank row to type in", () => {
+  const opened = replay(
+    [
+      { type: "models.fetch.opened" },
+      { type: "models.fetch.succeeded", attempt: 1, models: [{ id: "acme-large" }] },
+    ],
+    ready,
+  )
+
+  const applied = replay(
+    [{ type: "models.fetch.toggled", id: "acme-large" }, { type: "models.fetch.applied" }],
+    opened,
+  )
+
+  expect(applied.draft.models).toHaveLength(1)
+  expect(applied.draft.models[0]).toMatchObject({ id: "", name: "", context: "", levels: [] })
 })
 
 test("discovery failure, cancellation and late responses leave manual entries intact", () => {
