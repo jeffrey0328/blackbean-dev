@@ -29,7 +29,15 @@ export function createWorkspacePages() {
   const list = createMemo(() =>
     available()
       .filter((item) => visibility.visiblePlugin(item.plugin))
-      .map((item) => ({ key: pluginPageKey(item.plugin, item.value.id), title: item.value.title })),
+      .map((item) => ({
+        key: pluginPageKey(item.plugin, item.value.id),
+        title: item.value.title,
+        // A page that ships with the app is a feature of it rather than an extension.
+        builtin: host.builtin(item.plugin),
+        icon: host
+          .items(TitlebarItem)
+          .find((link) => link.plugin === item.plugin && link.value.page === item.value.id)?.value.icon,
+      })),
   )
 
   return {
@@ -52,6 +60,22 @@ export function WorkspacePageMenu(props: { onOpen: (key: string) => void; select
 
 export function WorkspacePageSidebarMenu(props: { onOpen: (key: string) => void }) {
   return <PageMenu onOpen={props.onOpen} side="left" />
+}
+
+/** The sidebar's own rows for the pages that ship with the app. */
+export function WorkspacePageSidebarRows(props: { onOpen: (key: string) => void }) {
+  const pages = createWorkspacePages()
+
+  return (
+    <For each={pages.list().filter((page) => page.builtin)}>
+      {(page) => (
+        <button type="button" class="conversation-action" onClick={() => props.onOpen(page.key)}>
+          <Icon name={page.icon ?? "grid-plus"} />
+          {page.title}
+        </button>
+      )}
+    </For>
+  )
 }
 
 function PageMenu(props: { onOpen: (key: string) => void; side: "left" | "right"; selected?: boolean }) {
@@ -83,7 +107,7 @@ function PageMenu(props: { onOpen: (key: string) => void; side: "left" | "right"
             </Menu.GroupLabel>
             <MenuScroll viewportClass="p-[7px] pt-0">
               <For
-                each={pages.list()}
+                each={pages.list().filter((page) => !page.builtin)}
                 fallback={<Menu.Item disabled>{language.t("desktop.extensions.empty")}</Menu.Item>}
               >
                 {(page) => <Menu.Item onSelect={() => props.onOpen(page.key)}>{page.title}</Menu.Item>}

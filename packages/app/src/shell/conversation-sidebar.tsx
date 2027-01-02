@@ -26,7 +26,7 @@ import { compareConversations } from "@/shell/conversation-order"
 import { ConversationDeviceMenu } from "@/shell/conversation-device"
 import { SidebarToggle } from "@/shell/sidebar-toggle"
 import { useTabs } from "@/shell/tabs/tabs"
-import { WorkspacePageSidebarMenu } from "@/runtime/plugin/workspace-pages"
+import { WorkspacePageSidebarMenu, WorkspacePageSidebarRows } from "@/runtime/plugin/workspace-pages"
 import { createPluginPages, pluginPageKey } from "@/runtime/plugin/pages"
 import { inboxArchived, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { DeleteInboxSessionDialog } from "@/shell/titlebar/inbox"
@@ -807,6 +807,7 @@ export function ConversationSidebar(props: { mount?: HTMLElement; model: ReturnT
               <Icon name="edit" />{language.t("phone.draft.title")}
               <kbd aria-hidden="true">{command.keybind("tab.new").replaceAll("+", " ")}</kbd>
             </button>
+            <WorkspacePageSidebarRows onOpen={openExtension} />
             <WorkspacePageSidebarMenu onOpen={openExtension} />
             <div class="mt-0.5 min-h-0 flex-1 overflow-y-auto" data-scrollable data-focus-scope aria-busy={state.searching || inbox.loading()}>
               <Show when={pinnedConversationKeys().length}>

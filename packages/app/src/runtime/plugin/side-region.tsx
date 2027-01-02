@@ -602,7 +602,7 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
         {(id) => (
           <Tabs.Content value={id()} class="relative flex flex-col h-full overflow-hidden contain-strict">
             <Show
-              when={props.workspace?.choosing()}
+              when={props.workspace}
               fallback={
                 <Launchers
                   items={launchers()}
@@ -613,7 +613,13 @@ function PaneStrip(props: PaneTabsProps & { strip: StripActions; fixed?: boolean
                 />
               }
             >
-              <WorkspaceChooser model={props.workspace} />
+              <WorkspaceChooser
+                model={props.workspace}
+                newTab={newTab}
+                opening={props.pane.id === "side" && !!props.workspace?.choosing()}
+              >
+                <ClosedTabsSection entries={closed.entries} onReopen={closed.onReopen} />
+              </WorkspaceChooser>
             </Show>
           </Tabs.Content>
         )}

@@ -34,6 +34,7 @@ export default {
   "comment.queue": "将批注加入队列",
   "home.title": "打开页面",
   "home.description": "预览你的应用、阅读文档或浏览网页。",
+  "home.session": "本次对话",
   "home.recent": "最近",
   "site.info": "网站信息",
   "site.secure": "连接是安全的",

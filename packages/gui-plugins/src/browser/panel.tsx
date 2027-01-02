@@ -92,6 +92,8 @@ const RECENT = 5
 
 const BrowserManagementDialog = lazy(() => import("./settings").then((module) => ({ default: module.BrowserManagementDialog })))
 
+const NewTabRecent = lazy(() => import("./new-tab").then((module) => ({ default: module.NewTabRecent })))
+
 /** How long a notice about a command that did not work stays before it goes by itself. */
 const FAILURE_NOTICE_MS = 8_000
 
@@ -449,6 +451,21 @@ export default function SessionBrowserPane(props: {
   }
 
   const recent = () => props.model.visits().slice(0, RECENT)
+
+  // What a blank page says while it has nothing to list.
+  const blankNotice = () => (
+    <div class="mx-auto flex max-w-[360px] flex-col items-center gap-4 px-6 pt-20 text-center">
+      <Icon name="outline-globe" size="large" class="text-v2-icon-icon-muted" />
+      <div class="flex flex-col gap-2">
+        <div class="text-[13px] font-[530] leading-[var(--line-height-compact)] text-v2-text-text-base">
+          {plugin.t("home.title")}
+        </div>
+        <div class="text-[13px] font-[440] leading-[var(--line-height-compact)] text-v2-text-text-muted">
+          {plugin.t("home.description")}
+        </div>
+      </div>
+    </div>
+  )
 
   const pageTarget = () => {
     const tab = state()
@@ -1257,34 +1274,39 @@ export default function SessionBrowserPane(props: {
               <Show when={offering()}>
                 <SignInOffer variant="card" imported={imported} closed={() => setConfirming(false)} />
               </Show>
+              {/* The workspace layout's New tab page lists only the tools, so what it listed of the web shows here. */}
               <Show
-                when={recent().length > 0}
+                when={builtinContext(plugin).conversationSidebar?.()}
                 fallback={
-                  <div class="mx-auto flex max-w-[360px] flex-col items-center gap-4 px-6 pt-20 text-center">
-                    <Icon name="outline-globe" size="large" class="text-v2-icon-icon-muted" />
-                    <div class="flex flex-col gap-2">
-                      <div class="text-[13px] font-[530] leading-[var(--line-height-compact)] text-v2-text-text-base">
-                        {plugin.t("home.title")}
-                      </div>
+                  <Show
+                    when={recent().length > 0}
+                    fallback={blankNotice()}
+                  >
+                    {/* The pages the browser showed last; the side panel's new tab view offers the other tabs. One visit is
+                        enough to list; the list stops at a handful. */}
+                    <div class="mx-auto flex w-full max-w-[608px] flex-col gap-4 px-6 pt-12 pb-10">
                       <div class="text-[13px] font-[440] leading-[var(--line-height-compact)] text-v2-text-text-muted">
-                        {plugin.t("home.description")}
+                        {plugin.t("home.recent")}
+                      </div>
+                      <div class="flex flex-col gap-2">
+                        <For each={recent()}>
+                          {(visit) => <PageRow icon={visit.icon} title={visit.title} detail={bare(visit.url)} onClick={() => addressField()?.go(visit.url)} />}
+                        </For>
                       </div>
                     </div>
-                  </div>
+                  </Show>
                 }
               >
-                {/* The pages the browser showed last; the side panel's new tab view offers the other tabs. One visit is
-                    enough to list; the list stops at a handful. */}
-                <div class="mx-auto flex w-full max-w-[608px] flex-col gap-4 px-6 pt-12 pb-10">
-                  <div class="text-[13px] font-[440] leading-[var(--line-height-compact)] text-v2-text-text-muted">
-                    {plugin.t("home.recent")}
+                <Suspense>
+                  <div class="mx-auto flex w-full max-w-[608px] flex-col px-6 pt-6 pb-10">
+                    <NewTabRecent
+                      model={props.model}
+                      session={props.session}
+                      open={(url) => addressField()?.go(url)}
+                      fallback={blankNotice()}
+                    />
                   </div>
-                  <div class="flex flex-col gap-2">
-                    <For each={recent()}>
-                      {(visit) => <PageRow icon={visit.icon} title={visit.title} detail={bare(visit.url)} onClick={() => addressField()?.go(visit.url)} />}
-                    </For>
-                  </div>
-                </div>
+                </Suspense>
               </Show>
             </div>
           </Show>
