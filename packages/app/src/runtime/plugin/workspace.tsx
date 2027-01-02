@@ -10,6 +10,7 @@ import {
   Show,
   untrack,
   type Accessor,
+  type JSX,
 } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import type { MountedSession } from "@opencode/plugin/gui"
@@ -304,6 +305,38 @@ export function createWorkspace(input: {
 
     if (choice.kind === "page") showSidePage(key)
     else selectTool(key)
+  }
+
+  /**
+   * Chooses from a New tab view the person opened on top of their tabs: a tool that can hold another tab opens one,
+   * in that view's pane.
+   */
+  const openAnother = (key: string, target: (plugin: string) => void) => {
+    const choice = choices().find((item) => item.key === key)
+
+    if (!choice?.enabled) return
+
+    if (choice.kind === "panel") {
+      target(key.slice(0, key.indexOf(":")))
+
+      return launch(key)
+    }
+
+    const tool = tools().find((item) => item.plugin === key)
+
+    if (!tool) return
+    const entry = panelMenu().find((item) => item.key.startsWith(`${key}:`) && !item.item.opened)
+
+    batch(() => {
+      setPendingReplace(undefined)
+      setExtOpen(false)
+      setSidePage(undefined)
+      storage.setTool(key)
+      target(key)
+
+      if (entry) return entry.item.run()
+      tool.value.open()
+    })
   }
 
   /**
@@ -688,6 +721,7 @@ export function createWorkspace(input: {
     choices,
     choosing,
     choose,
+    openAnother,
     switchTool,
     dismissChooser,
     extOpen,
@@ -815,17 +849,36 @@ export function WorkspaceChoices(props: {
   )
 }
 
-/** The side region's first step: a tool to show, listed in the body before anything else. */
-export function WorkspaceChooser(props: { model: Workspace }) {
+/**
+ * The side region's new page: a tool to show, listed in the body before anything else. Opening the region and adding a
+ * tab both draw it.
+ */
+export function WorkspaceChooser(props: {
+  model: Workspace
+  /** Where a tab the person adds from here lands; `autofocus` hands over the control that takes the keyboard. */
+  newTab: { target: (plugin: string) => void; autofocus: (control: { focus(): void }) => () => void }
+  /** The region opened on this page: choosing a tool shows the tab it already has instead of adding one. */
+  opening: boolean
+  children?: JSX.Element
+}) {
   const language = useLanguage()
   let first: HTMLButtonElement | undefined
 
-  onMount(() => first?.focus({ preventScroll: true }))
+  // Opening the region takes the keyboard at once; a new tab takes it only when the person asked for the tab.
+  onMount(() => {
+    if (props.opening) return first?.focus({ preventScroll: true })
+    onCleanup(props.newTab.autofocus({ focus: () => first?.focus({ preventScroll: true }) }))
+  })
 
   return (
     <Show when={props.model} keyed>
-      {(model) => (
-        <Show when={model.choosing()}>
+      {(model) => {
+        const choose = (key: string) => {
+          if (props.opening) return model.choose(key)
+          model.openAnother(key, props.newTab.target)
+        }
+
+        return (
           <section class="workspace-chooser" aria-label={language.t("workspace.chooseTool")} data-scrollable>
             <div class="workspace-chooser-inner">
               <p class="workspace-chooser-label">{language.t("workspace.chooseTool")}</p>
@@ -837,7 +890,7 @@ export function WorkspaceChooser(props: { model: Workspace }) {
                     }}
                     type="button"
                     disabled={!choice.enabled}
-                    onClick={() => model.choose(choice.key)}
+                    onClick={() => choose(choice.key)}
                   >
                     <Icon name={choice.icon} />
                     <span class="truncate">{choice.title}</span>
@@ -866,7 +919,7 @@ export function WorkspaceChooser(props: { model: Workspace }) {
                         type="button"
                         class="workspace-chooser-ext-child"
                         disabled={!choice.enabled}
-                        onClick={() => model.choose(choice.key)}
+                        onClick={() => choose(choice.key)}
                       >
                         <Icon name={choice.icon} />
                         <span class="truncate">{choice.title}</span>
@@ -875,10 +928,11 @@ export function WorkspaceChooser(props: { model: Workspace }) {
                   </For>
                 </Show>
               </Show>
+              {props.children}
             </div>
           </section>
-        </Show>
-      )}
+        )
+      }}
     </Show>
   )
 }

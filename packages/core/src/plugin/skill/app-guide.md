@@ -20,7 +20,8 @@ Answer "where is it" and "how do I do it" questions about the BlackBean app from
 | Sort | 排序 / Sort by → 最近更新, 创建时间, 需要注意 |
 | Close several projects | 管理项目 / Manage projects → 多选项目 / Select projects → 关闭所选项目 / Close selected |
 | Pin, reveal or close a project | Right-click the project → 置顶项目, 在文件夹中显示, 关闭项目 |
-| Extension pages | 拓展 / Extensions |
+| Usage statistics across conversations | 对话统计 / Conversation stats: rounds, time, tokens and cache hit rate by conversation, model, provider or message |
+| Extension pages | 拓展 / Extensions (pages that added extensions bring) |
 | Home and recent conversations | House icon 首页 / Home, Alt+Home |
 | Notifications | Bell 通知 / Notifications |
 
@@ -60,7 +61,9 @@ Answer "where is it" and "how do I do it" questions about the BlackBean app from
 
 ## Right workspace (desktop)
 
-Open with 切换工作区 / Toggle workspace at the top right, then pick 审查 / Review, 网页 / Browser, 文件 / Files, 终端 / Terminal or 拓展 / Extensions. + adds a tab; right-click a tab to switch tool, open it as a full page or close it; Ctrl+W closes.
+Open with 切换工作区 / Toggle workspace at the top right, then pick 审查 / Review, 网页 / Browser, 文件 / Files, 终端 / Terminal, 会话统计 / Session stats or 拓展 / Extensions. + adds a tab and opens the same list, with recently closed tabs under it; right-click a tab to switch tool, open it as a full page or close it; Ctrl+W closes.
+
+- Session stats: one card per message of yours, up to your next one; the selector above groups by model or provider. A blank Browser tab lists the links of the conversation and the pages visited last.
 
 - Files: Ctrl+Alt+P. Preview, source, copy, download and open in browser are in the file view.
 - Review changes: Ctrl+Shift+R (git projects); unified or split diff.

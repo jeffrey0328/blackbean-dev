@@ -1,6 +1,6 @@
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
-import { createMemo, createUniqueId, For, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, createUniqueId, For, onCleanup, onMount, Show, type JSX } from "solid-js"
 import { createKeyed, usePlugin, type SessionRef } from "@opencode/plugin/gui"
 import { ADDRESS_SUGGESTIONS, type AddressPage } from "./address-machine"
 import { AddressField, PageRow, type AddressControls } from "./address-field"
@@ -82,8 +82,17 @@ function AddPageIcon() {
   )
 }
 
-/** Links from the current session and the pages the browser showed last, on the side panel's New tab page. */
-export function NewTabRecent(props: { model: Model; session: SessionRef; open: (url: string) => void }) {
+/**
+ * Links from the current session and the pages the browser showed last, on a page that has none yet: a blank browser
+ * tab or the side panel's New tab page.
+ */
+export function NewTabRecent(props: {
+  model: Model
+  session: SessionRef
+  open: (url: string) => void
+  /** Shows while there is neither a link nor a visit to list. */
+  fallback?: JSX.Element
+}) {
   const plugin = usePlugin<typeof definition>()
   const sessionHeading = createUniqueId()
   const recentHeading = createUniqueId()
@@ -140,6 +149,7 @@ export function NewTabRecent(props: { model: Model; session: SessionRef; open: (
 
   return (
     <>
+      <Show when={fromSession().length === 0 && recent().length === 0}>{props.fallback}</Show>
       <Show when={fromSession().length > 0}>
         <section class="flex flex-col gap-1 pt-6" aria-labelledby={sessionHeading}>
           <h2 id={sessionHeading} class="px-2 pb-1 text-[13px] font-[440] text-v2-text-text-muted">
