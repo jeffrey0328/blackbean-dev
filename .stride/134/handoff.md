@@ -44,7 +44,7 @@
 - `.stride/134/media/` 下是 15 段每秒 60 帧的演示及首帧图：电脑版 10 段、安卓版（手机网页）5 段。对话是示例，回复来自本地脚本模型 `build/demo-model.ts`，不联网。
 - 当前片段清单：电脑版 conversation、cards、secret、subagent、quote、switch、provider、extension、mention、card；安卓版 connect、devices、conversation、cards、secret。
 - 用户点名要的电脑版内容：打码输密码、定时自动化、添加模型服务、引用评论、权限卡和问题卡、子代理、拓展免重启、拓展进 @ 列表、拓展在输入框内放卡片；安卓版要连接电脑、新建对话、对话内功能；两端都要切换设备。
-- 准备工作目录（本机现成的在 `D:\BleackBean-Env\tmp\task134`）：7za 解开发布安装包（不要运行安装包本身），`resources/app.asar` 解到 `appdir/`，`opencode-cli.exe`、`opencode-cli.version`、`icons` 放进 `appdir/resources/`；同版本普通 Electron 解到 `electron/`；`demo-extension/build.ts` 构建到 `work-orders/`；`.stride/29/build.mjs`（`VITE_OPENCODE_SERVER_MODE=relay`）构建到 `phone/blackbean/`。
+- 准备工作目录（本机的现成目录已删除，按下列步骤重建）：7za 解开发布安装包（不要运行安装包本身），`resources/app.asar` 解到 `appdir/`，`opencode-cli.exe`、`opencode-cli.version`、`icons` 放进 `appdir/resources/`；同版本普通 Electron 解到 `electron/`；`demo-extension/build.ts` 构建到 `work-orders/`；`.stride/29/build.mjs`（`VITE_OPENCODE_SERVER_MODE=relay`）构建到 `phone/blackbean/`。
 - 起环境：`bun build/demo-world.ts <工作目录> <不存在的临时目录>`（一直运行；含应用、第二台“电脑”、手机中继替身）。录制会改变状态，重录换新目录。
 - 录电脑版：`bun build/clips-desktop.ts <窗口句柄> <原片目录> <片段名...>`；录手机：`bun build/clips-phone.ts <原片目录> <片段名...>`；再跑 `python build/encode.py <电脑原片目录> <手机原片目录>`。三者都要先设 `FFMPEG`。
 - 录添加模型服务时发现：添加自定义服务后，第一次在输入框换到它的模型不生效，再选一次才生效。没查原因、没改应用；演示停在模型列表。
