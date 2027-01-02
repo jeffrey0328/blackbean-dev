@@ -1,5 +1,10 @@
-// Safari before 17.4 lacks Map.groupBy and Promise.withResolvers, and Promise.try arrived in Safari 18.2. Electron's
-// Chromium has all three, so these only matter for the web app.
+// Safari before 17.4 lacks Map.groupBy and Promise.withResolvers, Promise.try arrived in Safari 18.2, and URL.parse in
+// Chrome 126 and Safari 18, which older Android WebViews predate. Electron's Chromium has all four, so these only
+// matter for the web app.
+if (!URL.parse) {
+  URL.parse = (url: string | URL, base?: string | URL) => (URL.canParse(url, base) ? new URL(url, base) : null)
+}
+
 if (!Map.groupBy) {
   Map.groupBy = function groupBy<K, T>(items: Iterable<T>, callback: (item: T, index: number) => K) {
     const groups = new Map<K, T[]>()

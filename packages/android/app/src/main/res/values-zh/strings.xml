@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline">页面打不开，请检查网络后重试。</string>
+    <string name="retry">重试</string>
+</resources>
