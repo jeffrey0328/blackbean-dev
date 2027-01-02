@@ -36,6 +36,10 @@ Bun.serve({
       return new Response("<title>往期发布说明</title><h1>往期发布说明</h1><p>上一版：修复了几个显示问题。</p>", {
         headers: { "content-type": "text/html; charset=utf-8" },
       })
+    if (request.url.endsWith("/help"))
+      return new Response("<title>使用帮助</title><h1>使用帮助</h1><p>安装、登录和常见问题。</p>", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      })
     if (request.url.endsWith("/models"))
       return Response.json({ object: "list", data: ["demo", "pro"].map((id) => ({ id, object: "model" })) })
     if (!request.url.endsWith("/chat/completions")) return new Response("{}", { status: 404 })
