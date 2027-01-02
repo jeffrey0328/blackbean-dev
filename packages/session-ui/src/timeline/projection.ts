@@ -996,7 +996,11 @@ function renderable(
 
   if (content.name === "todowrite") return false
 
-  if (content.name === "question") return content.state.status !== "streaming" && content.state.status !== "running"
+  if (content.name === "question") {
+    if (content.state.status === "streaming") return false
+
+    return content.state.status !== "running" || placeFactOf(content).said
+  }
 
   return true
 }
@@ -1264,6 +1268,7 @@ const placeFactKeys = [
   "groupedRead",
   "background",
   "changes",
+  "said",
 ] as const
 
 function samePlaceFact(previous: PlaceFact, next: PlaceFact) {

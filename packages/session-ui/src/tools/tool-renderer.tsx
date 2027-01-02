@@ -161,6 +161,7 @@ export const toolInput = Schema.decodeUnknownSync(
     id: optional(Schema.String),
     name: optional(Schema.String),
     questions: optional(Schema.Array(Schema.Unknown)),
+    message: optional(Schema.String),
   }).pipe(Schema.catchDecoding(() => Effect.succeed(Option.some({})))),
 )
 
@@ -1600,10 +1601,36 @@ function ToolFileAccordion(props: {
   )
 }
 
+/** What a question says to the reader, shown as the agent's own text whether the card waits, was answered or skipped. */
+export function QuestionMessage(props: ToolProps & { id: string; mark?: () => JSX.Element }) {
+  const text = () =>
+    props.tool === "question" && props.status !== "streaming" ? toolInput(props.input).message?.trim() : undefined
+
+  return (
+    <Show when={text()}>
+      {(text) => (
+        <div data-component="text-part">
+          <Show when={props.mark} keyed>
+            {(mark) => (
+              <span data-slot="text-part-mark" aria-hidden="true">
+                {mark()}
+              </span>
+            )}
+          </Show>
+          <div data-slot="text-part-body">
+            <Markdown text={text()} cacheKey={`${props.id}:message`} />
+          </div>
+        </div>
+      )}
+    </Show>
+  )
+}
+
 export function ToolDisplay(
   props: ToolProps & {
     id: string
     error?: string
+    mark?: () => JSX.Element
     /** Images the call returned. A group of calls shows its calls' images itself. */
     images?: readonly ToolImage[]
   },
@@ -1634,9 +1661,11 @@ export function ToolDisplay(
   const render = createMemo(() => ToolRegistry.render(props.tool) ?? GenericTool)
 
   return (
-    <Show when={!hideQuestion()}>
+    <Show when={!hideQuestion() || toolInput(props.input).message?.trim()}>
       <div data-component="tool-part-wrapper" data-timeline-part-id={props.id}>
+        <QuestionMessage {...props} />
         <Switch>
+          <Match when={hideQuestion()}>{null}</Match>
           <Match when={stopped()}>
             {(stopped) => (
               <>

@@ -159,10 +159,12 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
   if (timeline === "current") {
     // The current timeline reads a call's own name, so v1 commands and patches keep their old rows.
     const failed = fact.status === "error" || (fact.failed && fact.tool !== "bash")
-    const shows = failed || (fact.tool !== "todowrite" && (fact.tool === "question" ? settled : setting !== "hidden"))
+
+    const shows =
+      failed || (fact.tool !== "todowrite" && (fact.tool === "question" ? settled || fact.said : setting !== "hidden"))
 
     const group: PlaceGroup =
-      fact.tool === "question" && !failed
+      fact.tool === "question" && (!failed || fact.said)
         ? "part"
         : setting === "grouped"
           ? "context"
@@ -190,7 +192,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
   const shows =
     fact.name !== "todowrite" &&
     !(fact.stopped && !fact.called) &&
-    (fact.name === "question" ? settled : setting !== "hidden")
+    (fact.name === "question" ? settled || fact.said : setting !== "hidden")
 
   const group: PlaceGroup =
     category === "subagents"
@@ -199,7 +201,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
         ? setting === "grouped" && !fact.failed
           ? "context"
           : "events"
-        : fact.name === "question" && !fact.failed
+        : fact.name === "question" && (!fact.failed || fact.said)
           ? "part"
           : setting === "grouped"
             ? "context"

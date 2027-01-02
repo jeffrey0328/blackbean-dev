@@ -1,5 +1,6 @@
 import { Predicate } from "effect"
 import type { SessionMessageAssistant } from "@opencode/client/promise"
+import { placeFactOf } from "./facts"
 import { TimelineRow, type PartRef } from "./timeline-row"
 
 /** Finds a turn's first projected text without scanning other turns. */
@@ -20,6 +21,8 @@ export function firstAssistantText(
 
     const first = refs.find((ref) => {
       const content = resolve(ref)
+
+      if (content?.type === "tool") return placeFactOf(content).said
 
       return content?.type === "text" && !!content.text.trim()
     })

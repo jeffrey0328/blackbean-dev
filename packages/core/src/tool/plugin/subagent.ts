@@ -255,7 +255,7 @@ export const resolveModelRef = Effect.fn("SubagentTool.resolveModel")(function* 
     )
     return yield* new ToolFailure({
       message: other
-        ? `Model "${ref.providerID}/${ref.id}" is ${other.type === "image" ? "an image" : other.type === "video" ? "a video" : "a decision"} model; subagents need a chat model. Use the models tool to find one.`
+        ? `Model "${ref.providerID}/${ref.id}" is ${other.type === "image" ? "an image" : other.type === "video" ? "a video" : "a decision"} model; a chat model is required. Use the models tool to find one.`
         : `Model "${ref.providerID}/${ref.id}" is not available. Use the models tool to see what is available.`,
     })
   }

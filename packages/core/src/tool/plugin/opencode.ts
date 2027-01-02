@@ -3,7 +3,6 @@ export * as OpenCodeTools from "./opencode.js"
 import { SystemPart, ToolFailure } from "@opencode/ai/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
-import { Model } from "@opencode/schema/model"
 import { AbsolutePath } from "@opencode/schema/schema"
 import { Session } from "@opencode/schema/session"
 import { FSUtil } from "@opencode/util/fs-util"
@@ -12,10 +11,12 @@ import { toolFailure } from "../runtime.js"
 import { Environment } from "../../environment/index.js"
 import { FileAccess } from "../../file-access.js"
 import { Git } from "../../git.js"
+import { Model } from "../../model.js"
 import { Permission } from "../../permission.js"
 import { Project } from "../../project.js"
 import { Worktree } from "../../worktree.js"
 import { registerSidebarProjects } from "./sidebar-projects.js"
+import { resolveModelRef } from "./subagent.js"
 
 export const RenameInput = Schema.Struct({
   sessionID: Schema.optionalKey(Session.ID).annotate({ description: "Omit to rename the current session." }),
@@ -27,10 +28,15 @@ const RenameOutput = Schema.Struct({ sessionID: Session.ID, title: Schema.String
 const CreateInput = Schema.Struct({
   title: Schema.Trim.check(Schema.isNonEmpty()),
   directory: Schema.optionalKey(Schema.Trim.check(Schema.isNonEmpty())).annotate({
-    description: "Existing project directory. Defaults to the current directory.",
+    description:
+      "Existing project directory. Defaults to the current directory. Use sidebar.list to find a project's path by its name.",
   }),
   unassigned: Schema.optionalKey(Schema.Boolean).annotate({
     description: "Create a fresh no-project folder instead of using a project. Omit directory.",
+  }),
+  model: Schema.optionalKey(Schema.Trim.check(Schema.isNonEmpty())).annotate({
+    description:
+      'Chat model and thinking level as "providerID/modelID#variant". Look up exact IDs and variants with the models tool. Omit to use this conversation\'s model and thinking level.',
   }),
   prompt: Schema.optionalKey(Schema.Trim.check(Schema.isNonEmpty())).annotate({
     description: "First task to submit immediately. Omit for an empty conversation.",
@@ -126,6 +132,7 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const projects = yield* Project.Service
     const environment = yield* Environment.Service
+    const models = yield* Model.Service
     const hook = (event: SessionHooks["context"]) =>
       Effect.sync(() => {
         if (!environment.local) return
@@ -171,7 +178,7 @@ export const Plugin = {
           draft.add({
             name: "create",
             description:
-              "Create an independent top-level BlackBean conversation on this server when the user asks for a new chat. Optionally start its first task. Does not move or fork this session. Return the new ID, not a subagent.",
+              "Create an independent top-level BlackBean conversation on this server when the user asks for a new chat. Choose its project, model and thinking level, and optionally start its first task. Does not move or fork this session. Return the new ID, not a subagent.",
             input: CreateInput,
             output: CreateOutput,
             options: { namespace: "opencode.session", codemode: { pinned: true } },
@@ -182,6 +189,7 @@ export const Plugin = {
                 const source = yield* ctx.session.get({ sessionID: context.sessionID })
                 if (source.parentID || source.location.workspaceID)
                   return yield* new ToolFailure({ message: "Create independent conversations from a local main session." })
+                const model = input.model === undefined ? source.model : yield* resolveModelRef(models, input.model)
                 yield* permission.assert({
                   action: "opencode_session_create",
                   resources: [input.title],
@@ -205,7 +213,7 @@ export const Plugin = {
                 const created = yield* ctx.session.create({
                   title: input.title,
                   location: { directory },
-                  model: source.model,
+                  model,
                   agent: source.agent,
                   permissions: source.permissions?.filter((rule) => rule.effect !== "allow"),
                 })

@@ -796,11 +796,11 @@ describe("SubagentTool", () => {
             ["test/plain#high", 'Model "test/plain" has no variants. Omit the variant.'],
             [
               "test/painter",
-              'Model "test/painter" is an image model; subagents need a chat model. Use the models tool to find one.',
+              'Model "test/painter" is an image model; a chat model is required. Use the models tool to find one.',
             ],
             [
               "test/classifier",
-              'Model "test/classifier" is a decision model; subagents need a chat model. Use the models tool to find one.',
+              'Model "test/classifier" is a decision model; a chat model is required. Use the models tool to find one.',
             ],
           ] as const
           for (const [model, message] of failures) {

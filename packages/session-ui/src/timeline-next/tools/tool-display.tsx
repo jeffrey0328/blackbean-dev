@@ -1,11 +1,12 @@
 import type { SessionMessageAssistantTool } from "@opencode/client/promise"
 import { useI18n } from "@opencode/ui/context/i18n"
-import { createMemo, Match, Show, splitProps, Switch, type Component } from "solid-js"
+import { createMemo, Match, Show, splitProps, Switch, type Component, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { GenericTool } from "../../components/basic-tool"
 import { useData } from "../../context"
 import { stoppedShell } from "../../tools/run-machine"
 import {
+  QuestionMessage,
   sessionLink,
   toolDisplayError,
   toolErrorSubtitle,
@@ -45,6 +46,7 @@ export function ToolDisplay(
   props: ToolProps & {
     id: string
     error?: string
+    mark?: () => JSX.Element
     stopped?: boolean
     /** Images the call returned. A group of calls shows its calls' images itself. */
     images?: readonly ToolImage[]
@@ -110,9 +112,11 @@ export function ToolDisplay(
   }
 
   return (
-    <Show when={!hideQuestion()}>
+    <Show when={!hideQuestion() || toolInput(toolProps.input).message?.trim()}>
       <div data-component="tool-part-wrapper" data-timeline-part-id={toolProps.id}>
+        <QuestionMessage {...toolProps} />
         <Switch>
+          <Match when={hideQuestion()}>{null}</Match>
           <Match when={stopped()}>
             {(stopped) => (
               <Dynamic component={render()} {...toolProps} output={stopped().output} action={codeAction()} />

@@ -55,6 +55,8 @@ export type PlaceFact = {
   background: boolean
   /** The changes a finished foreground script made to files, each placed like a direct edit's file. */
   changes: number
+  /** A question that carries text for the reader, which shows while the question still waits. */
+  said: boolean
 }
 
 export type CallFact = PlaceFact & {
@@ -157,6 +159,7 @@ function partFacts(part: FactPart, scriptDiffs: boolean, scriptSteps: boolean): 
         groupedRead: false,
         background: false,
         changes: 0,
+        said: false,
       },
     ]
 
@@ -227,6 +230,10 @@ function placeFact(tool: Tool, id: string, read: Reads, scriptDiffs = true): Pla
       !(Predicate.isNumber(repeat) && repeat > 1),
     background: name === "subagent" || (name === "shell" && read.input().background === true),
     changes: name === "execute" && scriptDiffs ? scriptChanges(tool, read).length : 0,
+    said:
+      name === "question" &&
+      state.status !== "streaming" &&
+      Option.isSome(decodeText(read.input().message)),
   }
 }
 
@@ -361,6 +368,7 @@ function stepFacts(metadata: Schema.JsonObject, id: string): CallFact[] {
       // Code Mode's shell has no background.
       background: false,
       changes: 0,
+      said: false,
     }
 
     if (Predicate.isString(input.path) && input.path) fact.path = input.path
