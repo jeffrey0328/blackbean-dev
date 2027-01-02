@@ -68,6 +68,53 @@ it.effect("creates a separate main conversation in an existing folder without mo
   }),
 )
 
+it.effect("creates a conversation on the named model and thinking level, or on the caller's", () =>
+  Effect.gen(function* () {
+    const catalog = yield* Provider.Service
+    const plugins = yield* Plugin.Service
+    const registry = yield* Tool.Service
+    const sessions = yield* Session.Service
+    const location = yield* Location.Service
+    const pluginHost = yield* PluginHost.make(plugins, "test")
+    yield* catalog.transform((editor) => {
+      editor.models.update(Provider.ID.make("test"), Model.ID.make("alpha"), (model) => {
+        model.variants = [{ id: Model.VariantID.make("high") }]
+      })
+      editor.models.update(Provider.ID.make("test"), Model.ID.make("beta"), (model) => {
+        model.variants = [{ id: Model.VariantID.make("low") }, { id: Model.VariantID.make("high") }]
+      })
+    })
+    yield* OpenCodeTools.Plugin.effect(pluginHost)
+    const caller = yield* sessions.create({
+      location: Location.Ref.make({ directory: location.directory }),
+      model: Model.Ref.parse("test/alpha#high"),
+    })
+    const create = (input: Record<string, string>) =>
+      executeTool(registry, {
+        sessionID: caller.id,
+        ...toolIdentity,
+        call: {
+          type: "tool-call",
+          id: `create-${input.title}`,
+          name: "execute",
+          input: { code: `return await tools.opencode.session.create(${JSON.stringify(input)})` },
+        },
+      }).pipe(Effect.map((result) => (result.content?.[0]?.type === "text" ? result.content[0].text : "")))
+    const created = (input: Record<string, string>) =>
+      create(input).pipe(Effect.flatMap((text) => sessions.get(Session.ID.make(JSON.parse(text).sessionID))))
+
+    expect((yield* created({ title: "Named", model: "test/beta#low" })).model).toEqual(
+      Model.Ref.parse("test/beta#low"),
+    )
+    expect((yield* created({ title: "Inherited" })).model).toEqual(Model.Ref.parse("test/alpha#high"))
+
+    const before = (yield* sessions.list({ limit: 50 })).data.length
+    expect(yield* create({ title: "Unknown level", model: "test/beta#max" })).toContain('Variant "max" is not available')
+    expect(yield* create({ title: "Unknown model", model: "test/missing" })).toContain("is not available")
+    expect((yield* sessions.list({ limit: 50 })).data.length).toBe(before)
+  }),
+)
+
 it.effect("sidebar tools use one-shot desktop requests, reject foreign replies and expire unattended commands", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service

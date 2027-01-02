@@ -68,6 +68,7 @@ export function AssistantContent(props: {
         {(tool) => (
           <ToolDisplay
             id={props.contentID}
+            mark={props.mark}
             tool={toolRule(tool()).name}
             input={currentToolInput(tool())}
             metadata={currentToolMetadata(tool())}

@@ -82,6 +82,20 @@ describe("place", () => {
     expect(place([{ ...shell, failed: true }], preset("compact"), { timeline: "next" })[0]!.group).toBe("events")
   })
 
+  test("a waiting question shows only when it says something, and stays in view when skipped", () => {
+    const questions = [{ question: "Go?", header: "Go", options: [] }]
+    const silent = placeFactOf(labTool("q", "question", "running", { questions }))
+    const said = placeFactOf(labTool("q", "question", "running", { message: "The plan", questions }))
+
+    for (const timeline of ["current", "next"] as const) {
+      expect(place([silent], preset("text-only"), { timeline })[0]!.placement).toBe("hidden")
+      expect(place([said], preset("text-only"), { timeline })[0]!.placement).toBe("separate")
+      expect(
+        place([{ ...said, status: "error", failed: true }], preset("compact"), { timeline })[0]!.group,
+      ).toBe("part")
+    }
+  })
+
   test("the placer places each call once", () => {
     const tool = labTool("r", "read", "completed", { path: "/a.ts" })
     let reads = 0

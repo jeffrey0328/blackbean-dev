@@ -3807,7 +3807,10 @@ function TodoWrite(props: ToolProps) {
 }
 
 function Question(props: ToolProps) {
+  const ctx = use()
   const theme = useTheme()
+  const { currentSyntax: syntax } = useThemes()
+  const message = createMemo(() => stringValue(props.input.message)?.trim())
   const questions = createMemo(() => parseQuestions(props.input.questions))
   const answers = createMemo(() => parseQuestionAnswers(props.metadata.answers))
   const count = createMemo(() => questions().length)
@@ -3817,7 +3820,19 @@ function Question(props: ToolProps) {
     return answer.join(", ")
   }
 
-  return (
+  return [
+    <Show when={message()}>
+      <box paddingLeft={3} flexShrink={0}>
+        <markdown
+          syntaxStyle={syntax()}
+          content={message()}
+          tableOptions={{ style: "grid", cellPaddingX: 1, borderColor: theme.border.base }}
+          conceal={ctx.markdownMode() === "rendered"}
+          fg={theme.markdown.text}
+          bg={theme.background.base}
+        />
+      </box>
+    </Show>,
     <Switch>
       <Match when={answers()}>
         <BlockTool title="# Questions" part={props.part}>
@@ -3838,8 +3853,8 @@ function Question(props: ToolProps) {
           Asked {count()} question{count() !== 1 ? "s" : ""}
         </InlineTool>
       </Match>
-    </Switch>
-  )
+    </Switch>,
+  ]
 }
 
 function Skill(props: ToolProps) {

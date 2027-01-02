@@ -18,9 +18,14 @@ export const description = `Use this tool when you need to ask the user question
 Usage notes:
 - A "Type your own answer" option is added automatically; don't include a separate option for free form answers
 - Set \`multiple: true\` to allow selecting more than one option
-- If you recommend a specific option, make that the first option in the list and add "(Recommended)" at the end of the label`
+- If you recommend a specific option, make that the first option in the list and add "(Recommended)" at the end of the label
+- Text you write in the same reply before this call may never reach the user: some models return it as a hidden note. Put everything the user must read before answering (findings, a restatement, a plan, the text being asked about) in \`message\`, which is shown word for word in the conversation above the card. Do not refer to text written outside this call.`
 
 export const Input = Schema.Struct({
+  message: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Markdown shown to the user in the conversation above the card, exactly as written. Use it for anything they must read before answering.",
+  }),
   questions: Schema.Array(Question.Prompt).check(Schema.isNonEmpty()).annotate({ description: "Questions to ask" }),
 })
 

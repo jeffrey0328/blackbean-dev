@@ -568,6 +568,11 @@
   }
 }
 
+/* A question's message keeps apart from the answers or the skipped note under it. */
+[data-component="tool-part-wrapper"] > [data-component="text-part"]:not(:last-child) {
+  margin-bottom: 12px;
+}
+
 [data-component="text-part"] {
   width: 100%;
   margin-top: 24px;
